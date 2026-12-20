@@ -49,6 +49,17 @@ def portrait(profile, theme, recent_days):
         p["avg_protein"] = sum(v["protein"] for v in logged) / len(logged)
         pr, cb, ft = (sum(v[k] for v in logged) for k in ("protein", "carbs", "fat"))
         p["balance"] = macro_balance(pr, cb, ft)
+        energy = pr * 4 + cb * 4 + ft * 9 or 1
+        p["avg_fat_pct"] = ft * 9 / energy * 100
+    focus = []
+    if p["days_logged"] >= 2:
+        if p["avg_protein"] < p["protein"] * 0.8:
+            focus.append("protein")
+        if p["avg_fat_pct"] > 35:
+            focus.append("fat")
+        if p["avg_kcal"] > p["target"] + 150:
+            focus.append("over")
+    p["focus"] = focus
     return p
 
 
@@ -63,8 +74,15 @@ def _scaled(dish, f):
     return {k: v * f for k, v in dish["n"].items()}
 
 
-def _score(mode, n, dish, meal_target, protein_goal, local, used, recent):
+def _score(mode, n, dish, meal_target, protein_goal, local, used, recent, focus=(), eaten=()):
     s = -abs(n["kcal"] - meal_target) / 70
+    if "protein" in focus:
+        s += min(n["protein"], protein_goal * 1.3) / 12
+    if "fat" in focus:
+        s -= n["fat"] / 12
+    if "over" in focus:
+        s += ("lowcal" in dish["tags"]) * 0.5
+    s -= (dish["key"] in eaten) * 1.5
     tags = dish["tags"]
     if mode == "light":
         s += min(n["protein"], protein_goal * 1.3) / 10 - max(n["protein"] - protein_goal * 1.6, 0) / 15 + ("lowcal" in tags) * 0.6 + n["fiber"] / 5
@@ -74,16 +92,20 @@ def _score(mode, n, dish, meal_target, protein_goal, local, used, recent):
         s += macro_balance(n["protein"], n["carbs"], n["fat"])[0] * 0.8 + n["fiber"] / 4
     elif mode == "nourish":
         s += min(n["protein"], protein_goal * 1.4) / 9 + min(n["calcium"], 500) / 250 + ("soft" in tags) + ("lowsalt" in tags) - n["sodium"] / 500
+    if mode in ("nourish", "balance"):
+        s -= max(n["protein"] - protein_goal * 1.4, 0) / 8
     if local and dish["cuisine"] in (local, "both"):
         s += 0.7
     s -= used.get(dish["key"], 0) * 2.5 + (dish["key"] in recent) * 4
     return s
 
 
-def build(profile, theme, start, prefs=None, seed=0):
-    """Return 7 days: [{date, meals: {meal: {key, factor, n}}, totals}]."""
+def build(profile, theme, start, prefs=None, seed=0, recent_days=None, eaten=()):
+    """Return 7 days: [{date, meals: {meal: {key, factor, n}}, totals}].
+    recent_days: last 7 days of logs (shapes the focus); eaten: dish keys eaten recently (variety)."""
     prefs = prefs or {}
-    pt = portrait(profile, theme, {})
+    pt = portrait(profile, theme, recent_days or {})
+    focus, eaten = pt["focus"], set(eaten)
     mode, target, prot = pt["mode"], pt["target"], pt["protein"]
     cuisine = prefs.get("cuisine", "auto")
     zone = profile.get("timezone", "")
@@ -107,7 +129,7 @@ def build(profile, theme, start, prefs=None, seed=0):
                     continue
                 f = min(max(round(meal_target / d["n"]["kcal"], 1), lo), hi)
                 n = _scaled(d, f)
-                s = _score(mode, n, d, meal_target, protein_goal, local, used, recent) + rnd.uniform(0, 0.6)
+                s = _score(mode, n, d, meal_target, protein_goal, local, used, recent, focus, eaten) + rnd.uniform(0, 0.6)
                 if best is None or s > best[0]:
                     best = (s, d, f, n)
             if best:
@@ -183,7 +205,7 @@ def reasons_for_meal(meal, lang="zh"):
     return out[:4]
 
 
-def explain_week(days, pt, lang="zh"):
+def explain_week(days, pt, lang="zh", eaten=()):
     """Why this week looks the way it does, tied to the user's targets and recent logs."""
     zh = lang == "zh"
     w = week_stats(days)
@@ -227,6 +249,13 @@ def explain_week(days, pt, lang="zh"):
         elif diff < -300:
             lines.append(f"最近平均每天比目标少约 {-diff:.0f} kcal，吃得太少不利于坚持，本周按目标吃够。"
                          if zh else f"Últimamente comiste ~{-diff:.0f} kcal por debajo de tu meta; comer muy poco es difícil de sostener, esta semana se ajusta.")
+        if "fat" in pt.get("focus", ()):
+            lines.append(f"最近脂肪供能约占 {pt['avg_fat_pct']:.0f}%，偏高（建议 20–35%），本周优先选了少油的做法，平均每天脂肪约 {w['fat']:.0f} g。"
+                         if zh else f"Últimamente la grasa aporta ~{pt['avg_fat_pct']:.0f}% de tu energía (lo recomendado es 20–35%); esta semana se eligen preparaciones con menos aceite (~{w['fat']:.0f} g de grasa al día).")
+        repeat = len(set(eaten) & {m["key"] for d in days for m in d["meals"].values()})
+        if eaten:
+            lines.append(f"最近 7 天吃过的 {len(set(eaten))} 道推荐菜，本周尽量换成别的（重复 {repeat} 道），吃得更多样。"
+                         if zh else f"Se evitan en lo posible los {len(set(eaten))} platos del plan que comiste en los últimos 7 días (se repiten {repeat}), para variar más.")
     else:
         lines.append("记录满几天后，推荐会根据你的实际饮食进一步调整。" if zh else "Cuando registres algunos días, el plan se ajustará a lo que realmente comes.")
     return [l for l in lines if l]

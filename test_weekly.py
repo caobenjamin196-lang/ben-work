@@ -73,3 +73,38 @@ class WeeklyTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RecentFocusTest(unittest.TestCase):
+    def setUp(self):
+        self.profile = dict(target=1800, tdee=2200, macros={"protein": 120}, weight=70, goal="减脂", timezone="America/Montevideo")
+        self.start = W.week_start(dt.date(2026, 12, 21))
+
+    def test_low_protein_history_raises_protein(self):
+        low = {f"2026-12-1{i}": dict(calories=1800, protein=50, carbs=250, fat=60) for i in range(4, 9)}
+        pt = W.portrait(self.profile, "light", low)
+        self.assertIn("protein", pt["focus"])
+        base = W.week_stats(W.build(self.profile, "balance", self.start, seed=3))["protein"]
+        boosted = W.week_stats(W.build(self.profile, "balance", self.start, seed=3, recent_days=low))["protein"]
+        self.assertGreater(boosted, base)
+
+    def test_high_fat_history_lowers_fat(self):
+        fatty = {f"2026-12-1{i}": dict(calories=1900, protein=120, carbs=120, fat=110) for i in range(4, 9)}
+        self.assertIn("fat", W.portrait(self.profile, "balance", fatty)["focus"])
+        base = W.week_stats(W.build(self.profile, "balance", self.start, seed=5))["fat"]
+        lean = W.week_stats(W.build(self.profile, "balance", self.start, seed=5, recent_days=fatty))["fat"]
+        self.assertLess(lean, base)
+
+    def test_recently_eaten_dishes_are_avoided(self):
+        first = W.build(self.profile, "light", self.start, seed=1)
+        eaten = {m["key"] for d in first[:3] for m in d["meals"].values()}
+        again = W.build(self.profile, "light", self.start, seed=1, eaten=eaten)
+        a = sum(m["key"] in eaten for d in first for m in d["meals"].values())
+        b = sum(m["key"] in eaten for d in again for m in d["meals"].values())
+        self.assertLess(b, a)
+        lines = W.explain_week(again, W.portrait(self.profile, "light", {"2026-12-15": dict(calories=1700, protein=110, carbs=150, fat=50),
+                                                                         "2026-12-16": dict(calories=1700, protein=110, carbs=150, fat=50)}), "zh", eaten)
+        self.assertTrue(any("吃得更多样" in l for l in lines))
+
+    def test_no_history_no_focus(self):
+        self.assertEqual(W.portrait(self.profile, "light", {})["focus"], [])

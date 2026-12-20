@@ -18,11 +18,25 @@ CUISINE = {"auto": ("按所在地自动", "Según dónde vivo"), "cn": ("偏中�
 
 
 def _recent(entries, today):
+    """Last 7 days: per-day totals, plus the plan dishes that were eaten (by source or by name)."""
     lo = (today - dt.timedelta(days=7)).isoformat()
     hi = (today - dt.timedelta(days=1)).isoformat()
-    rows = [d.to_dict() for d in entries.where("date", ">=", lo).where("date", "<=", hi).stream()]
+    rows = [d.to_dict() for d in entries.where("date", ">=", lo).where("date", "<=", today.isoformat()).stream()]
     rows = [r for r in rows if not r.get("removed")]
-    return summary(rows, lo, hi)
+    names = {}
+    for d in W.DISH.values():
+        names[d["zh"]] = names[d["es"].lower()] = d["key"]
+    eaten = set()
+    for r in rows:
+        src = str(r.get("source", ""))
+        if src.startswith("plan:"):
+            eaten.add(src[5:])
+        else:
+            food = str(r.get("food", "")).split(" ×")[0].strip()
+            k = names.get(food) or names.get(food.lower())
+            if k:
+                eaten.add(k)
+    return summary(rows, lo, hi), eaten
 
 
 def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None):
@@ -34,7 +48,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None):
     plans = root.collection("plans")
     plan_ref = plans.document(start.isoformat())
     prefs = profile.get("plan_prefs", {"cuisine": "auto", "exclude": []})
-    recent = _recent(entries, today)
+    recent, eaten = _recent(entries, today)
     pt = W.portrait(profile, th_key, recent)
 
     st.html(f'''<div class="pagehead"><img src="app/static/icons/{th_key}_lunch.png" alt="">
@@ -46,6 +60,9 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None):
     avg_p = f'{pt["avg_protein"]:.0f} g' if pt.get("avg_protein") else "—"
     pct = f' ({pt["avg_protein"] / max(pt["protein"], 1) * 100:.0f}%)' if pt.get("avg_protein") else ""
     goal_label = {"减脂": ("减脂", "Bajar grasa"), "增肌": ("增肌", "Ganar músculo")}.get(pt["goal"], ("均衡健康", "Salud equilibrada"))
+    FOCUS = {"protein": ("多补蛋白质", "Más proteína"), "fat": ("少油", "Menos grasa"), "over": ("控制总热量", "Controlar calorías")}
+    chips = [tr(*FOCUS[f]) for f in pt["focus"]] + ([tr("换换口味", "Más variedad")] if eaten else [])
+    focus_html = (f'<div class="focus">{tr("本周调整重点", "En qué se enfoca esta semana")}：' + "".join(f"<span>{c}</span>" for c in chips) + "</div>") if chips else ""
     st.html(f'''<div class="portrait">
       <div class="ph">{tr("你的饮食画像", "Tu perfil alimentario")}</div>
       <div class="grid">
@@ -55,7 +72,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None):
         <div><small>{tr("近 7 天记录", "Días registrados")}</small><b>{pt["days_logged"]} {tr("天", "días")}</b></div>
         <div><small>{tr("近 7 天平均热量", "Promedio kcal")}</small><b>{avg_k}</b></div>
         <div><small>{tr("近 7 天平均蛋白质", "Promedio proteína")}</small><b>{avg_p}{pct}</b></div>
-      </div></div>''')
+      </div>{focus_html}</div>''')
 
     # ---------- preferences ----------
     with st.expander(tr("🍴 口味和忌口", "🍴 Gustos y restricciones")):
@@ -76,7 +93,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None):
              or saved.get("target") != pt["target"] or not set(saved.get("dish_keys", [])) <= set(W.DISH))
     if stale:
         seed = (saved or {}).get("seed", 0)
-        days = W.build(profile, th_key, start, prefs, seed=seed)
+        days = W.build(profile, th_key, start, prefs, seed=seed, recent_days=recent, eaten=eaten)
         saved = dict(seed=seed, prefs=prefs, theme=th_key, target=pt["target"], days=days,
                      dish_keys=sorted({m["key"] for d in days for m in d["meals"].values()}))
         plan_ref.set(saved)
@@ -85,7 +102,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None):
     c1, c2 = st.columns([1, 1])
     if c1.button(tr("🔄 换一套方案", "🔄 Otro plan"), use_container_width=True):
         seed = saved.get("seed", 0) + 1
-        days = W.build(profile, th_key, start, prefs, seed=seed)
+        days = W.build(profile, th_key, start, prefs, seed=seed, recent_days=recent, eaten=eaten)
         plan_ref.set(dict(saved, seed=seed, days=days, ai_text=None,
                           dish_keys=sorted({m["key"] for d in days for m in d["meals"].values()})))
         st.rerun()
@@ -93,7 +110,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None):
     # ---------- why ----------
     with st.container(border=True, key="card_why"):
         st.markdown(tr("**为什么这样安排**", "**Por qué este plan**"))
-        for line in W.explain_week(days, pt, lang):
+        for line in W.explain_week(days, pt, lang, eaten):
             st.markdown("• " + line)
         if saved.get("ai_text"):
             st.markdown(tr("**AI 详细讲解**", "**Explicación de la IA**"))

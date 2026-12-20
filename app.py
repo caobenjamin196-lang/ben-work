@@ -104,6 +104,8 @@ st.markdown("""
     .portrait .grid div { background:var(--tsoft); border-radius:12px; padding:8px 10px; }
     .portrait small { display:block; font-size:.7rem; color:#64748b; }
     .portrait b { font-size:.95rem; color:#0f172a; }
+    .portrait .focus { margin-top:10px; font-size:.82rem; color:#475569; }
+    .portrait .focus span { display:inline-block; background:var(--tsoft); color:var(--brand-d); border-radius:999px; padding:2px 10px; margin:3px 4px 0 0; font-weight:600; }
     .dishphoto { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:16px; display:block; background:var(--tsoft); }
     .mealrow { display:flex; gap:12px; align-items:flex-start; }
     .mealrow img { width:42px; height:42px; background:var(--tsoft); border-radius:12px; padding:5px; flex:none; }
