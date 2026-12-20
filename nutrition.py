@@ -36,7 +36,13 @@ def catalog(lang="zh"):
 
 
 def _num(v, hi):
-    return type(v) in (int, float) and math.isfinite(v) and 0 <= v <= hi
+    """Parsed number within 0..hi, or None."""
+    from core import num
+    try:
+        x = num(v)
+    except ValueError:
+        return None
+    return x if math.isfinite(x) and 0 <= x <= hi else None
 
 
 def from_ai(data, lang="zh"):
@@ -50,9 +56,9 @@ def from_ai(data, lang="zh"):
     total = dict(calories=0.0, protein=0.0, carbs=0.0, fat=0.0)
     names, matched = [], 0
     for it in items:
-        if not isinstance(it, dict) or not _num(it.get("grams"), 3000):
+        g = _num(it.get("grams"), 3000) if isinstance(it, dict) else None
+        if not g:
             raise ValueError("bad item")
-        g = it["grams"]
         key = it.get("key")
         if key in FOODS:
             food = FOODS[key]
@@ -61,9 +67,10 @@ def from_ai(data, lang="zh"):
             label = food["zh" if lang == "zh" else "es"]
             matched += 1
         else:
-            if not all(_num(it.get(k), 5000) for k in ("kcal", "protein", "carbs", "fat")):
+            est = {k: _num(it.get(k), 5000) for k in ("kcal", "protein", "carbs", "fat")}
+            if est["kcal"] is None:
                 raise ValueError("bad estimate")
-            vals = dict(calories=it["kcal"], protein=it["protein"], carbs=it["carbs"], fat=it["fat"])
+            vals = dict(calories=est["kcal"], protein=est["protein"] or 0, carbs=est["carbs"] or 0, fat=est["fat"] or 0)
             label = str(it.get("name") or "?")[:40]
         for k in total:
             total[k] += vals[k]

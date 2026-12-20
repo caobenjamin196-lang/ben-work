@@ -40,13 +40,31 @@ def validate(r,exercise=False):
 
 ENDPOINTS={"deepseek":"https://api.deepseek.com/chat/completions",
            "qwen":"https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"}
-def ask(cfg,prompt,photos=(),send=None):
+def parse_json(raw):
+    """Pull the first JSON object out of a model reply (tolerates fences and text around it)."""
+    import re
+    text=re.sub(r"```(?:json)?","",raw or "").strip()
+    start,end=text.find("{"),text.rfind("}")
+    if start<0 or end<start: raise ValueError("no json object")
+    return json.loads(text[start:end+1])
+
+def num(v):
+    """Accept 300, 300.5, "300", "300 g", "300g"; reject anything else."""
+    import re
+    if type(v) in (int,float): return float(v)
+    if isinstance(v,str):
+        m=re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*(?:g|克|kcal|千卡)?\s*",v)
+        if m: return float(m[1])
+    raise ValueError("not a number")
+
+def ask(cfg,prompt,photos=(),send=None,json_mode=False):
     channel=cfg["vision" if photos else "text"]
     url=ENDPOINTS[channel["provider"]]
     content=[dict(type="text",text=prompt)]
     for b in photos:
         content.append(dict(type="image_url",image_url={"url":"data:image/jpeg;base64,"+base64.b64encode(b).decode()}))
     payload=dict(model=channel["model"],messages=[dict(role="user",content=content if photos else prompt)],max_tokens=4096)
+    if json_mode: payload["response_format"]={"type":"json_object"}
     req=urllib.request.Request(url,json.dumps(payload).encode(),{"Authorization":"Bearer "+channel["key"],"Content-Type":"application/json"})
     if send: return send(req)
     with urllib.request.urlopen(req,timeout=50) as res:

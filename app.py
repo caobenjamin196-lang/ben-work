@@ -116,7 +116,8 @@ me = gate(db, st.secrets)
 uid = me["uid"]
 selected_user = me["email"].split("@")[0]
 from themes import THEMES, USER_THEMES, pick, segment, macro_balance, AUTO
-import nutrition
+import nutrition, loader, sys
+from core import parse_json
 header_box = st.container()
 def draw_header(th_key):
     """App bar and theme colors. Called once per run, as soon as the theme is known."""
@@ -598,15 +599,22 @@ with st.container(border=True, key="card_log"):
     st.caption(tr(f"估算将发送描述及所选照片给 {vendor}。可跳过 AI 直接手填。",f"La estimación envía la descripción y las fotos a {vendor}. También puedes completar a mano.")
                +tr(f" 今日 AI 剩余 {left}/{AI_LIMIT} 次。",f" IA disponible hoy: {left}/{AI_LIMIT}."))
     if st.button(tr("✨ AI 估算","✨ Estimar con IA"),type="primary",disabled=not cfg.get(channel) or left<=0):
+        loading=st.empty()
+        raw=""
         try:
-            if not (info.strip() or photos) or len(photos)>3: raise ValueError
+            if not (info.strip() or photos) or len(photos)>3: raise ValueError("empty input")
+            steps=[tr("识别运动","Reconociendo la actividad"),tr("按你的体重估算","Calculando según tu peso"),tr("整理结果","Preparando el resultado")] if ex else \
+                  ([tr("看照片","Mirando la foto")] if photos else [])+[tr("识别食物","Reconociendo alimentos"),tr("拆分配料和克数","Separando ingredientes y gramos"),
+                   tr("查 USDA 标准营养库","Consultando la base del USDA"),tr("计算热量和营养","Calculando energía y nutrientes")]
+            with loading:
+                st.html(loader.html(th_key, steps))
             ai_spend()
             lang=st.session_state.get("lang","zh")
             if ex:
                 body=f"用户体重 {profile['weight']} kg，{'男' if profile.get('gender')=='男' else '女'}，按此体重估算运动消耗。"
                 prompt="辨认运动。只返回 JSON 对象，字段：food（运动名称，用"+tr("中文","西班牙语")+"）, burned（消耗千卡，数字）。无法判断返回 {}。"+body+"用户描述："+info
-                raw=ask(cfg,prompt,[compress(p) for p in photos])
-                result=validate(json.loads(raw.removeprefix("```json").removesuffix("```").strip()),ex)
+                raw=ask(cfg,prompt,[compress(p) for p in photos],json_mode=True)
+                result=validate(parse_json(raw),ex)
                 st.session_state.std_note=None
             else:
                 prompt=("辨认中国或乌拉圭常见饮食，把这一餐拆成配料并估计每样的克数（按可食部分、熟重）。"
@@ -614,17 +622,33 @@ with st.container(border=True, key="card_log"):
                         "\"kcal\":数字,\"protein\":数字,\"carbs\":数字,\"fat\":数字}]}。"
                         "能对应清单的一定填 key；炒菜记得把食用油单独列出。无法判断返回 {}。"
                         "配料清单（key=名称）："+nutrition.catalog(lang)+"。用户描述："+info)
-                raw=ask(cfg,prompt,[compress(p) for p in photos])
-                result,matched,total_items=nutrition.from_ai(json.loads(raw.removeprefix("```json").removesuffix("```").strip()),lang)
+                raw=ask(cfg,prompt,[compress(p) for p in photos],json_mode=True)
+                data=parse_json(raw)
+                try:
+                    result,matched,total_items=nutrition.from_ai(data,lang)
+                except ValueError:
+                    if "calories" not in data: raise      # model ignored the ingredient format: accept plain totals
+                    result,matched,total_items=data,0,0
                 result=validate(result,ex)
-                st.session_state.std_note=(scope,matched,total_items)
+                st.session_state.std_note=(scope,matched,total_items) if total_items else None
             st.session_state.draft=(scope,result)
             st.session_state.version=st.session_state.get("version",0)+1
             st.rerun()
-        except Exception:
+        except Exception as e:
+            loading.empty()
+            from urllib.error import HTTPError
+            print(f"AI estimate failed: {type(e).__name__}: {str(e)[:120]} | reply={raw[:300]!r}", file=sys.stderr, flush=True)
             st.session_state.pop("draft",None)
             st.session_state.version=st.session_state.get("version",0)+1
-            st.warning(tr("未能估算，请检查输入或手填。已有流水未变。","No se pudo estimar. Revisa la entrada o completa a mano; tus registros no cambiaron."))
+            if isinstance(e,HTTPError):
+                msg=tr(f"AI 服务返回错误（HTTP {e.code}），请稍后再试，或直接手填。",f"El servicio de IA devolvió un error (HTTP {e.code}). Prueba más tarde o completa a mano.")
+            elif isinstance(e,(TimeoutError,OSError)):
+                msg=tr("连接 AI 超时，请稍后再试，或直接手填。","La IA tardó demasiado. Prueba más tarde o completa a mano.")
+            elif str(e)=="empty input":
+                msg=tr("请先写一句描述或选择照片（最多三张）。","Escribe una descripción o elige fotos (máximo tres).")
+            else:
+                msg=tr("AI 这次的回答没能识别，已记录问题。可以换个说法再试，或直接手填。","No pudimos leer la respuesta de la IA (quedó registrado). Prueba con otra descripción o completa a mano.")
+            st.warning(msg+tr(" 已有流水未变。"," Tus registros no cambiaron."))
     note=st.session_state.get("std_note")
     if note and note[0]==scope and st.session_state.get("draft",("",))[0]==scope:
         st.caption(tr(f"📐 {note[1]}/{note[2]} 项配料按 USDA 标准营养数据计算，其余为 AI 估算。可在下方修改。",
@@ -697,9 +721,15 @@ with st.container(border=True, key="card_review"):
     st.caption(tr("仅发送所选时段的每日营养合计给 ","Solo se envían los totales diarios del período a ")+cfg.get("text",{}).get("provider",tr("未配置","sin configurar"))+tr("。未记录不等于零摄入。",". Un día sin registros no significa cero consumo."))
     for title,data in [(tr("当日","Hoy"),{day:totals[day]} if day in totals else {}),(day[:7],totals)]:
         if st.button(title+tr(" AI 回顾"," · resumen IA"),disabled=not data or not cfg.get("text") or left<=0):
+            loading=st.empty()
+            with loading:
+                st.html(loader.html(th_key,[tr("汇总记录","Reuniendo registros"),tr("分析趋势","Analizando tendencias"),tr("写建议","Escribiendo sugerencias")]))
             try:
                 ai_spend()
                 report=ask(cfg,"仅按已记录的天数总结营养趋势，说明缺失和估算局限，不做诊断。请用"+tr("中文","西班牙语")+"回答。每日千卡及蛋白质、碳水、脂肪克数："+json.dumps(data))
+                loading.empty()
                 st.text(report)
-            except Exception: st.warning(tr("回顾暂不可用，饮食记录不受影响。","El resumen no está disponible; tus registros no se ven afectados."))
+            except Exception:
+                loading.empty()
+                st.warning(tr("回顾暂不可用，饮食记录不受影响。","El resumen no está disponible; tus registros no se ven afectados."))
 

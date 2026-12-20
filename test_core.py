@@ -22,6 +22,22 @@ class Test(unittest.TestCase):
         self.assertIn("deepseek",req.full_url)
         self.assertEqual(len(json.loads(req.data)["messages"][0]["content"]),3)
 
+class ParseTest(unittest.TestCase):
+    def test_json_anywhere(self):
+        for raw in ['{"a":1}', '```json\n{"a":1}\n```', '好的：\n```json\n{"a":1}\n```\n以上', 'Here: {"a":1} done']:
+            self.assertEqual(parse_json(raw), {"a": 1})
+        for bad in ["", "no json", "{broken"]:
+            self.assertRaises(ValueError, parse_json, bad)
+    def test_num(self):
+        for v, want in [(300, 300.0), ("300", 300.0), ("150g", 150.0), (" 12.5 克 ", 12.5), ("80 kcal", 80.0)]:
+            self.assertEqual(num(v), want)
+        for bad in [None, "", "abc", "1,5", True, [1]]:
+            self.assertRaises(ValueError, num, bad)
+    def test_json_mode(self):
+        cfg = {k: dict(provider="deepseek", key="k", model="m") for k in ("text", "vision")}
+        self.assertEqual(json.loads(ask(cfg, "x", json_mode=True, send=lambda r: r).data)["response_format"], {"type": "json_object"})
+        self.assertNotIn("response_format", json.loads(ask(cfg, "x", send=lambda r: r).data))
+
 class ProbeTest(unittest.TestCase):
     def test_gate(self):
         from probe import allowed
