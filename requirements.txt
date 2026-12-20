@@ -1,5 +1,4 @@
-streamlit
-google-generativeai
-Pillow
-firebase-admin==6.5.0
-pytz
+streamlit[auth]>=1.48,<2
+firebase-admin>=6.5,<8
+Pillow>=11
+tzdata
