@@ -85,10 +85,10 @@ st.markdown("""
     .dash .pet { animation: wag 1.8s ease-in-out infinite; transform-origin: 50% 90%; }
     .dash .ring { animation: fill .6s ease-out; }
     @media (prefers-reduced-motion: reduce) { .appbar .logo, .kindrow img, .dash .pet, .dash .ring { animation: none !important; } }
-    .block-container { padding-bottom: 7rem !important; }
-    .st-key-bottomnav { position: fixed !important; left: 0; right: 0; bottom: 0; z-index: 1000;
-        background: rgba(255,255,255,.97); border-top: 1px solid #e2e8f0; padding: 6px 10px calc(8px + env(safe-area-inset-bottom)) !important;
-        box-shadow: 0 -4px 20px rgba(15,23,42,.06); }
+    .block-container { padding-bottom: 11rem !important; }
+    .st-key-bottomnav { position: fixed !important; left: 12px; right: 12px; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: 1000;
+        width: auto !important; max-width: 560px; margin: 0 auto; background: rgba(255,255,255,.97); border: 1px solid #e2e8f0;
+        border-radius: 22px; padding: 6px 8px !important; box-shadow: 0 8px 28px rgba(15,23,42,.14); }
     .st-key-bottomnav [data-testid="stElementContainer"], .st-key-bottomnav [data-testid="stButtonGroup"] { width: 100% !important; max-width: 560px; margin: 0 auto; }
     .st-key-bottomnav [role="radiogroup"] { display: flex !important; width: 100% !important; max-width: none !important; flex: 1 1 100% !important; gap: 6px; flex-wrap: nowrap !important; }
     .st-key-bottomnav [role="radiogroup"] button { flex: 1 1 0 !important; justify-content: center !important; border: none !important;
