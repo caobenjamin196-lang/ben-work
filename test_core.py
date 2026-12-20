@@ -27,3 +27,18 @@ class Test(unittest.TestCase):
         req=ask(cfg,"test",[b"1",b"2"],lambda r:r)
         self.assertIn("deepseek",req.full_url)
         self.assertEqual(len(json.loads(req.data)["messages"][0]["content"]),3)
+
+class ProbeTest(unittest.TestCase):
+    def test_gate(self):
+        from probe import allowed
+        self.assertFalse(allowed("",""))
+        self.assertFalse(allowed("short","short"))
+        self.assertFalse(allowed("a"*24,"b"*24))
+        self.assertTrue(allowed("a"*24,"a"*24))
+    def test_both_routes(self):
+        from probe import config
+        for images in ([],[b"test"]):
+            req=ask(config("placeholder"),"sample",images,lambda req:req)
+            self.assertEqual(req.full_url,"https://api.deepseek.com/chat/completions")
+            self.assertEqual(json.loads(req.data)["model"],"deepseek-flash")
+            self.assertNotIn(b"placeholder",req.data)

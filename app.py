@@ -9,7 +9,7 @@ from PIL import Image
 import firebase_admin
 from firebase_admin import credentials, firestore
 # ================= 🚨 页面配置 =================
-st.set_page_config(page_title="🍏 AI 减脂与营养监督", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="🍏 AI 减脂与营养监督", layout="wide", initial_sidebar_state="auto")
 from core import account,local_day,month,legacy_days,summary,validate,ask,MEALS,FIELDS
 import io
 from streamlit.errors import StreamlitSecretNotFoundError
@@ -20,6 +20,9 @@ except (StreamlitSecretNotFoundError, FileNotFoundError):
 if not ready:
     from preview import demo
     demo()
+    from probe import run
+    try: run()
+    except StreamlitSecretNotFoundError: pass
     st.stop()
 if not st.user.is_logged_in:
     st.title("饮食日记")
@@ -417,7 +420,10 @@ def compress(upload):
         image.save(buf,"JPEG",quality=85)
         return buf.getvalue()
 
+from probe import config
 cfg=st.secrets.get("ai",{})
+if st.secrets.get("DEEPSEEK_API_KEY"):
+    cfg=config(st.secrets["DEEPSEEK_API_KEY"])
 st.subheader("记一笔")
 kinds={**MEALS,"exercise":"运动"}
 kind=st.radio("类型",list(kinds),format_func=kinds.get,horizontal=True)
