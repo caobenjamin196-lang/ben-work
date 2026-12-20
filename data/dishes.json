@@ -1,0 +1,650 @@
+{
+ "dishes": [
+  {
+   "key": "tomato_egg_rice",
+   "zh": "番茄炒蛋 + 米饭",
+   "es": "Huevos con tomate y arroz",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "cn",
+   "tags": [
+    "soft",
+    "kid"
+   ],
+   "ingredients": {
+    "egg": 100,
+    "tomato": 200,
+    "oil": 10,
+    "sugar": 3,
+    "rice_cooked": 180
+   }
+  },
+  {
+   "key": "steamed_fish_greens",
+   "zh": "清蒸鱼 + 青菜 + 米饭",
+   "es": "Pescado al vapor con verduras y arroz",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "cn",
+   "tags": [
+    "soft",
+    "lowsalt"
+   ],
+   "ingredients": {
+    "white_fish": 150,
+    "bok_choy": 200,
+    "oil": 8,
+    "soy_sauce": 8,
+    "rice_cooked": 150
+   }
+  },
+  {
+   "key": "chicken_salad",
+   "zh": "鸡胸肉沙拉",
+   "es": "Ensalada de pollo",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "both",
+   "tags": [
+    "lowcal",
+    "highprotein"
+   ],
+   "ingredients": {
+    "chicken_breast": 150,
+    "lettuce": 100,
+    "tomato": 100,
+    "cucumber": 80,
+    "olive_oil": 10,
+    "corn": 50
+   }
+  },
+  {
+   "key": "beef_noodle",
+   "zh": "番茄牛肉面",
+   "es": "Fideos con carne y tomate",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "cn",
+   "tags": [],
+   "ingredients": {
+    "noodles_cooked": 250,
+    "beef_lean": 80,
+    "tomato": 100,
+    "bok_choy": 80,
+    "oil": 8
+   }
+  },
+  {
+   "key": "tofu_veg_soup",
+   "zh": "豆腐蔬菜汤 + 米饭",
+   "es": "Sopa de tofu y verduras con arroz",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "cn",
+   "tags": [
+    "soft",
+    "lowsalt",
+    "lowcal"
+   ],
+   "ingredients": {
+    "tofu_soft": 200,
+    "napa_cabbage": 150,
+    "mushroom": 60,
+    "carrot": 40,
+    "rice_cooked": 120,
+    "oil": 5
+   }
+  },
+  {
+   "key": "kungpao_chicken",
+   "zh": "宫保鸡丁 + 米饭",
+   "es": "Pollo kung pao con arroz",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "cn",
+   "tags": [
+    "highprotein"
+   ],
+   "ingredients": {
+    "chicken_thigh": 150,
+    "peanuts": 20,
+    "green_pepper": 60,
+    "onion": 40,
+    "oil": 15,
+    "soy_sauce": 10,
+    "sugar": 5,
+    "rice_cooked": 180
+   }
+  },
+  {
+   "key": "pepper_pork_rice",
+   "zh": "青椒肉丝 + 米饭",
+   "es": "Cerdo con morrón y arroz",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "cn",
+   "tags": [],
+   "ingredients": {
+    "pork_lean": 100,
+    "green_pepper": 150,
+    "oil": 12,
+    "soy_sauce": 8,
+    "rice_cooked": 180
+   }
+  },
+  {
+   "key": "egg_custard",
+   "zh": "蒸蛋羹 + 小米粥",
+   "es": "Flan de huevo al vapor y mijo",
+   "meals": [
+    "breakfast",
+    "dinner"
+   ],
+   "cuisine": "cn",
+   "tags": [
+    "soft",
+    "kid",
+    "lowsalt"
+   ],
+   "ingredients": {
+    "egg": 100,
+    "millet_cooked": 200
+   }
+  },
+  {
+   "key": "shrimp_broccoli",
+   "zh": "白灼虾 + 西兰花 + 糙米饭",
+   "es": "Camarones con brócoli y arroz integral",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "cn",
+   "tags": [
+    "highprotein",
+    "lowcal"
+   ],
+   "ingredients": {
+    "shrimp": 150,
+    "broccoli": 200,
+    "olive_oil": 5,
+    "brown_rice_cooked": 150
+   }
+  },
+  {
+   "key": "oats_milk_banana",
+   "zh": "燕麦牛奶 + 香蕉",
+   "es": "Avena con leche y banana",
+   "meals": [
+    "breakfast"
+   ],
+   "cuisine": "both",
+   "tags": [
+    "soft",
+    "kid"
+   ],
+   "ingredients": {
+    "oats": 40,
+    "milk_whole": 250,
+    "banana": 100
+   }
+  },
+  {
+   "key": "toast_egg_milk",
+   "zh": "全麦面包 + 鸡蛋 + 牛奶",
+   "es": "Pan integral, huevo y leche",
+   "meals": [
+    "breakfast"
+   ],
+   "cuisine": "both",
+   "tags": [
+    "kid"
+   ],
+   "ingredients": {
+    "bread_wholewheat": 60,
+    "egg_boiled": 50,
+    "milk_skim": 250
+   }
+  },
+  {
+   "key": "greek_yogurt_bowl",
+   "zh": "希腊酸奶 + 蓝莓 + 杏仁",
+   "es": "Yogur griego con arándanos y almendras",
+   "meals": [
+    "breakfast",
+    "snacks"
+   ],
+   "cuisine": "both",
+   "tags": [
+    "highprotein",
+    "lowcal"
+   ],
+   "ingredients": {
+    "yogurt_greek": 200,
+    "blueberries": 80,
+    "almonds": 15
+   }
+  },
+  {
+   "key": "soymilk_bun_egg",
+   "zh": "豆浆 + 馒头 + 鸡蛋",
+   "es": "Leche de soja, pan al vapor y huevo",
+   "meals": [
+    "breakfast"
+   ],
+   "cuisine": "cn",
+   "tags": [
+    "kid"
+   ],
+   "ingredients": {
+    "soy_milk": 300,
+    "steamed_bun": 80,
+    "egg_boiled": 50
+   }
+  },
+  {
+   "key": "chicken_sweetpotato",
+   "zh": "鸡胸肉 + 红薯 + 西兰花",
+   "es": "Pollo, boniato y brócoli",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "both",
+   "tags": [
+    "highprotein"
+   ],
+   "ingredients": {
+    "chicken_breast": 180,
+    "sweet_potato": 200,
+    "broccoli": 150,
+    "olive_oil": 5
+   }
+  },
+  {
+   "key": "egg_fried_rice",
+   "zh": "鸡蛋炒饭",
+   "es": "Arroz frito con huevo",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "cn",
+   "tags": [
+    "kid"
+   ],
+   "ingredients": {
+    "rice_cooked": 250,
+    "egg": 100,
+    "peas": 40,
+    "carrot": 30,
+    "oil": 15
+   }
+  },
+  {
+   "key": "pork_dumplings",
+   "zh": "猪肉白菜饺子（12 个）",
+   "es": "Empanadillas de cerdo y repollo (12)",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "cn",
+   "tags": [
+    "kid"
+   ],
+   "ingredients": {
+    "dumpling_wrapper": 120,
+    "pork_lean": 100,
+    "napa_cabbage": 100,
+    "oil": 5,
+    "soy_sauce": 5
+   }
+  },
+  {
+   "key": "mapo_tofu",
+   "zh": "麻婆豆腐 + 米饭",
+   "es": "Tofu mapo con arroz",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "cn",
+   "tags": [],
+   "ingredients": {
+    "tofu_firm": 200,
+    "beef_ground": 40,
+    "oil": 12,
+    "soy_sauce": 10,
+    "rice_cooked": 180
+   }
+  },
+  {
+   "key": "asado_salad",
+   "zh": "烤牛排 + 混合沙拉",
+   "es": "Asado con ensalada mixta",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "uy",
+   "tags": [
+    "highprotein"
+   ],
+   "ingredients": {
+    "beef_asado": 200,
+    "lettuce": 80,
+    "tomato": 100,
+    "onion": 40,
+    "olive_oil": 10
+   }
+  },
+  {
+   "key": "lentil_salad",
+   "zh": "扁豆沙拉",
+   "es": "Ensalada de lentejas",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "uy",
+   "tags": [
+    "lowcal",
+    "veggie"
+   ],
+   "ingredients": {
+    "lentils": 200,
+    "tomato": 80,
+    "red_pepper": 60,
+    "onion": 30,
+    "olive_oil": 10
+   }
+  },
+  {
+   "key": "chicken_boniato",
+   "zh": "烤鸡腿 + 烤红薯",
+   "es": "Pollo al horno con boniato",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "uy",
+   "tags": [
+    "kid"
+   ],
+   "ingredients": {
+    "chicken_thigh": 180,
+    "sweet_potato": 200,
+    "olive_oil": 8
+   }
+  },
+  {
+   "key": "hake_mash",
+   "zh": "烤鳕鱼 + 土豆泥",
+   "es": "Merluza con puré",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "uy",
+   "tags": [
+    "soft",
+    "kid",
+    "lowsalt"
+   ],
+   "ingredients": {
+    "white_fish": 180,
+    "potato": 200,
+    "milk_whole": 50,
+    "butter": 8
+   }
+  },
+  {
+   "key": "tortilla_papa",
+   "zh": "土豆蛋饼",
+   "es": "Tortilla de papas",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "uy",
+   "tags": [
+    "kid",
+    "veggie"
+   ],
+   "ingredients": {
+    "egg": 150,
+    "potato": 200,
+    "onion": 40,
+    "olive_oil": 15
+   }
+  },
+  {
+   "key": "pasta_tuco",
+   "zh": "番茄肉酱意面",
+   "es": "Pasta con tuco",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "uy",
+   "tags": [
+    "kid"
+   ],
+   "ingredients": {
+    "pasta_cooked": 250,
+    "beef_ground": 80,
+    "tomato": 150,
+    "onion": 30,
+    "olive_oil": 8,
+    "cheese_mozzarella": 15
+   }
+  },
+  {
+   "key": "chickpea_bowl",
+   "zh": "鹰嘴豆蔬菜碗",
+   "es": "Bowl de garbanzos y verduras",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "both",
+   "tags": [
+    "veggie",
+    "highprotein"
+   ],
+   "ingredients": {
+    "chickpeas": 180,
+    "quinoa": 120,
+    "spinach": 80,
+    "avocado": 50,
+    "olive_oil": 5
+   }
+  },
+  {
+   "key": "salmon_quinoa",
+   "zh": "三文鱼 + 藜麦 + 菠菜",
+   "es": "Salmón con quinoa y espinaca",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "both",
+   "tags": [
+    "highprotein",
+    "soft"
+   ],
+   "ingredients": {
+    "salmon": 150,
+    "quinoa": 150,
+    "spinach": 100
+   }
+  },
+  {
+   "key": "cottage_fruit",
+   "zh": "茅屋奶酪 + 水果",
+   "es": "Queso cottage con fruta",
+   "meals": [
+    "snacks",
+    "breakfast"
+   ],
+   "cuisine": "both",
+   "tags": [
+    "highprotein",
+    "lowcal",
+    "soft"
+   ],
+   "ingredients": {
+    "cheese_cottage": 150,
+    "strawberries": 100,
+    "kiwi": 70
+   }
+  },
+  {
+   "key": "fruit_yogurt",
+   "zh": "酸奶 + 苹果",
+   "es": "Yogur con manzana",
+   "meals": [
+    "snacks"
+   ],
+   "cuisine": "both",
+   "tags": [
+    "kid",
+    "soft"
+   ],
+   "ingredients": {
+    "yogurt_plain": 150,
+    "apple": 150
+   }
+  },
+  {
+   "key": "nuts_fruit",
+   "zh": "一小把坚果 + 橘子",
+   "es": "Puñado de frutos secos y mandarina",
+   "meals": [
+    "snacks"
+   ],
+   "cuisine": "both",
+   "tags": [
+    "kid"
+   ],
+   "ingredients": {
+    "walnuts": 15,
+    "almonds": 10,
+    "mandarin": 120
+   }
+  },
+  {
+   "key": "edamame_snack",
+   "zh": "盐水毛豆",
+   "es": "Edamame",
+   "meals": [
+    "snacks"
+   ],
+   "cuisine": "cn",
+   "tags": [
+    "highprotein",
+    "lowcal",
+    "veggie"
+   ],
+   "ingredients": {
+    "edamame": 150
+   }
+  },
+  {
+   "key": "tuna_wrap",
+   "zh": "金枪鱼卷饼",
+   "es": "Wrap de atún",
+   "meals": [
+    "lunch",
+    "snacks"
+   ],
+   "cuisine": "both",
+   "tags": [
+    "highprotein"
+   ],
+   "ingredients": {
+    "tortilla_flour": 60,
+    "tuna_canned": 100,
+    "lettuce": 40,
+    "tomato": 60,
+    "mayonnaise": 10
+   }
+  },
+  {
+   "key": "egg_tomato_soup",
+   "zh": "番茄蛋花汤 + 白灼青菜",
+   "es": "Sopa de tomate y huevo con verduras",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "cn",
+   "tags": [
+    "lowcal",
+    "soft",
+    "lowsalt"
+   ],
+   "ingredients": {
+    "tomato": 150,
+    "egg": 50,
+    "bok_choy": 200,
+    "oil": 5
+   }
+  },
+  {
+   "key": "cucumber_egg",
+   "zh": "凉拌黄瓜 + 水煮蛋 ×2",
+   "es": "Pepino aliñado y dos huevos duros",
+   "meals": [
+    "dinner",
+    "snacks"
+   ],
+   "cuisine": "cn",
+   "tags": [
+    "lowcal",
+    "highprotein"
+   ],
+   "ingredients": {
+    "cucumber": 200,
+    "egg_boiled": 100,
+    "olive_oil": 3,
+    "soy_sauce": 5
+   }
+  },
+  {
+   "key": "zucchini_hake",
+   "zh": "清烤鳕鱼 + 西葫芦",
+   "es": "Merluza a la plancha con zapallitos",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "uy",
+   "tags": [
+    "lowcal",
+    "highprotein",
+    "soft"
+   ],
+   "ingredients": {
+    "white_fish": 130,
+    "zucchini": 200,
+    "olive_oil": 5
+   }
+  }
+ ]
+}

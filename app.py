@@ -116,6 +116,7 @@ me = gate(db, st.secrets)
 uid = me["uid"]
 selected_user = me["email"].split("@")[0]
 from themes import THEMES, USER_THEMES, pick, segment, macro_balance, AUTO
+import nutrition
 header_box = st.container()
 def draw_header(th_key):
     """App bar and theme colors. Called once per run, as soon as the theme is known."""
@@ -600,11 +601,23 @@ with st.container(border=True, key="card_log"):
         try:
             if not (info.strip() or photos) or len(photos)>3: raise ValueError
             ai_spend()
-            fmt="food（运动名称）, burned（消耗千卡）" if ex else "food（菜名、份量）, calories（千卡）, protein, carbs, fat（克）"
-            body=f"用户体重 {profile['weight']} kg，{'男' if profile.get('gender')=='男' else '女'}，按此体重估算运动消耗。" if ex else ""
-            prompt="辨认中国或乌拉圭常见食物或运动。只返回 JSON 对象，字段："+fmt+"，food 用"+tr("中文","西班牙语")+"，其余为数字。无法判断返回 {}。"+body+"用户描述："+info
-            raw=ask(cfg,prompt,[compress(p) for p in photos])
-            result=validate(json.loads(raw.removeprefix("```json").removesuffix("```").strip()),ex)
+            lang=st.session_state.get("lang","zh")
+            if ex:
+                body=f"用户体重 {profile['weight']} kg，{'男' if profile.get('gender')=='男' else '女'}，按此体重估算运动消耗。"
+                prompt="辨认运动。只返回 JSON 对象，字段：food（运动名称，用"+tr("中文","西班牙语")+"）, burned（消耗千卡，数字）。无法判断返回 {}。"+body+"用户描述："+info
+                raw=ask(cfg,prompt,[compress(p) for p in photos])
+                result=validate(json.loads(raw.removeprefix("```json").removesuffix("```").strip()),ex)
+                st.session_state.std_note=None
+            else:
+                prompt=("辨认中国或乌拉圭常见饮食，把这一餐拆成配料并估计每样的克数（按可食部分、熟重）。"
+                        "只返回 JSON：{\"items\":[{\"key\":\"配料清单里的 key，没有合适的就留空\",\"name\":\"配料名\",\"grams\":数字,"
+                        "\"kcal\":数字,\"protein\":数字,\"carbs\":数字,\"fat\":数字}]}。"
+                        "能对应清单的一定填 key；炒菜记得把食用油单独列出。无法判断返回 {}。"
+                        "配料清单（key=名称）："+nutrition.catalog(lang)+"。用户描述："+info)
+                raw=ask(cfg,prompt,[compress(p) for p in photos])
+                result,matched,total_items=nutrition.from_ai(json.loads(raw.removeprefix("```json").removesuffix("```").strip()),lang)
+                result=validate(result,ex)
+                st.session_state.std_note=(scope,matched,total_items)
             st.session_state.draft=(scope,result)
             st.session_state.version=st.session_state.get("version",0)+1
             st.rerun()
@@ -612,6 +625,10 @@ with st.container(border=True, key="card_log"):
             st.session_state.pop("draft",None)
             st.session_state.version=st.session_state.get("version",0)+1
             st.warning(tr("未能估算，请检查输入或手填。已有流水未变。","No se pudo estimar. Revisa la entrada o completa a mano; tus registros no cambiaron."))
+    note=st.session_state.get("std_note")
+    if note and note[0]==scope and st.session_state.get("draft",("",))[0]==scope:
+        st.caption(tr(f"📐 {note[1]}/{note[2]} 项配料按 USDA 标准营养数据计算，其余为 AI 估算。可在下方修改。",
+                      f"📐 {note[1]}/{note[2]} ingredientes calculados con datos estándar del USDA; el resto, estimación de la IA."))
     def editor(key,r,kind,doc=None):
         exercise=kind=="exercise"
         with st.form(key):
@@ -632,6 +649,21 @@ with st.container(border=True, key="card_log"):
                     st.session_state.pop("draft",None)
                     st.session_state.version=st.session_state.get("version",0)+1
                 st.rerun()
+    if not ex and day==today_str:
+        with st.expander(tr("💡 不知道吃什么？看看推荐","💡 ¿No sabes qué comer? Sugerencias")):
+            recs=nutrition.recommend(th_key, kind, remaining, target_macros["protein"]-p_sum, dict(protein=p_sum,carbs=c_sum,fat=f_sum), zone)
+            st.caption(tr("根据你今天还剩的额度和当前风格挑选，营养按 USDA 标准数据计算。","Elegido según lo que te queda hoy y tu estilo; nutrientes con datos estándar del USDA."))
+            for d in recs:
+                n=d["n"]
+                c1_,c2_=st.columns([4,1.4], vertical_alignment="center")
+                c1_.markdown(f'**{tr(d["zh"], d["es"])}**  \n{n["kcal"]:.0f} kcal · {tr("蛋白质","Proteína")} {n["protein"]:.0f} g · {tr("碳水","Carb.")} {n["carbs"]:.0f} g · {tr("脂肪","Grasas")} {n["fat"]:.0f} g')
+                if c2_.button(tr("就吃这个","Elegir"), key=f"rec_{scope}_{d['key']}"):
+                    entries.document().create(dict(food=tr(d["zh"], d["es"]), calories=round(n["kcal"],1), protein=round(n["protein"],1),
+                                                   carbs=round(n["carbs"],1), fat=round(n["fat"],1), date=day, kind=kind, source="dish:"+d["key"],
+                                                   created=datetime.datetime.now(datetime.timezone.utc).isoformat()))
+                    st.rerun()
+            if th_key in ("light","dog") and remaining<=0:
+                st.info(tr("今天的额度已经用完，以上是最轻的选择，也可以只喝水或吃点蔬菜。","Ya usaste tu meta de hoy: estas son las opciones más ligeras."))
     recent={}
     for r in sorted(rows.values(), key=lambda r:(r["date"], r.get("created","")), reverse=True):
         if (r["kind"]=="exercise")==ex and len(recent)<10:

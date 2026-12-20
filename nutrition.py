@@ -1,0 +1,119 @@
+"""Standard food data (USDA SR28, public domain) and theme-aware next-meal suggestions."""
+import json
+import math
+import os
+
+from themes import macro_balance
+
+_DIR = os.path.join(os.path.dirname(__file__), "data")
+FIELDS = ("kcal", "protein", "carbs", "fat", "fiber", "sugar", "sodium", "calcium", "iron")
+MEAL_KCAL = {"breakfast": 400, "lunch": 600, "dinner": 550, "snacks": 200}
+
+
+def _load(name):
+    with open(os.path.join(_DIR, name), encoding="utf-8") as f:
+        return json.load(f)
+
+
+FOODS = {f["key"]: f for f in _load("foods.json")["foods"]}
+DISHES = _load("dishes.json")["dishes"]
+
+
+def totals(ingredients):
+    """Nutrients for {food_key: grams}."""
+    out = dict.fromkeys(FIELDS, 0.0)
+    for key, grams in ingredients.items():
+        food = FOODS[key]
+        for f in FIELDS:
+            out[f] += food.get(f, 0) * grams / 100
+    return {f: round(v, 1) for f, v in out.items()}
+
+
+def catalog(lang="zh"):
+    """Compact list for the AI prompt: key=name."""
+    name = "zh" if lang == "zh" else "es"
+    return "; ".join(f'{k}={f[name]}' for k, f in FOODS.items())
+
+
+def _num(v, hi):
+    return type(v) in (int, float) and math.isfinite(v) and 0 <= v <= hi
+
+
+def from_ai(data, lang="zh"):
+    """Turn the AI's ingredient list into a record. Known ingredients use USDA values; others keep the AI's own numbers.
+
+    Returns (record, matched_count, item_count). Raises ValueError on unusable input.
+    """
+    items = data.get("items") if isinstance(data, dict) else None
+    if not isinstance(items, list) or not items or len(items) > 20:
+        raise ValueError("no items")
+    total = dict(calories=0.0, protein=0.0, carbs=0.0, fat=0.0)
+    names, matched = [], 0
+    for it in items:
+        if not isinstance(it, dict) or not _num(it.get("grams"), 3000):
+            raise ValueError("bad item")
+        g = it["grams"]
+        key = it.get("key")
+        if key in FOODS:
+            food = FOODS[key]
+            vals = dict(calories=food["kcal"] * g / 100, protein=food["protein"] * g / 100,
+                        carbs=food["carbs"] * g / 100, fat=food["fat"] * g / 100)
+            label = food["zh" if lang == "zh" else "es"]
+            matched += 1
+        else:
+            if not all(_num(it.get(k), 5000) for k in ("kcal", "protein", "carbs", "fat")):
+                raise ValueError("bad estimate")
+            vals = dict(calories=it["kcal"], protein=it["protein"], carbs=it["carbs"], fat=it["fat"])
+            label = str(it.get("name") or "?")[:40]
+        for k in total:
+            total[k] += vals[k]
+        names.append(f"{label} {g:.0f}g")
+    record = {"food": "、".join(names)[:400] if lang == "zh" else ", ".join(names)[:400]}
+    record.update({k: round(v, 1) for k, v in total.items()})
+    if record["calories"] <= 0:
+        raise ValueError("zero")
+    return record, matched, len(items)
+
+
+def dish_info(d):
+    n = totals(d["ingredients"])
+    return dict(d, n=n)
+
+
+ALL = [dish_info(d) for d in DISHES]
+
+
+def recommend(theme, meal, remaining_kcal, protein_gap, eaten, zone="", k=3):
+    """Pick k dishes for the next meal. eaten = dict(protein, carbs, fat) already logged today."""
+    if meal not in MEAL_KCAL:
+        return []
+    goal = MEAL_KCAL[meal]
+    room = max(remaining_kcal, 0)
+    target = min(goal, room) if theme in ("light", "dog") else goal
+    local = "uy" if "Montevideo" in zone else "cn" if "Shanghai" in zone else None
+    scored = []
+    for d in ALL:
+        if meal not in d["meals"]:
+            continue
+        n, tags = d["n"], d["tags"]
+        s = 0.0
+        if local and d["cuisine"] in (local, "both"):
+            s += 0.8
+        if theme in ("light", "dog"):
+            s += -abs(n["kcal"] - target) / 60 + n["protein"] / 12 + ("lowcal" in tags) * 0.8
+        elif theme == "power":
+            s += min(n["protein"], max(protein_gap, 0)) / 5 + ("highprotein" in tags) - max(n["kcal"] - room - 150, 0) / 50
+        elif theme == "balance":
+            score, _ = macro_balance(eaten.get("protein", 0) + n["protein"], eaten.get("carbs", 0) + n["carbs"], eaten.get("fat", 0) + n["fat"])
+            s += score * 1.5 - abs(n["kcal"] - target) / 80 + n["fiber"] / 4
+        elif theme == "nourish":
+            s += n["protein"] / 8 + min(n["calcium"], 500) / 250 + ("soft" in tags) * 1.5 + ("lowsalt" in tags) * 1.5 - n["sodium"] / 400 - max(n["kcal"] - room - 100, 0) / 60
+        scored.append((round(s, 3), d["key"], d))
+    if theme in ("light", "dog"):
+        fits = [x for x in scored if x[2]["n"]["kcal"] <= room + 50]
+        if fits:
+            scored = fits
+        else:  # nothing fits the remaining budget: offer the lightest options
+            scored = [(-x[2]["n"]["kcal"], x[1], x[2]) for x in scored]
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return [d for _, _, d in scored[:k]]
