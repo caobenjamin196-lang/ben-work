@@ -104,6 +104,7 @@ st.markdown("""
     .portrait .grid div { background:var(--tsoft); border-radius:12px; padding:8px 10px; }
     .portrait small { display:block; font-size:.7rem; color:#64748b; }
     .portrait b { font-size:.95rem; color:#0f172a; }
+    .dishphoto { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:16px; display:block; background:var(--tsoft); }
     .mealrow { display:flex; gap:12px; align-items:flex-start; }
     .mealrow img { width:42px; height:42px; background:var(--tsoft); border-radius:12px; padding:5px; flex:none; }
     .mealrow .mn { font-weight:650; color:#0f172a; }
@@ -143,6 +144,54 @@ from themes import THEMES, USER_THEMES, pick, segment, macro_balance, AUTO
 import nutrition, loader, sys
 from core import parse_json
 header_box = st.container()
+def dish_photos_cached(db):
+    import dish_photos as P
+    now=datetime.datetime.now().timestamp()
+    c=st.session_state.get("_photos")
+    if not c or now-c[0]>300:
+        try: c=(now,P.sync(db))
+        except Exception as e:
+            print("photo sync failed", repr(e)[:200], file=sys.stderr); c=(now,{})
+        st.session_state._photos=c
+    return c[1]
+
+def photo_admin(db):
+    import dish_photos as P
+    import nutrition as N_
+    st.markdown(tr("**🖼 推荐菜品图片**","**🖼 Fotos de los platos**"))
+    cfg=P.settings(st.secrets)
+    urls=P.sync(db)
+    N_.DISHES_BY={d["key"]:d for d in N_.DISHES}
+    keys=[d["key"] for d in N_.DISHES]
+    missing=[k for k in keys if k not in urls]
+    st.caption(tr(f"已有 {len(keys)-len(missing)}/{len(keys)} 张。用通义万相生成（{cfg['model']}），每张约 0.14 元，新账号有免费额度。生成后保存在数据库，不会重复收费。",
+                  f"Hay {len(keys)-len(missing)}/{len(keys)}. Se generan con Wan ({cfg['model']}); se guardan y no se vuelven a cobrar."))
+    if not cfg["key"]:
+        st.info(tr("还没有设置 DASHSCOPE_API_KEY：在 Streamlit Secrets 里加上后即可生成。","Falta DASHSCOPE_API_KEY en Secrets."))
+    elif missing:
+        batch=missing[:6]
+        if st.button(tr(f"生成接下来 {len(batch)} 张（还缺 {len(missing)} 张）",f"Generar {len(batch)} (faltan {len(missing)})"), key="gen_photos", type="primary"):
+            bar=st.progress(0.0); errs=[]
+            for i,k in enumerate(batch):
+                bar.progress(i/len(batch), text=tr(f"正在生成：{N_.DISHES_BY[k]['zh']}",f"Generando: {N_.DISHES_BY[k]['es']}"))
+                try: P.make(db,k,cfg); st.session_state.pop("_photos",None)
+                except Exception as e:
+                    errs.append(f"{N_.DISHES_BY[k]['zh']}：{e}")
+                    print("dish photo failed", k, repr(e)[:300], file=sys.stderr)
+            bar.progress(1.0)
+            if errs: st.session_state.photo_errs=errs
+            st.rerun()
+    for e in st.session_state.pop("photo_errs",[]):
+        st.warning(tr("生成失败：","Error: ")+e)
+    if urls:
+        with st.popover(tr("查看和重新生成","Ver y regenerar")):
+            for k in keys:
+                if k not in urls: continue
+                st.html(f'<img src="{urls[k]}" style="width:100%;border-radius:12px"><div style="font-size:.8rem;color:#64748b">{N_.DISHES_BY[k]["zh"]}</div>')
+                if cfg["key"] and st.button(tr("重新生成","Regenerar"), key="regen_"+k):
+                    try: P.make(db,k,cfg); st.session_state.pop("_photos",None); st.rerun()
+                    except Exception as e: st.warning(str(e))
+
 def draw_header(th_key, menu=True):
     """App bar and theme colors. Called once per run, as soon as the theme is known."""
     T = THEMES[th_key]
@@ -344,7 +393,8 @@ if page=="plan":
     _usage=root.collection("usage").document(today_str)
     _used=(_usage.get().to_dict() or {}).get("ai",0)
     plan_page.render(root, entries, profile, th_key, tr, st.session_state.get("lang","zh"), today_date,
-                     dict(cfg=_ai_cfg, ask=ask, left=max(_limit-_used,0), spend=lambda: _usage.set({"ai": _used+1})))
+                     dict(cfg=_ai_cfg, ask=ask, left=max(_limit-_used,0), spend=lambda: _usage.set({"ai": _used+1})),
+                     photos=dish_photos_cached(db))
     st.stop()
 if page=="me":
     inject_bg(th_key)
@@ -406,6 +456,7 @@ if page=="me":
                         st.rerun()
                     except AuthError:
                         st.warning(tr("邮箱格式不正确。","El correo no es válido."))
+            photo_admin(db)
             st.markdown(tr("**旧档案关联**","**Vincular perfiles anteriores**"))
             st.caption(tr("把旧版（salud app）里的档案关联到登录邮箱，对方登录后可一键导入。只读取，不改动旧数据。",
                           "Vincula un perfil de la versión anterior a un correo; al entrar podrá importarlo. Solo lectura."))

@@ -1,0 +1,840 @@
+{
+ "recipes": {
+  "tomato_egg_rice": {
+   "minutes": 15,
+   "look": "番茄炒蛋盖在一碗白米饭旁，番茄块红润带汁，鸡蛋金黄蓬松",
+   "steps_zh": [
+    "番茄切块，鸡蛋打散加一小撮盐。",
+    "热锅放一半油，倒入蛋液炒到刚凝固盛出。",
+    "剩下的油炒番茄 2 分钟出汁，加糖。",
+    "倒回鸡蛋翻匀，配米饭。"
+   ],
+   "steps_es": [
+    "Cortá el tomate en cubos y batí los huevos con una pizca de sal.",
+    "Calentá la mitad del aceite y cociná el huevo hasta que cuaje; retiralo.",
+    "Con el resto del aceite saltá el tomate 2 min hasta que suelte jugo; agregá el azúcar.",
+    "Volvé a incorporar el huevo, mezclá y serví con el arroz."
+   ],
+   "tip_zh": "番茄出汁后再放蛋，口感更嫩。",
+   "tip_es": "Agregá el huevo cuando el tomate ya soltó jugo: queda más tierno."
+  },
+  "steamed_fish_greens": {
+   "minutes": 20,
+   "look": "整块白色鱼柳清蒸，上面撒葱丝淋酱油，旁边一份翠绿小白菜和一碗米饭",
+   "steps_zh": [
+    "鱼肉擦干，铺葱姜片。",
+    "水开后上锅蒸 8–10 分钟。",
+    "倒掉盘中蒸出的水，淋酱油，热油浇在葱丝上。",
+    "青菜焯水 1 分钟，配米饭。"
+   ],
+   "steps_es": [
+    "Secá el pescado y poné encima rodajas de jengibre y cebolla de verdeo.",
+    "Cociná al vapor 8–10 min con el agua ya hirviendo.",
+    "Descartá el líquido, agregá la salsa de soja y echá el aceite caliente por encima.",
+    "Blanqueá la verdura 1 min y serví con el arroz."
+   ],
+   "tip_zh": "蒸出的汤水腥味重，一定要倒掉。",
+   "tip_es": "Descartá el agua que suelta el pescado: concentra el olor."
+  },
+  "chicken_salad": {
+   "minutes": 20,
+   "look": "大碗沙拉，切片煎鸡胸肉铺在生菜、番茄、黄瓜和玉米粒上",
+   "steps_zh": [
+    "鸡胸肉抹盐和黑胡椒，平底锅每面煎 5–6 分钟，静置后切片。",
+    "生菜撕开，番茄、黄瓜切块。",
+    "蔬菜和玉米装碗，铺上鸡肉。",
+    "淋橄榄油，可加柠檬汁。"
+   ],
+   "steps_es": [
+    "Salpimentá la pechuga y cociná 5–6 min por lado en sartén; dejá reposar y cortá en tiras.",
+    "Cortá la lechuga, el tomate y el pepino.",
+    "Armá el bowl con las verduras y el choclo, y poné el pollo arriba.",
+    "Aliñá con aceite de oliva y, si querés, limón."
+   ],
+   "tip_zh": "鸡肉煎好静置 3 分钟再切，不容易干。",
+   "tip_es": "Dejá reposar el pollo 3 min antes de cortarlo: queda más jugoso."
+  },
+  "beef_noodle": {
+   "minutes": 25,
+   "look": "一碗番茄汤面，上面有牛肉片和小白菜，汤色红亮",
+   "steps_zh": [
+    "牛肉切薄片，用少许酱油抓匀。",
+    "油炒番茄出汁，加水煮开成汤底。",
+    "放牛肉片煮 1–2 分钟，加盐调味。",
+    "面条另煮熟，和青菜一起放入汤中。"
+   ],
+   "steps_es": [
+    "Cortá la carne en láminas finas y mezclala con un poco de soja.",
+    "Saltá el tomate en el aceite hasta que suelte jugo y agregá agua para el caldo.",
+    "Agregá la carne y cociná 1–2 min; salá a gusto.",
+    "Herví los fideos aparte y servilos en el caldo con la verdura."
+   ],
+   "tip_zh": "牛肉最后下、煮 1–2 分钟就够，久煮会老。",
+   "tip_es": "La carne va al final, 1–2 min: si se pasa, se endurece."
+  },
+  "tofu_veg_soup": {
+   "minutes": 20,
+   "look": "一碗清汤，嫩豆腐块、白菜、蘑菇和胡萝卜片，旁边一小碗米饭",
+   "steps_zh": [
+    "豆腐切块，白菜、蘑菇、胡萝卜切片。",
+    "锅里少许油炒香蘑菇和胡萝卜。",
+    "加水煮开，放白菜和豆腐煮 5 分钟。",
+    "加盐调味，配米饭。"
+   ],
+   "steps_es": [
+    "Cortá el tofu en cubos y las verduras en láminas.",
+    "Saltá los hongos y la zanahoria en un poco de aceite.",
+    "Agregá agua; cuando hierva sumá el repollo y el tofu, 5 min.",
+    "Salá a gusto y serví con el arroz."
+   ],
+   "tip_zh": "嫩豆腐最后放，轻轻推动，不容易碎。",
+   "tip_es": "El tofu sedoso va al final; movelo con suavidad para que no se rompa."
+  },
+  "kungpao_chicken": {
+   "minutes": 25,
+   "look": "宫保鸡丁，鸡腿肉丁、花生、青椒块和洋葱，酱汁油亮，配白米饭",
+   "steps_zh": [
+    "鸡腿肉切丁，用一半酱油腌 10 分钟。",
+    "酱油、糖、少许醋和水调成碗汁。",
+    "热油炒鸡丁到变色，加青椒和洋葱炒 2 分钟。",
+    "倒入碗汁炒到收汁，最后拌入花生，配米饭。"
+   ],
+   "steps_es": [
+    "Cortá el muslo en cubos y marinalo 10 min con la mitad de la soja.",
+    "Mezclá el resto de la soja, el azúcar, un chorrito de vinagre y agua.",
+    "Saltá el pollo hasta que cambie de color; sumá morrón y cebolla, 2 min.",
+    "Agregá la salsa, reducí y al final incorporá el maní. Con arroz."
+   ],
+   "tip_zh": "花生最后放才保持脆。",
+   "tip_es": "El maní va al final para que quede crocante."
+  },
+  "pepper_pork_rice": {
+   "minutes": 20,
+   "look": "青椒肉丝，细长的猪肉丝和青椒丝，配一碗白米饭",
+   "steps_zh": [
+    "猪肉切丝，加一半酱油抓匀。",
+    "青椒去籽切丝。",
+    "热油大火炒肉丝到变色，盛出。",
+    "炒青椒 1 分钟，倒回肉丝，加剩余酱油翻匀，配米饭。"
+   ],
+   "steps_es": [
+    "Cortá el cerdo en tiras y mezclalo con la mitad de la soja.",
+    "Cortá el morrón en tiras finas.",
+    "Saltá el cerdo a fuego fuerte hasta que cambie de color; retiralo.",
+    "Saltá el morrón 1 min, volvé a sumar el cerdo y el resto de la soja. Con arroz."
+   ],
+   "tip_zh": "全程大火快炒，青椒保持脆绿。",
+   "tip_es": "Fuego fuerte y rápido: el morrón queda verde y crocante."
+  },
+  "egg_custard": {
+   "minutes": 20,
+   "look": "一碗嫩滑黄色蒸蛋羹表面光滑，旁边一碗金黄小米粥",
+   "steps_zh": [
+    "鸡蛋打散，加 1.5 倍量温水和少许盐，过筛。",
+    "盖上盘子或保鲜膜，水开后中小火蒸 10 分钟。",
+    "小米粥提前煮好或用剩粥加热。",
+    "蒸蛋可滴几滴酱油。"
+   ],
+   "steps_es": [
+    "Batí los huevos con 1,5 veces su volumen de agua tibia y sal; colá.",
+    "Tapá y cociná al vapor 10 min a fuego medio-bajo.",
+    "Calentá el mijo cocido (o cocinalo antes).",
+    "Si querés, unas gotas de soja sobre el flan."
+   ],
+   "tip_zh": "加盖、小火，表面才会光滑不起孔。",
+   "tip_es": "Tapado y a fuego bajo: así la superficie queda lisa, sin agujeros."
+  },
+  "shrimp_broccoli": {
+   "minutes": 20,
+   "look": "白灼大虾整齐摆盘，旁边一份西兰花和糙米饭",
+   "steps_zh": [
+    "虾剪去虾须、挑去虾线。",
+    "水里加姜片烧开，放虾煮 2 分钟到变红捞出。",
+    "西兰花焯水 2 分钟，淋橄榄油加盐。",
+    "配糙米饭，虾可蘸少许酱油。"
+   ],
+   "steps_es": [
+    "Limpiá los camarones y sacales la vena.",
+    "Hervilos 2 min en agua con jengibre hasta que se pongan rosados.",
+    "Blanqueá el brócoli 2 min; aliñá con aceite de oliva y sal.",
+    "Serví con el arroz integral; podés mojar el camarón en un poco de soja."
+   ],
+   "tip_zh": "虾变红马上捞出，口感最弹。",
+   "tip_es": "Sacalos apenas se pongan rosados: quedan firmes."
+  },
+  "oats_milk_banana": {
+   "minutes": 8,
+   "look": "一碗燕麦牛奶粥，上面铺香蕉片",
+   "steps_zh": [
+    "燕麦加牛奶，小火煮 3–5 分钟（或微波 2 分钟）。",
+    "香蕉切片铺在上面。",
+    "可撒少许肉桂粉。"
+   ],
+   "steps_es": [
+    "Cociná la avena con la leche 3–5 min a fuego bajo (o 2 min en microondas).",
+    "Cortá la banana en rodajas y ponela encima.",
+    "Opcional: una pizca de canela."
+   ],
+   "tip_zh": "香蕉够甜，一般不用再加糖。",
+   "tip_es": "La banana ya endulza: no hace falta azúcar."
+  },
+  "toast_egg_milk": {
+   "minutes": 10,
+   "look": "早餐盘：两片全麦吐司、一个对半切开的水煮蛋、一杯牛奶",
+   "steps_zh": [
+    "鸡蛋冷水下锅，水开后煮 8 分钟，过凉剥壳。",
+    "全麦面包烤 2 分钟。",
+    "牛奶加热或直接喝。"
+   ],
+   "steps_es": [
+    "Poné el huevo en agua fría; desde que hierve, 8 min. Enfrialo y pelalo.",
+    "Tostá el pan integral 2 min.",
+    "Tomá la leche fría o tibia."
+   ],
+   "tip_zh": "前一晚煮好鸡蛋，早上更省时间。",
+   "tip_es": "Herví los huevos la noche anterior y ahorrás tiempo."
+  },
+  "greek_yogurt_bowl": {
+   "minutes": 5,
+   "look": "一碗浓稠希腊酸奶，上面有蓝莓和杏仁片",
+   "steps_zh": [
+    "希腊酸奶装碗。",
+    "铺上蓝莓。",
+    "杏仁切碎撒在上面。"
+   ],
+   "steps_es": [
+    "Serví el yogur griego en un bowl.",
+    "Agregá los arándanos.",
+    "Picá las almendras y espolvoreá."
+   ],
+   "tip_zh": "选无糖原味酸奶，甜味来自蓝莓。",
+   "tip_es": "Elegí yogur natural sin azúcar; el dulzor lo dan los arándanos."
+  },
+  "soymilk_bun_egg": {
+   "minutes": 10,
+   "look": "中式早餐：一杯豆浆、一个白馒头、一个剥壳水煮蛋",
+   "steps_zh": [
+    "馒头蒸 8 分钟或微波 40 秒。",
+    "鸡蛋煮 8 分钟。",
+    "豆浆加热，尽量选无糖。"
+   ],
+   "steps_es": [
+    "Calentá el pan al vapor 8 min (o 40 s en microondas).",
+    "Herví el huevo 8 min.",
+    "Calentá la leche de soja, mejor sin azúcar."
+   ],
+   "tip_zh": "无糖豆浆蛋白质一样，热量更低。",
+   "tip_es": "La leche de soja sin azúcar tiene la misma proteína y menos calorías."
+  },
+  "chicken_sweetpotato": {
+   "minutes": 35,
+   "look": "健身餐盘：煎鸡胸肉切片、烤红薯块、西兰花",
+   "steps_zh": [
+    "红薯切块，拌一半橄榄油，200°C 烤 25 分钟。",
+    "鸡胸肉抹盐和香料，用剩余油每面煎 5–6 分钟。",
+    "西兰花焯水 2 分钟。",
+    "装盘，鸡肉切片。"
+   ],
+   "steps_es": [
+    "Cortá el boniato en cubos, mezclá con la mitad del aceite y horneá 25 min a 200 °C.",
+    "Condimentá la pechuga y cocinala 5–6 min por lado con el resto del aceite.",
+    "Blanqueá el brócoli 2 min.",
+    "Armá el plato y cortá el pollo en tiras."
+   ],
+   "tip_zh": "一次多做几份，冷藏 3 天内吃完。",
+   "tip_es": "Hacé varias porciones y guardalas en la heladera hasta 3 días."
+  },
+  "egg_fried_rice": {
+   "minutes": 15,
+   "look": "一盘金黄鸡蛋炒饭，有豌豆和胡萝卜丁",
+   "steps_zh": [
+    "用隔夜米饭，打散成粒。",
+    "胡萝卜切丁，和豌豆一起焯熟。",
+    "热油炒散鸡蛋，加米饭大火翻炒 3 分钟。",
+    "放蔬菜和盐炒匀。"
+   ],
+   "steps_es": [
+    "Usá arroz del día anterior y desgranalo.",
+    "Cortá la zanahoria en cubitos y blanqueala con las arvejas.",
+    "Revolvé el huevo en el aceite caliente, sumá el arroz y saltá 3 min a fuego fuerte.",
+    "Agregá las verduras y la sal, y mezclá."
+   ],
+   "tip_zh": "隔夜饭水分少，炒出来粒粒分明。",
+   "tip_es": "El arroz del día anterior está más seco y queda suelto."
+  },
+  "pork_dumplings": {
+   "minutes": 40,
+   "look": "一盘水饺约 12 个，旁边一小碟酱油醋",
+   "steps_zh": [
+    "白菜切碎，加少许盐出水后挤干。",
+    "猪肉末加酱油、油搅上劲，拌入白菜。",
+    "每张皮放一勺馅，捏紧。",
+    "水开下饺子，浮起后再煮 3 分钟。"
+   ],
+   "steps_es": [
+    "Picá el repollo, salalo y exprimí el agua.",
+    "Mezclá la carne con la soja y el aceite hasta que ligue; sumá el repollo.",
+    "Poné una cucharada en cada tapa y cerrá bien.",
+    "Hervilas; cuando floten, 3 min más."
+   ],
+   "tip_zh": "白菜一定要挤干水，否则馅会出水。",
+   "tip_es": "Exprimí bien el repollo o el relleno se aguachenta."
+  },
+  "mapo_tofu": {
+   "minutes": 20,
+   "look": "麻婆豆腐，嫩豆腐块浸在红亮酱汁里，撒葱花，配白米饭",
+   "steps_zh": [
+    "豆腐切块，用淡盐水焯 1 分钟。",
+    "热油炒牛肉末到酥，加少许豆瓣酱或辣椒。",
+    "加水和酱油煮开，放豆腐小火煮 3 分钟。",
+    "可勾薄芡，撒葱花，配米饭。"
+   ],
+   "steps_es": [
+    "Cortá el tofu en cubos y blanqueá 1 min en agua con sal.",
+    "Dorá la carne picada en el aceite; sumá pasta de porotos picante o ají.",
+    "Agregá agua y soja; cuando hierva sumá el tofu, 3 min a fuego bajo.",
+    "Opcional: espesá con un poco de almidón. Con arroz."
+   ],
+   "tip_zh": "焯过盐水的豆腐更紧实，不易碎。",
+   "tip_es": "Blanquear el tofu en agua con sal lo hace más firme."
+  },
+  "asado_salad": {
+   "minutes": 40,
+   "look": "乌拉圭烤肉 asado 切块放木板上，旁边番茄洋葱生菜沙拉",
+   "steps_zh": [
+    "牛肉提前回温，炭火或烤盘中火慢烤，每面约 10–15 分钟。",
+    "烤好静置 5 分钟再切。",
+    "生菜、番茄、洋葱切好，淋橄榄油加盐。",
+    "肉切块配沙拉。"
+   ],
+   "steps_es": [
+    "Sacá la carne de la heladera antes y asala a fuego medio, 10–15 min por lado.",
+    "Dejá reposar 5 min antes de cortar.",
+    "Prepará la ensalada con lechuga, tomate y cebolla; aliñá con aceite y sal.",
+    "Serví la carne con la ensalada."
+   ],
+   "tip_zh": "肥边可以烤好后切掉，减少脂肪。",
+   "tip_es": "Podés sacar la grasa visible después de asar."
+  },
+  "lentil_salad": {
+   "minutes": 15,
+   "look": "一碗扁豆沙拉，混合番茄丁、红椒丁和洋葱",
+   "steps_zh": [
+    "扁豆煮熟（约 20 分钟）或用罐头冲洗沥干。",
+    "番茄、红椒、洋葱切小丁。",
+    "全部混合，加橄榄油、盐，可加柠檬汁。"
+   ],
+   "steps_es": [
+    "Cociná las lentejas (unos 20 min) o usá de lata, enjuagadas.",
+    "Picá tomate, morrón y cebolla.",
+    "Mezclá todo con aceite de oliva, sal y, si querés, limón."
+   ],
+   "tip_zh": "冷藏 30 分钟更入味，适合带饭。",
+   "tip_es": "Mejor tras 30 min en la heladera; ideal para llevar."
+  },
+  "chicken_boniato": {
+   "minutes": 45,
+   "look": "烤鸡腿表皮金黄，旁边烤红薯块，烤盘装",
+   "steps_zh": [
+    "鸡腿抹盐、蒜粉和红椒粉。",
+    "红薯切块，和鸡腿一起放烤盘，淋橄榄油。",
+    "200°C 烤 35–40 分钟，中途翻一次。",
+    "鸡腿切开不见血水即熟。"
+   ],
+   "steps_es": [
+    "Condimentá el muslo con sal, ajo en polvo y pimentón.",
+    "Poné el boniato en cubos en la misma asadera y rociá con aceite.",
+    "Horneá 35–40 min a 200 °C, dando vuelta a mitad.",
+    "Está listo cuando el jugo sale transparente."
+   ],
+   "tip_zh": "想减脂可以去掉鸡皮再吃。",
+   "tip_es": "Si buscás bajar grasa, sacale la piel antes de comer."
+  },
+  "hake_mash": {
+   "minutes": 30,
+   "look": "一块烤鳕鱼 merluza 搭配一团奶油土豆泥，点缀柠檬片",
+   "steps_zh": [
+    "土豆去皮切块，煮 15 分钟到软。",
+    "压成泥，加热牛奶、黄油和盐拌匀。",
+    "鱼片抹盐和柠檬汁，200°C 烤 12–15 分钟。",
+    "鱼配土豆泥。"
+   ],
+   "steps_es": [
+    "Pelá y cortá las papas; hervilas 15 min hasta que estén tiernas.",
+    "Hacé el puré con la leche caliente, la manteca y sal.",
+    "Condimentá la merluza con sal y limón; horneá 12–15 min a 200 °C.",
+    "Serví el pescado con el puré."
+   ],
+   "tip_zh": "鳕鱼很嫩，烤到中间不透明即可。",
+   "tip_es": "La merluza es delicada: alcanza con que esté opaca en el centro."
+  },
+  "tortilla_papa": {
+   "minutes": 35,
+   "look": "厚厚一块西班牙土豆蛋饼，切出三角块，内部金黄",
+   "steps_zh": [
+    "土豆切薄片，洋葱切丝。",
+    "用橄榄油小火煎软约 15 分钟，沥油。",
+    "鸡蛋打散加盐，拌入土豆。",
+    "倒回锅中小火煎 5 分钟，用盘子翻面再煎 3 分钟。"
+   ],
+   "steps_es": [
+    "Cortá las papas en láminas finas y la cebolla en pluma.",
+    "Cocinalas en el aceite a fuego bajo unos 15 min; escurrí.",
+    "Batí los huevos con sal y mezclá con las papas.",
+    "Volvé a la sartén 5 min, dala vuelta con un plato y cociná 3 min más."
+   ],
+   "tip_zh": "土豆用小火慢慢煎软，不要煎焦。",
+   "tip_es": "Las papas van a fuego bajo hasta ablandarse, sin dorarse."
+  },
+  "pasta_tuco": {
+   "minutes": 30,
+   "look": "一盘番茄肉酱意面，红色肉酱，上面撒少量芝士",
+   "steps_zh": [
+    "洋葱切碎，用橄榄油炒软。",
+    "加牛肉末炒散，放番茄（或番茄罐头）小火煮 15 分钟成 tuco。",
+    "意面按包装时间煮熟。",
+    "拌入肉酱，撒芝士。"
+   ],
+   "steps_es": [
+    "Picá la cebolla y rehogala en el aceite.",
+    "Sumá la carne, desgranala y agregá el tomate; cociná 15 min a fuego bajo.",
+    "Herví la pasta según el paquete.",
+    "Mezclá con el tuco y espolvoreá el queso."
+   ],
+   "tip_zh": "肉酱一次多做，分装冷冻。",
+   "tip_es": "Hacé más tuco y congelalo en porciones."
+  },
+  "chickpea_bowl": {
+   "minutes": 20,
+   "look": "彩色能量碗：鹰嘴豆、藜麦、菠菜叶、牛油果片",
+   "steps_zh": [
+    "藜麦冲洗后加 2 倍水煮 15 分钟。",
+    "鹰嘴豆用罐头冲洗沥干，可用平底锅煎香。",
+    "菠菜洗净，牛油果切片。",
+    "装碗，淋橄榄油加盐。"
+   ],
+   "steps_es": [
+    "Enjuagá la quinoa y cocinala 15 min con el doble de agua.",
+    "Enjuagá los garbanzos de lata; si querés, dorados en sartén.",
+    "Lavá la espinaca y cortá la palta.",
+    "Armá el bowl y aliñá con aceite y sal."
+   ],
+   "tip_zh": "藜麦一定要冲洗，去掉苦味。",
+   "tip_es": "Enjuagá bien la quinoa para sacarle el amargor."
+  },
+  "salmon_quinoa": {
+   "minutes": 25,
+   "look": "一块香煎三文鱼，表皮焦脆，配藜麦和炒菠菜",
+   "steps_zh": [
+    "藜麦加 2 倍水煮 15 分钟。",
+    "三文鱼擦干，皮朝下中火煎 5 分钟，翻面再煎 2–3 分钟。",
+    "用锅里的油把菠菜炒软。",
+    "三文鱼配藜麦和菠菜。"
+   ],
+   "steps_es": [
+    "Cociná la quinoa 15 min con el doble de agua.",
+    "Secá el salmón y cocinalo con la piel hacia abajo 5 min; da vuelta 2–3 min.",
+    "Saltá la espinaca en la misma sartén.",
+    "Serví el salmón con la quinoa y la espinaca."
+   ],
+   "tip_zh": "三文鱼本身有油，不用额外放油。",
+   "tip_es": "El salmón ya tiene grasa: no hace falta agregar aceite."
+  },
+  "cottage_fruit": {
+   "minutes": 5,
+   "look": "一碗茅屋奶酪，旁边切好的草莓和奇异果",
+   "steps_zh": [
+    "茅屋奶酪装碗。",
+    "草莓切半，奇异果去皮切块。",
+    "水果放在奶酪上。"
+   ],
+   "steps_es": [
+    "Serví el queso cottage.",
+    "Cortá las frutillas a la mitad y el kiwi en cubos.",
+    "Poné la fruta encima."
+   ],
+   "tip_zh": "适合晚上饿时，蛋白质高、负担小。",
+   "tip_es": "Ideal si tenés hambre de noche: mucha proteína y liviano."
+  },
+  "fruit_yogurt": {
+   "minutes": 3,
+   "look": "一杯原味酸奶和切好的苹果块",
+   "steps_zh": [
+    "苹果洗净切块。",
+    "酸奶装碗，放苹果块。"
+   ],
+   "steps_es": [
+    "Lavá y cortá la manzana.",
+    "Servila con el yogur."
+   ],
+   "tip_zh": "苹果带皮吃，纤维更多。",
+   "tip_es": "Comé la manzana con cáscara: tiene más fibra."
+  },
+  "nuts_fruit": {
+   "minutes": 2,
+   "look": "一小碟核桃和杏仁，旁边一个剥开的橘子",
+   "steps_zh": [
+    "按量取坚果，不要整袋拿着吃。",
+    "橘子剥皮。"
+   ],
+   "steps_es": [
+    "Separá la porción de frutos secos (no comas de la bolsa).",
+    "Pelá la mandarina."
+   ],
+   "tip_zh": "坚果热量高，一小把就够。",
+   "tip_es": "Los frutos secos son calóricos: con un puñado alcanza."
+  },
+  "edamame_snack": {
+   "minutes": 10,
+   "look": "一盘带壳的盐水毛豆，翠绿色",
+   "steps_zh": [
+    "毛豆洗净，剪掉两端。",
+    "水里加盐和八角，煮 6–8 分钟。",
+    "捞出放凉即可。"
+   ],
+   "steps_es": [
+    "Lavá el edamame y cortá las puntas.",
+    "Hervilo 6–8 min en agua con sal y anís estrellado.",
+    "Escurrí y dejá enfriar."
+   ],
+   "tip_zh": "煮时不盖盖子，颜色更绿。",
+   "tip_es": "Hervilo sin tapa para que quede bien verde."
+  },
+  "tuna_wrap": {
+   "minutes": 10,
+   "look": "一个对半切开的卷饼，里面有金枪鱼、生菜和番茄",
+   "steps_zh": [
+    "金枪鱼沥干，拌入蛋黄酱。",
+    "饼皮在平底锅加热 30 秒。",
+    "铺生菜、番茄和金枪鱼。",
+    "卷紧，对半切开。"
+   ],
+   "steps_es": [
+    "Escurrí el atún y mezclalo con la mayonesa.",
+    "Calentá la tortilla 30 s en sartén.",
+    "Poné lechuga, tomate y atún.",
+    "Enrollá bien y cortá a la mitad."
+   ],
+   "tip_zh": "选水浸金枪鱼，比油浸的热量低。",
+   "tip_es": "Elegí atún al natural: tiene menos calorías que en aceite."
+  },
+  "egg_tomato_soup": {
+   "minutes": 15,
+   "look": "一碗番茄蛋花汤，金色蛋花漂在红汤上，旁边一盘白灼青菜",
+   "steps_zh": [
+    "番茄切块，少许油炒出汁。",
+    "加水煮开，加盐。",
+    "蛋液细细淋入，等 10 秒再搅。",
+    "青菜焯水 1 分钟，淋少许酱油。"
+   ],
+   "steps_es": [
+    "Cortá el tomate y saltalo con poco aceite hasta que suelte jugo.",
+    "Agregá agua y sal; dejá hervir.",
+    "Echá el huevo batido en hilo y esperá 10 s antes de revolver.",
+    "Blanqueá la verdura 1 min y aliñá con un poco de soja."
+   ],
+   "tip_zh": "蛋液细细淋，蛋花才漂亮。",
+   "tip_es": "El huevo en hilo fino forma lindas hebras."
+  },
+  "cucumber_egg": {
+   "minutes": 10,
+   "look": "凉拌拍黄瓜一盘，旁边两个对半切的水煮蛋",
+   "steps_zh": [
+    "黄瓜拍碎切段。",
+    "加酱油、少许醋、蒜末和油拌匀。",
+    "鸡蛋煮 8 分钟，剥壳对半切。"
+   ],
+   "steps_es": [
+    "Aplastá el pepino y cortalo en trozos.",
+    "Aliñá con soja, un chorrito de vinagre, ajo picado y aceite.",
+    "Herví los huevos 8 min, pelalos y cortalos a la mitad."
+   ],
+   "tip_zh": "拍过的黄瓜更容易入味。",
+   "tip_es": "El pepino aplastado absorbe mejor el aliño."
+  },
+  "zucchini_hake": {
+   "minutes": 20,
+   "look": "一块烤鳕鱼配烤西葫芦片，摆盘清爽",
+   "steps_zh": [
+    "西葫芦切片，抹少许油和盐。",
+    "鱼片抹盐和柠檬汁。",
+    "平底锅或烤盘中火，鱼每面 3–4 分钟，西葫芦每面 2 分钟。"
+   ],
+   "steps_es": [
+    "Cortá los zapallitos en rodajas con un poco de aceite y sal.",
+    "Condimentá la merluza con sal y limón.",
+    "A la plancha: pescado 3–4 min por lado, zapallitos 2 min por lado."
+   ],
+   "tip_zh": "低脂高蛋白，适合减脂期晚餐。",
+   "tip_es": "Poca grasa y mucha proteína: buena cena para bajar de peso."
+  },
+  "vacio_salad": {
+   "minutes": 45,
+   "look": "烤好的 vacío 牛腹肉切片，带焦香外皮，木板上摆放，旁边生菜番茄沙拉",
+   "steps_zh": [
+    "vacío 提前回温，抹粗盐。",
+    "炭火或烤盘中小火，先烤肥面 20 分钟，再翻面 15–20 分钟。",
+    "静置 5 分钟，逆纹切片。",
+    "配生菜番茄沙拉，淋橄榄油。"
+   ],
+   "steps_es": [
+    "Sacá el vacío de la heladera antes y poné sal gruesa.",
+    "A la parrilla a fuego medio-bajo: 20 min del lado de la grasa, luego 15–20 min del otro.",
+    "Dejá reposar 5 min y cortá en contra de la fibra.",
+    "Serví con ensalada de lechuga y tomate con aceite de oliva."
+   ],
+   "tip_zh": "逆着纹理切，口感更嫩。",
+   "tip_es": "Cortá en contra de la fibra para que quede tierno."
+  },
+  "entrana_boniato": {
+   "minutes": 35,
+   "look": "烤 entraña 牛横膈膜肉切条，旁边烤红薯块",
+   "steps_zh": [
+    "红薯切块，拌橄榄油，200°C 烤 25 分钟。",
+    "entraña 撕去外膜，抹粗盐。",
+    "大火每面烤 4–5 分钟。",
+    "静置后切条，配红薯。"
+   ],
+   "steps_es": [
+    "Cortá el boniato, rociá con aceite y horneá 25 min a 200 °C.",
+    "Sacale la membrana a la entraña y poné sal gruesa.",
+    "Fuego fuerte, 4–5 min por lado.",
+    "Dejá reposar, cortá en tiras y serví con el boniato."
+   ],
+   "tip_zh": "entraña 熟得快，大火短时间最好吃。",
+   "tip_es": "La entraña se cocina rápido: fuego fuerte y poco tiempo."
+  },
+  "lomo_veggies": {
+   "minutes": 30,
+   "look": "一块牛里脊 lomo 煎牛排切开呈粉红色，旁边烤西葫芦、红椒和洋葱",
+   "steps_zh": [
+    "蔬菜切块，拌一半橄榄油，200°C 烤 20 分钟。",
+    "牛里脊擦干，抹盐和黑胡椒。",
+    "用剩余的油大火每面煎 3–4 分钟。",
+    "静置 5 分钟后切开，配蔬菜。"
+   ],
+   "steps_es": [
+    "Cortá las verduras, mezclá con la mitad del aceite y horneá 20 min a 200 °C.",
+    "Secá el lomo y salpimentalo.",
+    "Sellalo con el resto del aceite, 3–4 min por lado a fuego fuerte.",
+    "Dejá reposar 5 min, cortá y serví con las verduras."
+   ],
+   "tip_zh": "里脊是最瘦的部位之一，别煎过头。",
+   "tip_es": "El lomo es muy magro: no lo pases de cocción."
+  },
+  "milanesa_salad": {
+   "minutes": 30,
+   "look": "一片烤箱版金黄 milanesa 炸牛排配柠檬角和生菜番茄沙拉",
+   "steps_zh": [
+    "peceto 切薄片，敲薄。",
+    "蘸蛋液，再裹面包糠。",
+    "放烤盘刷油，220°C 烤 15 分钟，中途翻面。",
+    "配沙拉和柠檬。"
+   ],
+   "steps_es": [
+    "Cortá el peceto en bifes finos y aplanalos.",
+    "Pasalos por huevo y luego por pan rallado.",
+    "Pincelá con aceite y horneá 15 min a 220 °C, dando vuelta a mitad.",
+    "Serví con ensalada y limón."
+   ],
+   "tip_zh": "用烤箱代替油炸，油少一大半。",
+   "tip_es": "Al horno en vez de frita usás mucho menos aceite."
+  },
+  "chivito_light": {
+   "minutes": 20,
+   "look": "乌拉圭 chivito 牛排三明治，面包里夹牛里脊片、火腿、芝士、煎蛋、生菜番茄",
+   "steps_zh": [
+    "牛里脊切薄片，平底锅大火煎 1 分钟。",
+    "鸡蛋煎熟，面包烤一下。",
+    "依次放生菜、番茄、牛肉、火腿、芝士、鸡蛋。",
+    "盖上面包，对半切。"
+   ],
+   "steps_es": [
+    "Cortá el lomo en láminas finas y cocinalo 1 min a fuego fuerte.",
+    "Freí el huevo y tostá el pan.",
+    "Armá con lechuga, tomate, carne, jamón, queso y huevo.",
+    "Tapá y cortá a la mitad."
+   ],
+   "tip_zh": "轻量版去掉了培根和薯条。",
+   "tip_es": "Esta versión liviana no lleva panceta ni papas fritas."
+  },
+  "faina_salad": {
+   "minutes": 35,
+   "look": "一块金黄的 fainá 鹰嘴豆饼，旁边生菜番茄沙拉",
+   "steps_zh": [
+    "鹰嘴豆粉加等量水和少许盐搅匀，静置 30 分钟。",
+    "烤盘刷橄榄油，放烤箱 250°C 预热。",
+    "倒入面糊，薄薄一层，烤 12–15 分钟到表面金黄。",
+    "切块，配沙拉。"
+   ],
+   "steps_es": [
+    "Mezclá la harina de garbanzo con igual cantidad de agua y sal; reposá 30 min.",
+    "Aceitá la asadera y calentala en el horno a 250 °C.",
+    "Volcá la mezcla en capa fina y horneá 12–15 min hasta dorar.",
+    "Cortá en porciones y serví con ensalada."
+   ],
+   "tip_zh": "烤盘先预热，饼底才会脆。",
+   "tip_es": "Calentá la asadera antes: así la base queda crocante."
+  },
+  "pascualina": {
+   "minutes": 60,
+   "look": "一块乌拉圭 pascualina 莙荙菜鸡蛋派，切开可见绿色馅和鸡蛋",
+   "steps_zh": [
+    "莙荙菜焯水，挤干切碎。",
+    "拌入鸡蛋、芝士和盐。",
+    "饼皮铺在烤盘，倒入馅料，盖上另一层饼皮，刷油。",
+    "180°C 烤 35–40 分钟到金黄。"
+   ],
+   "steps_es": [
+    "Blanqueá la acelga, escurrila bien y picala.",
+    "Mezclá con los huevos, el queso y sal.",
+    "Forrá la tartera con una tapa, rellená, tapá con la otra y pincelá con aceite.",
+    "Horneá 35–40 min a 180 °C hasta dorar."
+   ],
+   "tip_zh": "菜一定挤干，派底才不会湿。",
+   "tip_es": "Exprimí bien la acelga para que la masa no quede húmeda."
+  },
+  "butternut_soup": {
+   "minutes": 35,
+   "look": "一碗橙色奶油南瓜汤，表面一圈牛奶，旁边全麦面包片",
+   "steps_zh": [
+    "南瓜去皮切块，大葱切段。",
+    "加水没过，煮 20 分钟到软。",
+    "加牛奶，用料理棒打成细滑的汤，加盐。",
+    "配全麦面包。"
+   ],
+   "steps_es": [
+    "Pelá y cortá el zapallo; cortá el puerro.",
+    "Cubrí con agua y herví 20 min hasta que esté tierno.",
+    "Agregá la leche, procesá hasta que quede cremosa y salá.",
+    "Serví con pan integral."
+   ],
+   "tip_zh": "不用奶油，靠南瓜本身就很绵。",
+   "tip_es": "No hace falta crema: el zapallo ya la hace cremosa."
+  },
+  "ribs_wintermelon": {
+   "minutes": 70,
+   "look": "一碗清澈的排骨冬瓜汤，冬瓜块半透明，旁边米饭",
+   "steps_zh": [
+    "排骨冷水下锅焯水，洗净。",
+    "加水和姜片，小火炖 45 分钟。",
+    "冬瓜去皮切块，放入再煮 15 分钟。",
+    "加盐，撒葱花，配米饭。"
+   ],
+   "steps_es": [
+    "Blanqueá las costillas desde agua fría y enjuagalas.",
+    "Cubrilas con agua y jengibre; cociná 45 min a fuego bajo.",
+    "Sumá la calabaza china en cubos, 15 min más.",
+    "Salá, agregá cebolla de verdeo y serví con arroz."
+   ],
+   "tip_zh": "汤面浮油可以撇掉，更清淡。",
+   "tip_es": "Retirá la grasa de la superficie para un caldo más liviano."
+  },
+  "yam_woodear": {
+   "minutes": 25,
+   "look": "山药片炒木耳和鸡肉片，白黑相间，配白米饭",
+   "steps_zh": [
+    "木耳提前泡发，山药去皮切片（戴手套）。",
+    "鸡胸肉切片，加少许盐腌。",
+    "热油炒鸡片到变色，加木耳和山药炒 3 分钟。",
+    "加盐调味，配米饭。"
+   ],
+   "steps_es": [
+    "Hidratá los hongos y pelá el ñame con guantes; cortalo en láminas.",
+    "Cortá el pollo en láminas y salalo.",
+    "Saltá el pollo hasta que cambie de color; sumá hongos y ñame, 3 min.",
+    "Salá a gusto y serví con arroz."
+   ],
+   "tip_zh": "山药切好泡水，防止变黑。",
+   "tip_es": "Dejá el ñame en agua para que no se oscurezca."
+  },
+  "laver_egg_soup": {
+   "minutes": 15,
+   "look": "一碗紫菜蛋花汤，旁边一小盘嫩豆腐和米饭",
+   "steps_zh": [
+    "水烧开，放撕碎的紫菜。",
+    "淋入蛋液，加少许盐和油。",
+    "豆腐切块，可淋少许酱油。",
+    "配米饭。"
+   ],
+   "steps_es": [
+    "Herví agua y agregá el alga nori en trozos.",
+    "Echá el huevo batido en hilo; agregá sal y unas gotas de aceite.",
+    "Cortá el tofu en cubos; si querés, con un poco de soja.",
+    "Serví con arroz."
+   ],
+   "tip_zh": "紫菜本身有咸味，盐要少放。",
+   "tip_es": "El alga ya es salada: poné poca sal."
+  },
+  "bitter_melon_egg": {
+   "minutes": 15,
+   "look": "苦瓜炒蛋，翠绿苦瓜片和金黄鸡蛋，配糙米饭",
+   "steps_zh": [
+    "苦瓜去籽切薄片，用盐抓一下冲洗，减少苦味。",
+    "鸡蛋打散，先炒熟盛出。",
+    "炒苦瓜 2 分钟，倒回鸡蛋翻匀。",
+    "配糙米饭。"
+   ],
+   "steps_es": [
+    "Sacá las semillas al melón amargo, cortalo fino, frotalo con sal y enjuagá.",
+    "Batí y cociná el huevo; retiralo.",
+    "Saltá el melón 2 min y volvé a sumar el huevo.",
+    "Serví con arroz integral."
+   ],
+   "tip_zh": "盐抓过再冲洗，苦味会少很多。",
+   "tip_es": "Frotarlo con sal y enjuagar reduce mucho el amargor."
+  },
+  "mung_porridge": {
+   "minutes": 40,
+   "look": "一碗绿豆大米粥，旁边一个剥壳水煮蛋",
+   "steps_zh": [
+    "绿豆泡 2 小时。",
+    "和米饭加水煮开，小火煮 30 分钟到开花。",
+    "鸡蛋煮 8 分钟。"
+   ],
+   "steps_es": [
+    "Remojá los porotos mung 2 h.",
+    "Herví con el arroz y agua; cociná 30 min a fuego bajo hasta que se abran.",
+    "Herví el huevo 8 min."
+   ],
+   "tip_zh": "绿豆粥不加糖也很清香。",
+   "tip_es": "Sin azúcar también queda rica."
+  },
+  "turkey_sandwich": {
+   "minutes": 5,
+   "look": "全麦三明治切成两个三角，夹火鸡胸片、生菜、番茄",
+   "steps_zh": [
+    "面包可稍微烤一下。",
+    "抹一层茅屋奶酪。",
+    "放生菜、番茄、火鸡胸片。",
+    "盖上面包，对角切开。"
+   ],
+   "steps_es": [
+    "Tostá un poco el pan si querés.",
+    "Untá el queso cottage.",
+    "Agregá lechuga, tomate y pavo.",
+    "Tapá y cortá en diagonal."
+   ],
+   "tip_zh": "用茅屋奶酪代替蛋黄酱，脂肪更低。",
+   "tip_es": "El cottage en lugar de mayonesa baja mucho la grasa."
+  },
+  "mussels_pasta": {
+   "minutes": 25,
+   "look": "一盘番茄意面，上面有带壳青口贝",
+   "steps_zh": [
+    "青口贝刷洗干净。",
+    "橄榄油炒番茄 5 分钟成酱。",
+    "放青口贝盖盖煮 5 分钟，到全部开口。",
+    "拌入煮好的意面。"
+   ],
+   "steps_es": [
+    "Limpiá bien los mejillones.",
+    "Saltá el tomate en el aceite 5 min hasta formar una salsa.",
+    "Agregá los mejillones, tapá y cociná 5 min hasta que se abran.",
+    "Mezclá con la pasta cocida."
+   ],
+   "tip_zh": "没开口的青口贝要丢掉。",
+   "tip_es": "Descartá los mejillones que no se abran."
+  }
+ }
+}

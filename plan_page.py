@@ -3,6 +3,7 @@ import datetime as dt
 
 import streamlit as st
 
+import dish_photos as P
 import loader
 import nutrition as N
 import weekly as W
@@ -24,10 +25,11 @@ def _recent(entries, today):
     return summary(rows, lo, hi)
 
 
-def render(root, entries, profile, th_key, tr, lang, today, ai):
+def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None):
     """ai: dict(cfg, ask, left, spend) or None."""
     T = THEMES[th_key]
     es = lang == "es"
+    photos = photos or {}
     start = W.week_start(today)
     plans = root.collection("plans")
     plan_ref = plans.document(start.isoformat())
@@ -141,10 +143,22 @@ def render(root, entries, profile, th_key, tr, lang, today, ai):
                 portion = f" ×{m['factor']:g}" if m["factor"] != 1 else ""
                 reasons = "；".join(W.reasons_for_meal(m, lang)) if not es else "; ".join(W.reasons_for_meal(m, lang))
                 with st.container(border=True, key=f"card_plan_{i}_{meal}"):
+                    if m["key"] in photos:
+                        st.html(f'<img class="dishphoto" loading="lazy" src="{photos[m["key"]]}" alt="{tr(dish["zh"], dish["es"])}">')
                     st.html(f'''<div class="mealrow"><img src="app/static/icons/{th_key}_{meal}.png" alt="">
                       <div><div class="mn">{tr(*MEAL_NAMES[meal])} · {tr(dish["zh"], dish["es"])}{portion}</div>
                       <div class="mv">{n["kcal"]:.0f} kcal · {tr("蛋白质","Proteína")} {n["protein"]:.0f} g · {tr("碳水","Carb.")} {n["carbs"]:.0f} g · {tr("脂肪","Grasas")} {n["fat"]:.0f} g</div>
                       <div class="mr">{reasons}</div></div></div>''')
+                    rec = P.RECIPES.get(m["key"])
+                    if rec:
+                        with st.expander(tr(f"📖 做法 · 约 {rec['minutes']} 分钟", f"📖 Receta · {rec['minutes']} min")):
+                            f = m["factor"]
+                            ing = "、" if not es else ", "
+                            st.markdown("**" + tr("配料（按这份的量）", "Ingredientes (para esta porción)") + "**  \n" + ing.join(
+                                f'{N.FOODS[k]["es" if es else "zh"]} {g * f:.0f} g' for k, g in dish["ingredients"].items() if k in N.FOODS))
+                            steps = rec["steps_es" if es else "steps_zh"]
+                            st.markdown("\n".join(f"{j}. {x}" for j, x in enumerate(steps, 1)))
+                            st.caption("💡 " + rec["tip_es" if es else "tip_zh"])
                     b1, b2 = st.columns([1, 1])
                     if b1.button(tr("换一道", "Cambiar"), key=f"swap_{i}_{meal}", use_container_width=True):
                         W.swap(days, i, meal, profile, th_key, prefs)
