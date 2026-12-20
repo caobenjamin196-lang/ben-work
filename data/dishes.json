@@ -645,6 +645,305 @@
     "zucchini": 200,
     "olive_oil": 5
    }
+  },
+  {
+   "key": "vacio_salad",
+   "zh": "烤 vacío + 生菜番茄沙拉",
+   "es": "Vacío a la parrilla con ensalada",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "uy",
+   "tags": [
+    "highprotein"
+   ],
+   "ingredients": {
+    "beef_vacio": 180,
+    "lettuce": 80,
+    "tomato": 100,
+    "olive_oil": 8
+   }
+  },
+  {
+   "key": "entrana_boniato",
+   "zh": "烤 entraña + 烤红薯",
+   "es": "Entraña con boniato al horno",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "uy",
+   "tags": [
+    "highprotein"
+   ],
+   "ingredients": {
+    "beef_entrana": 170,
+    "sweet_potato": 180,
+    "olive_oil": 5
+   }
+  },
+  {
+   "key": "lomo_veggies",
+   "zh": "牛里脊 + 烤蔬菜",
+   "es": "Lomo con vegetales asados",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "uy",
+   "tags": [
+    "highprotein",
+    "lowcal"
+   ],
+   "ingredients": {
+    "beef_lomo": 150,
+    "zucchini": 120,
+    "red_pepper": 80,
+    "onion": 50,
+    "olive_oil": 8
+   }
+  },
+  {
+   "key": "milanesa_salad",
+   "zh": "烤箱版 milanesa + 沙拉",
+   "es": "Milanesa al horno con ensalada",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "uy",
+   "tags": [
+    "kid"
+   ],
+   "ingredients": {
+    "beef_peceto": 130,
+    "bread_crumbs": 30,
+    "egg": 25,
+    "olive_oil": 8,
+    "lettuce": 80,
+    "tomato": 100
+   }
+  },
+  {
+   "key": "chivito_light",
+   "zh": "轻量版 chivito",
+   "es": "Chivito (versión liviana)",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "uy",
+   "tags": [
+    "highprotein"
+   ],
+   "ingredients": {
+    "bun": 70,
+    "beef_lomo": 100,
+    "ham": 25,
+    "cheese_mozzarella": 25,
+    "egg_fried": 46,
+    "lettuce": 30,
+    "tomato": 50
+   }
+  },
+  {
+   "key": "faina_salad",
+   "zh": "鹰嘴豆饼 fainá + 沙拉",
+   "es": "Fainá con ensalada",
+   "meals": [
+    "lunch",
+    "dinner",
+    "snacks"
+   ],
+   "cuisine": "uy",
+   "tags": [
+    "veggie"
+   ],
+   "ingredients": {
+    "chickpea_flour": 60,
+    "olive_oil": 10,
+    "lettuce": 80,
+    "tomato": 100
+   }
+  },
+  {
+   "key": "pascualina",
+   "zh": "菠菜鸡蛋派 pascualina",
+   "es": "Pascualina de acelga",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "uy",
+   "tags": [
+    "veggie",
+    "soft"
+   ],
+   "ingredients": {
+    "chard": 200,
+    "egg": 75,
+    "tortilla_flour": 60,
+    "cheese_mozzarella": 20,
+    "olive_oil": 5
+   }
+  },
+  {
+   "key": "butternut_soup",
+   "zh": "奶油南瓜汤 + 全麦面包",
+   "es": "Sopa de zapallo anco con pan integral",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "uy",
+   "tags": [
+    "soft",
+    "lowcal",
+    "lowsalt"
+   ],
+   "ingredients": {
+    "butternut": 300,
+    "leek": 50,
+    "milk_skim": 100,
+    "bread_wholewheat": 40
+   }
+  },
+  {
+   "key": "ribs_wintermelon",
+   "zh": "排骨冬瓜汤 + 米饭",
+   "es": "Sopa de costillas y calabaza china con arroz",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "cn",
+   "tags": [
+    "soft"
+   ],
+   "ingredients": {
+    "pork_ribs": 100,
+    "winter_melon": 250,
+    "rice_cooked": 150
+   }
+  },
+  {
+   "key": "yam_woodear",
+   "zh": "山药炒木耳 + 鸡胸肉 + 米饭",
+   "es": "Ñame salteado con hongos y pollo, con arroz",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "cn",
+   "tags": [
+    "lowsalt"
+   ],
+   "ingredients": {
+    "yam": 150,
+    "wood_ear": 40,
+    "chicken_breast": 100,
+    "oil": 10,
+    "rice_cooked": 150
+   }
+  },
+  {
+   "key": "laver_egg_soup",
+   "zh": "紫菜蛋花汤 + 豆腐 + 米饭",
+   "es": "Sopa de nori y huevo con tofu y arroz",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "cn",
+   "tags": [
+    "soft",
+    "lowcal"
+   ],
+   "ingredients": {
+    "laver": 10,
+    "egg": 50,
+    "tofu_soft": 150,
+    "rice_cooked": 150,
+    "oil": 3
+   }
+  },
+  {
+   "key": "bitter_melon_egg",
+   "zh": "苦瓜炒蛋 + 糙米饭",
+   "es": "Melón amargo con huevo y arroz integral",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "cn",
+   "tags": [
+    "lowcal"
+   ],
+   "ingredients": {
+    "bitter_melon": 200,
+    "egg": 100,
+    "oil": 10,
+    "brown_rice_cooked": 150
+   }
+  },
+  {
+   "key": "mung_porridge",
+   "zh": "绿豆粥 + 鸡蛋",
+   "es": "Gachas de mung y huevo",
+   "meals": [
+    "breakfast"
+   ],
+   "cuisine": "cn",
+   "tags": [
+    "soft",
+    "lowsalt"
+   ],
+   "ingredients": {
+    "mung_beans": 80,
+    "rice_cooked": 120,
+    "egg_boiled": 50
+   }
+  },
+  {
+   "key": "turkey_sandwich",
+   "zh": "火鸡胸三明治",
+   "es": "Sándwich de pavo",
+   "meals": [
+    "breakfast",
+    "lunch",
+    "snacks"
+   ],
+   "cuisine": "both",
+   "tags": [
+    "highprotein"
+   ],
+   "ingredients": {
+    "bread_wholewheat": 70,
+    "turkey_breast": 80,
+    "lettuce": 20,
+    "tomato": 40,
+    "cheese_cottage": 30
+   }
+  },
+  {
+   "key": "mussels_pasta",
+   "zh": "青口贝番茄意面",
+   "es": "Pasta con mejillones y tomate",
+   "meals": [
+    "lunch",
+    "dinner"
+   ],
+   "cuisine": "uy",
+   "tags": [
+    "highprotein"
+   ],
+   "ingredients": {
+    "pasta_cooked": 200,
+    "mussels": 120,
+    "tomato": 150,
+    "olive_oil": 8
+   }
   }
  ]
 }

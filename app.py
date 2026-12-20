@@ -85,6 +85,30 @@ st.markdown("""
     .dash .pet { animation: wag 1.8s ease-in-out infinite; transform-origin: 50% 90%; }
     .dash .ring { animation: fill .6s ease-out; }
     @media (prefers-reduced-motion: reduce) { .appbar .logo, .kindrow img, .dash .pet, .dash .ring { animation: none !important; } }
+    .block-container { padding-bottom: 7rem !important; }
+    .st-key-bottomnav { position: fixed !important; left: 0; right: 0; bottom: 0; z-index: 1000;
+        background: rgba(255,255,255,.97); border-top: 1px solid #e2e8f0; padding: 6px 10px calc(8px + env(safe-area-inset-bottom)) !important;
+        box-shadow: 0 -4px 20px rgba(15,23,42,.06); }
+    .st-key-bottomnav [data-testid="stElementContainer"], .st-key-bottomnav [data-testid="stButtonGroup"] { width: 100% !important; max-width: 560px; margin: 0 auto; }
+    .st-key-bottomnav [role="radiogroup"] { display: flex !important; width: 100% !important; max-width: none !important; flex: 1 1 100% !important; gap: 6px; flex-wrap: nowrap !important; }
+    .st-key-bottomnav [role="radiogroup"] button { flex: 1 1 0 !important; justify-content: center !important; border: none !important;
+        border-radius: 14px !important; padding: .6rem .2rem !important; background: transparent !important; }
+    .st-key-bottomnav [role="radiogroup"] button[aria-checked="true"] { background: var(--tsoft) !important; }
+    .pagehead { display:flex; align-items:center; gap:12px; margin:.2rem 0 .6rem; }
+    .pagehead img { width:46px; height:46px; background:var(--tsoft); border-radius:14px; padding:6px; }
+    .pagehead .pt { font-size:1.25rem; font-weight:700; color:var(--brand-d); }
+    .pagehead .ps { font-size:.8rem; color:#64748b; }
+    .portrait { background:#fff; border-radius:20px; padding:14px 16px; box-shadow:0 4px 20px rgba(15,23,42,.06); margin-bottom:.6rem; }
+    .portrait .ph { font-weight:650; margin-bottom:8px; color:var(--brand-d); }
+    .portrait .grid { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:10px; }
+    .portrait .grid div { background:var(--tsoft); border-radius:12px; padding:8px 10px; }
+    .portrait small { display:block; font-size:.7rem; color:#64748b; }
+    .portrait b { font-size:.95rem; color:#0f172a; }
+    .mealrow { display:flex; gap:12px; align-items:flex-start; }
+    .mealrow img { width:42px; height:42px; background:var(--tsoft); border-radius:12px; padding:5px; flex:none; }
+    .mealrow .mn { font-weight:650; color:#0f172a; }
+    .mealrow .mv { font-size:.8rem; color:#64748b; margin:2px 0 4px; font-variant-numeric: tabular-nums; }
+    .mealrow .mr { font-size:.8rem; color:var(--brand-d); line-height:1.5; }
     .info-box { background:#f0f9ff; color:#0369a1; padding:14px 16px; border-radius:16px; }
     .period-box { background:#fff1f2; color:#be185d; padding:14px 16px; border-radius:16px; }
 </style>
@@ -119,17 +143,18 @@ from themes import THEMES, USER_THEMES, pick, segment, macro_balance, AUTO
 import nutrition, loader, sys
 from core import parse_json
 header_box = st.container()
-def draw_header(th_key):
+def draw_header(th_key, menu=True):
     """App bar and theme colors. Called once per run, as soon as the theme is known."""
     T = THEMES[th_key]
     with header_box:
         bar_l, bar_r = st.columns([5, 1.3], vertical_alignment="center")
         bar_l.html(f'''<div class="appbar"><img class="logo" src="app/static/icons/{th_key}_logo.png" alt="">
 <div><div class="t">{tr("饮食日记","Diario de comidas")}</div><div class="s">{tr(T["zh"], T["es"])} · {me["email"]}</div></div></div>''')
-        with bar_r.popover("⚙️", use_container_width=True):
-            language_picker(compact=True)
-            if st.button(tr("退出登录","Cerrar sesión"), use_container_width=True):
-                sign_out(db)
+        if menu:
+            with bar_r.popover("⚙️", use_container_width=True):
+                language_picker(compact=True)
+                if st.button(tr("退出登录","Cerrar sesión"), use_container_width=True):
+                    sign_out(db)
     big = """
         .stApp p, .stApp label, .stApp li, .stApp input, .stApp textarea, .stApp button p,
         details[data-testid="stExpander"] summary p { font-size: 1.12rem !important; }
@@ -257,29 +282,36 @@ if profile is None:
                 st.rerun()
     st.stop()
 u_data=profile
-# ================= 👶 我自己 / 孩子 切换 =================
-kids_col=root.collection("kids")
-kid_docs={d.id:d.to_dict() for d in kids_col.stream()}
-view_opts=["me"]+sorted(kid_docs, key=lambda k:kid_docs[k].get("created",""))+["add"]
-view_labels={"me":tr("👤 我自己","👤 Yo"),"add":tr("＋ 添加孩子","＋ Niño/a"),**{k:"🧒 "+v.get("name","") for k,v in kid_docs.items()}}
-if "view_next" in st.session_state:          # set by code, e.g. after adding or deleting a child
-    st.session_state.viewsel=st.session_state.pop("view_next")
-if st.session_state.get("viewsel") not in view_opts:
-    st.session_state.viewsel="me"
-view=st.segmented_control("view",view_opts,format_func=view_labels.get,key="viewsel",label_visibility="collapsed") or "me"
-if view!="me":
-    draw_header("kids")
-    inject_bg("kids")
-    import kids_page
-    kid_today=local_day(profile.get("timezone","Asia/Shanghai"))
-    if view=="add":
-        kids_page.add_form(kids_col, tr, kid_today)
-    else:
-        kids_page.render(view, kid_docs[view], kids_col, tr, st.session_state.get("lang")=="es", kid_today)
-    st.stop()
+# ================= 📱 底部导航：首页 / 推荐 / 我的 =================
+NAV={"home":tr("🏠 首页","🏠 Inicio"),"plan":tr("🍽️ 推荐","🍽️ Plan"),"me":tr("👤 我的","👤 Perfil")}
+if st.session_state.get("nav") not in NAV:
+    st.session_state.nav="home"
+with st.container(key="bottomnav"):
+    page=st.segmented_control("nav",list(NAV),format_func=NAV.get,key="nav",label_visibility="collapsed") or "home"
+if page=="home":
+    # ================= 👶 我自己 / 孩子 切换 =================
+    kids_col=root.collection("kids")
+    kid_docs={d.id:d.to_dict() for d in kids_col.stream()}
+    view_opts=["me"]+sorted(kid_docs, key=lambda k:kid_docs[k].get("created",""))+["add"]
+    view_labels={"me":tr("👤 我自己","👤 Yo"),"add":tr("＋ 添加孩子","＋ Niño/a"),**{k:"🧒 "+v.get("name","") for k,v in kid_docs.items()}}
+    if "view_next" in st.session_state:          # set by code, e.g. after adding or deleting a child
+        st.session_state.viewsel=st.session_state.pop("view_next")
+    if st.session_state.get("viewsel") not in view_opts:
+        st.session_state.viewsel="me"
+    view=st.segmented_control("view",view_opts,format_func=view_labels.get,key="viewsel",label_visibility="collapsed") or "me"
+    if view!="me":
+        draw_header("kids", menu=False)
+        inject_bg("kids")
+        import kids_page
+        kid_today=local_day(profile.get("timezone","Asia/Shanghai"))
+        if view=="add":
+            kids_page.add_form(kids_col, tr, kid_today)
+        else:
+            kids_page.render(view, kid_docs[view], kids_col, tr, st.session_state.get("lang")=="es", kid_today)
+        st.stop()
 th_key=pick(profile, is_admin)
 TH=THEMES[th_key]
-draw_header(th_key)
+draw_header(th_key, menu=False)
 users={selected_user:profile}
 USERS_COLLECTION="users"
 def save_user_data(name,data,collection):
@@ -302,91 +334,114 @@ today_str=today_date.isoformat()
 current_weekday=today_date.weekday()
 u_goal = u_data.get("goal", "减脂")
 u_bmr = u_data.get("bmr", int(10*u_data['weight'] + 6.25*u_data['height'] - 5*u_data['age'] + (5 if u_data['gender']=="男" else -161)))
-with st.expander(tr("📋 我的方案与体重","📋 Mi plan y peso")):
-    st.info(f"🦸 **{selected_user}** | 🎯 {tr(u_goal, OPT.get(u_goal, u_goal))}\n\n"
-            f"📏 {u_data['height']}cm | ⚖️ {u_data['weight']}kg\n\n"
-            f"🫀 {tr('基础代谢','Metabolismo basal')} (BMR): {u_bmr} kcal\n"
-            f"🔥 {tr('维持热量','Gasto diario')} (TDEE): {u_data.get('tdee', 0)} kcal\n"
-            f"🍽️ {tr('今日限额','Meta de hoy')}: **{u_data.get('target', 0)}** kcal")
-    with st.form("weight"):
-        kg=st.number_input(tr("今日体重 kg","Peso de hoy (kg)"),30.,300.,float(profile["weight"]),step=.1)
-        if st.form_submit_button(tr("保存体重并重算","Guardar peso y recalcular")):
-            b,t,g,m=calculate_metrics(profile["gender"],kg,profile["height"],profile["age"],profile["activity"],u_goal)
-            batch=db.batch()
-            batch.update(root,dict(weight=kg,bmr=b,tdee=t,target=g,macros=m))
-            batch.set(weights.document(today_str),dict(kg=kg))
-            batch.commit()
-            st.rerun()
-    points={d.id:d.to_dict()["kg"] for d in weights.stream()}
-    if points:
-        dates=sorted(points)
-        st.line_chart({"date":dates,"kg":[points[d] for d in dates]},x="date",y="kg")
-with st.expander(tr("⚙️ 修改资料","⚙️ Editar perfil")):
-    with st.form("profile_edit"):
-        def pick(label, options, current):
-            return st.selectbox(label, options, index=options.index(current) if current in options else 0, format_func=lambda v: tr(v, OPT.get(v, v)))
-        e_gender = pick(tr("性别","Sexo"), ["男","女"], profile.get("gender"))
-        e_goal = pick(tr("主要目标","Objetivo"), ["减脂","营养监测/维持健康","增肌"], profile.get("goal"))
-        e_activity = pick(tr("日常活动量","Actividad diaria"), ["几乎不运动","轻度活动","中度活动"], profile.get("activity"))
-        e_height = st.number_input(tr("身高 (cm)","Altura (cm)"), 100, 250, int(profile.get("height",170)))
-        e_age = st.number_input(tr("年龄","Edad"), 18, 100, int(profile.get("age",25)))
-        e_zone = st.selectbox(tr("记账时区","Zona horaria del diario"), zones, index=zones.index(zone))
-        theme_opts = [AUTO] + [k for k in USER_THEMES if k != "dog" or is_admin]
-        rec = "dog" if is_admin else segment(profile)
-        cur = profile.get("theme", AUTO)
-        e_theme = st.selectbox(tr("界面风格","Estilo"), theme_opts, index=theme_opts.index(cur) if cur in theme_opts else 0,
-                               format_func=lambda k: tr(f"自动（推荐：{THEMES[rec]['zh']}）", f"Automático ({THEMES[rec]['es']})") if k == AUTO else tr(THEMES[k]["zh"], THEMES[k]["es"]))
-        if st.form_submit_button(tr("保存资料并重算预算","Guardar y recalcular")):
-            b,t,g,m=calculate_metrics(e_gender,profile["weight"],e_height,e_age,e_activity,e_goal)
-            root.update(dict(gender=e_gender,goal=e_goal,activity=e_activity,height=e_height,age=e_age,timezone=e_zone,theme=e_theme,bmr=b,tdee=t,target=g,macros=m))
-            st.rerun()
-if me["role"]=="admin":
-    with st.expander(tr("🛠 管理员 · 受邀邮箱","🛠 Administración · correos invitados")):
-        from auth import clean_email, AuthError
-        fixed = sorted({e.lower() for e in st.secrets.get("ALLOWED_EMAILS", [])} | {e.lower() for e in st.secrets.get("ADMIN_EMAILS", [])})
-        st.caption(tr("Secrets 里设置的邮箱（只读）：","Correos definidos en Secrets (solo lectura): ")+(", ".join(fixed) or "—"))
-        for e in sorted(invited):
-            c1_, c2_ = st.columns([4,1])
-            c1_.write(e)
-            if c2_.button(tr("移除","Quitar"), key="rm_"+e):
-                access_doc.set({"emails": sorted(invited - {e})})
+if page=="plan":
+    inject_bg(th_key)
+    import plan_page
+    from probe import config as _cfg, normalized as _norm
+    _settings=_norm(st.secrets)
+    _ai_cfg=_cfg(_settings["DEEPSEEK_API_KEY"]) if _settings.get("DEEPSEEK_API_KEY") else st.secrets.get("ai",{})
+    _limit=int(st.secrets.get("AI_DAILY_LIMIT",30))
+    _usage=root.collection("usage").document(today_str)
+    _used=(_usage.get().to_dict() or {}).get("ai",0)
+    plan_page.render(root, entries, profile, th_key, tr, st.session_state.get("lang","zh"), today_date,
+                     dict(cfg=_ai_cfg, ask=ask, left=max(_limit-_used,0), spend=lambda: _usage.set({"ai": _used+1})))
+    st.stop()
+if page=="me":
+    inject_bg(th_key)
+    st.html(f'<div class="pagehead"><img src="app/static/icons/{th_key}_logo.png" alt=""><div><div class="pt">{tr("我的","Mi perfil")}</div><div class="ps">{me["email"]}</div></div></div>')
+    with st.expander(tr("📋 我的方案与体重","📋 Mi plan y peso")):
+        st.info(f"🦸 **{selected_user}** | 🎯 {tr(u_goal, OPT.get(u_goal, u_goal))}\n\n"
+                f"📏 {u_data['height']}cm | ⚖️ {u_data['weight']}kg\n\n"
+                f"🫀 {tr('基础代谢','Metabolismo basal')} (BMR): {u_bmr} kcal\n"
+                f"🔥 {tr('维持热量','Gasto diario')} (TDEE): {u_data.get('tdee', 0)} kcal\n"
+                f"🍽️ {tr('今日限额','Meta de hoy')}: **{u_data.get('target', 0)}** kcal")
+        with st.form("weight"):
+            kg=st.number_input(tr("今日体重 kg","Peso de hoy (kg)"),30.,300.,float(profile["weight"]),step=.1)
+            if st.form_submit_button(tr("保存体重并重算","Guardar peso y recalcular")):
+                b,t,g,m=calculate_metrics(profile["gender"],kg,profile["height"],profile["age"],profile["activity"],u_goal)
+                batch=db.batch()
+                batch.update(root,dict(weight=kg,bmr=b,tdee=t,target=g,macros=m))
+                batch.set(weights.document(today_str),dict(kg=kg))
+                batch.commit()
                 st.rerun()
-        with st.form("invite", clear_on_submit=True):
-            new_email = st.text_input(tr("新增受邀邮箱","Invitar correo"))
-            if st.form_submit_button(tr("添加","Añadir")):
-                try:
-                    access_doc.set({"emails": sorted(invited | {clean_email(new_email)})})
+        points={d.id:d.to_dict()["kg"] for d in weights.stream()}
+        if points:
+            dates=sorted(points)
+            st.line_chart({"date":dates,"kg":[points[d] for d in dates]},x="date",y="kg")
+    with st.expander(tr("⚙️ 修改资料","⚙️ Editar perfil")):
+        with st.form("profile_edit"):
+            def pick(label, options, current):
+                return st.selectbox(label, options, index=options.index(current) if current in options else 0, format_func=lambda v: tr(v, OPT.get(v, v)))
+            e_gender = pick(tr("性别","Sexo"), ["男","女"], profile.get("gender"))
+            e_goal = pick(tr("主要目标","Objetivo"), ["减脂","营养监测/维持健康","增肌"], profile.get("goal"))
+            e_activity = pick(tr("日常活动量","Actividad diaria"), ["几乎不运动","轻度活动","中度活动"], profile.get("activity"))
+            e_height = st.number_input(tr("身高 (cm)","Altura (cm)"), 100, 250, int(profile.get("height",170)))
+            e_age = st.number_input(tr("年龄","Edad"), 18, 100, int(profile.get("age",25)))
+            e_zone = st.selectbox(tr("记账时区","Zona horaria del diario"), zones, index=zones.index(zone))
+            theme_opts = [AUTO] + [k for k in USER_THEMES if k != "dog" or is_admin]
+            rec = "dog" if is_admin else segment(profile)
+            cur = profile.get("theme", AUTO)
+            e_theme = st.selectbox(tr("界面风格","Estilo"), theme_opts, index=theme_opts.index(cur) if cur in theme_opts else 0,
+                                   format_func=lambda k: tr(f"自动（推荐：{THEMES[rec]['zh']}）", f"Automático ({THEMES[rec]['es']})") if k == AUTO else tr(THEMES[k]["zh"], THEMES[k]["es"]))
+            if st.form_submit_button(tr("保存资料并重算预算","Guardar y recalcular")):
+                b,t,g,m=calculate_metrics(e_gender,profile["weight"],e_height,e_age,e_activity,e_goal)
+                root.update(dict(gender=e_gender,goal=e_goal,activity=e_activity,height=e_height,age=e_age,timezone=e_zone,theme=e_theme,bmr=b,tdee=t,target=g,macros=m))
+                st.rerun()
+    if me["role"]=="admin":
+        with st.expander(tr("🛠 管理员 · 受邀邮箱","🛠 Administración · correos invitados")):
+            from auth import clean_email, AuthError
+            fixed = sorted({e.lower() for e in st.secrets.get("ALLOWED_EMAILS", [])} | {e.lower() for e in st.secrets.get("ADMIN_EMAILS", [])})
+            st.caption(tr("Secrets 里设置的邮箱（只读）：","Correos definidos en Secrets (solo lectura): ")+(", ".join(fixed) or "—"))
+            for e in sorted(invited):
+                c1_, c2_ = st.columns([4,1])
+                c1_.write(e)
+                if c2_.button(tr("移除","Quitar"), key="rm_"+e):
+                    access_doc.set({"emails": sorted(invited - {e})})
                     st.rerun()
-                except AuthError:
-                    st.warning(tr("邮箱格式不正确。","El correo no es válido."))
-        st.markdown(tr("**旧档案关联**","**Vincular perfiles anteriores**"))
-        st.caption(tr("把旧版（salud app）里的档案关联到登录邮箱，对方登录后可一键导入。只读取，不改动旧数据。",
-                      "Vincula un perfil de la versión anterior a un correo; al entrar podrá importarlo. Solo lectura."))
-        try:
-            names=old.profiles(legacy_db())
-        except Exception:
-            names=[]
-            st.warning(tr("暂时读不到旧数据库：请确认已在 salud app 项目授予只读权限，几分钟后再试。",
-                          "No se puede leer la base anterior: confirma el permiso de solo lectura en salud app y prueba en unos minutos."))
-        current=old.bindings(db, st.secrets)
-        for e,n in sorted(current.items()):
-            b1,b2=st.columns([4,1])
-            b1.write(f"{e} → {n}")
-            if b2.button(tr("解除","Quitar"), key="unbind_"+e):
-                old.save_binding(db, e, None); st.rerun()
-        if names:
-            with st.form("bind", clear_on_submit=True):
-                bname=st.selectbox(tr("旧档案","Perfil anterior"), names)
-                bemail=st.text_input(tr("对应的登录邮箱","Correo de acceso"))
-                if st.form_submit_button(tr("关联","Vincular")):
+            with st.form("invite", clear_on_submit=True):
+                new_email = st.text_input(tr("新增受邀邮箱","Invitar correo"))
+                if st.form_submit_button(tr("添加","Añadir")):
                     try:
-                        em=clean_email(bemail)
-                        old.save_binding(db, em, bname)
-                        if em not in invited and em not in fixed:
-                            access_doc.set({"emails": sorted(invited | {em})})
+                        access_doc.set({"emails": sorted(invited | {clean_email(new_email)})})
                         st.rerun()
                     except AuthError:
                         st.warning(tr("邮箱格式不正确。","El correo no es válido."))
+            st.markdown(tr("**旧档案关联**","**Vincular perfiles anteriores**"))
+            st.caption(tr("把旧版（salud app）里的档案关联到登录邮箱，对方登录后可一键导入。只读取，不改动旧数据。",
+                          "Vincula un perfil de la versión anterior a un correo; al entrar podrá importarlo. Solo lectura."))
+            try:
+                names=old.profiles(legacy_db())
+            except Exception:
+                names=[]
+                st.warning(tr("暂时读不到旧数据库：请确认已在 salud app 项目授予只读权限，几分钟后再试。",
+                              "No se puede leer la base anterior: confirma el permiso de solo lectura en salud app y prueba en unos minutos."))
+            current=old.bindings(db, st.secrets)
+            for e,n in sorted(current.items()):
+                b1,b2=st.columns([4,1])
+                b1.write(f"{e} → {n}")
+                if b2.button(tr("解除","Quitar"), key="unbind_"+e):
+                    old.save_binding(db, e, None); st.rerun()
+            if names:
+                with st.form("bind", clear_on_submit=True):
+                    bname=st.selectbox(tr("旧档案","Perfil anterior"), names)
+                    bemail=st.text_input(tr("对应的登录邮箱","Correo de acceso"))
+                    if st.form_submit_button(tr("关联","Vincular")):
+                        try:
+                            em=clean_email(bemail)
+                            old.save_binding(db, em, bname)
+                            if em not in invited and em not in fixed:
+                                access_doc.set({"emails": sorted(invited | {em})})
+                            st.rerun()
+                        except AuthError:
+                            st.warning(tr("邮箱格式不正确。","El correo no es válido."))
+    with st.container(border=True, key="card_prefs"):
+        st.markdown(tr("**语言**","**Idioma**"))
+        language_picker(compact=True)
+        st.divider()
+        if st.button(tr("退出登录","Cerrar sesión"), use_container_width=True):
+            sign_out(db)
+    st.caption(tr("营养数据来源：美国农业部 USDA FoodData Central / SR28（公共领域）。","Datos nutricionales: USDA FoodData Central / SR28 (dominio público)."))
+    st.stop()
 if profile:
     inject_bg(th_key)
     # ================= 🌸 智能生理期追踪闭环 (全新升级天数追踪) =================

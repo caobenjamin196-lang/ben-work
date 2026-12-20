@@ -128,16 +128,97 @@ ITEMS = [
 ]
 def find(desc):
     if desc.startswith("#"): return F.get(desc[1:])
+    if desc=="TOPLOIN":
+        c=[f for f in F.values() if f["desc"].startswith("Beef, short loin, top loin") and "lean and fat" in f["desc"] and "cooked" in f["desc"]]
+        return min(c,key=lambda f:len(f["desc"])) if c else None
     hits=[f for f in F.values() if f["desc"].lower()==desc.lower()]
     if hits: return hits[0]
     toks=[t.strip().lower() for t in desc.replace("(", " ").replace(")", " ").split(",")]
     hits=[f for f in F.values() if all(t in f["desc"].lower() for t in toks if t)]
     return min(hits, key=lambda f:len(f["desc"])) if hits else None
+
+EXTRA = [
+ # Uruguayan beef cuts and local foods
+ ("beef_vacio","牛腩排/vacío（熟）","vacío (bife de vacío)","protein",["#13066"]),
+ ("beef_entrana","牛横膈膜/entraña（熟）","entraña","protein",["#23540"]),
+ ("beef_asado_tira","牛肋条/asado de tira（熟）","asado de tira","protein",["#23126"]),
+ ("beef_colita","牛臀尖/colita de cuadril（熟）","colita de cuadril","protein",["#13955"]),
+ ("beef_lomo","牛里脊/lomo（熟）","lomo","protein",["#23628"]),
+ ("beef_bife_chorizo","西冷牛排/bife de chorizo（熟）","bife de chorizo","protein",["#13910"]),
+ ("beef_peceto","牛霖/peceto（熟）","peceto / nalga","protein",["#23620"]),
+ ("bread_crumbs","面包糠","pan rallado","grain",["#18079"]),
+ ("morcilla","血肠","morcilla","protein",["#07005"]),
+ ("provolone","波萝伏洛奶酪","provolone (provoleta)","dairy",["#01035"]),
+ ("chickpea_flour","鹰嘴豆粉","harina de garbanzo (fainá)","grain",["#16157"]),
+ ("bun","汉堡面包","pan de hamburguesa / pan de chivito","grain",["#18350"]),
+ ("butternut","奶油南瓜（熟）","zapallo anco","veg",["#11486"]),
+ ("chard","莙荙菜/甜菜叶（熟）","acelga cocida","veg",["#11148"]),
+ ("leek","韭葱","puerro","veg",["#11246"]),
+ ("squid","鱿鱼（炸）","rabas","protein",["#15176"]),
+ ("mussels","青口贝（熟）","mejillones","protein",["#15165"]),
+ ("quince","榅桲","membrillo (fruta)","fruit",["#09296"]),
+ ("peach_canned","糖水黄桃","durazno en almíbar","fruit",["#09370"]),
+ ("mate","马黛茶（无糖，以草本茶近似）","mate (sin azúcar, aprox.)","drink",["#14381"]),
+ ("tea","茶（无糖）","té","drink",["#14355"]),
+ ("turkey_breast","火鸡胸肉（熟）","pechuga de pavo","protein",["#05220"]),
+ ("chicken_wing","鸡翅（熟）","alitas de pollo","protein",["#05107"]),
+ # more Chinese staples
+ ("duck","鸭肉（熟）","pato","protein",["#05142"]),
+ ("pork_ribs","猪排骨（熟）","costillas de cerdo","protein",["#10940"]),
+ ("pork_ground","猪肉末（熟）","carne de cerdo picada","protein",["#10220"]),
+ ("glutinous_rice","糯米饭","arroz glutinoso","grain",["#20055"]),
+ ("yam","山药（熟）","ñame cocido","grain",["#11602"]),
+ ("mung_beans","绿豆（熟）","porotos mung","protein",["#16081"]),
+ ("laver","紫菜","alga nori","veg",["#11446"]),
+ ("wood_ear","木耳","oreja de Judas","veg",["#11228"]),
+ ("bitter_melon","苦瓜（熟）","melón amargo","veg",["#11025"]),
+ ("winter_melon","冬瓜（熟）","calabaza china","veg",["#11594"]),
+]
+ALIASES = {
+ "beef_vacio": (["牛腩","牛腹肉"],["vacío","bife de vacío","vacio","flank"]),
+ "beef_entrana": ([],["entraña","entrana"]),
+ "beef_asado_tira": (["牛肋排","烤肋排"],["asado","tira de asado"]),
+ "beef_colita": ([],["colita","cuadril"]),
+ "beef_lomo": (["菲力"],["lomo","solomillo","filet"]),
+ "beef_bife_chorizo": (["西冷"],["bife de chorizo","entrecot"]),
+ "beef_peceto": ([],["peceto","nalga","milanesa de nalga"]),
+ "beef_lean": (["牛肉","瘦牛肉"],["carne vacuna","carne de vaca","vacuno"]),
+ "beef_ground": (["牛肉馅"],["carne picada","picada"]),
+ "chicken_breast": (["鸡胸"],["pechuga"]),
+ "chicken_thigh": (["鸡腿"],["muslo","pata muslo"]),
+ "potato": (["马铃薯","洋芋"],["papa","papas","puré de papas"]),
+ "sweet_potato": (["地瓜","番薯"],["boniato","batata"]),
+ "pumpkin": (["倭瓜"],["zapallo","calabaza"]),
+ "green_pepper": (["甜椒"],["morrón","pimiento"]),
+ "corn": (["玉米粒"],["choclo","maíz"]),
+ "avocado": (["鳄梨"],["palta","aguacate"]),
+ "strawberries": ([],["frutilla","fresa"]),
+ "pineapple": (["凤梨"],["ananá","piña"]),
+ "peach": ([],["durazno","melocotón"]),
+ "butter": ([],["manteca","mantequilla"]),
+ "cheese_mozzarella": ([],["muzzarella","mozzarella"]),
+ "green_beans": (["豆角"],["chauchas","judías verdes"]),
+ "peas": (["豌豆"],["arvejas","guisantes"]),
+ "black_beans": ([],["porotos negros","frijoles"]),
+ "noodles_cooked": (["面"],["fideos","tallarines"]),
+ "pasta_cooked": (["意大利面"],["pasta","ñoquis (aprox.)"]),
+ "white_fish": (["鳕鱼","鱼"],["merluza","pescado"]),
+ "sausage_pork": (["香肠"],["chorizo","choripán (relleno)"]),
+ "bread_white": (["面包"],["pan","pan flauta","felipe"]),
+ "croissant": ([],["medialuna","croissant"]),
+ "mate": ([],["yerba","mate amargo"]),
+ "steamed_bun": (["馒头","花卷"],[]),
+ "egg": (["蛋"],["huevo","huevos"]),
+ "milk_whole": (["牛奶"],["leche"]),
+ "rice_cooked": (["白米饭","大米饭"],["arroz"]),
+}
+
 out=[]; miss=[]
-for key,zh,es,grp,(desc,) in ITEMS:
+for key,zh,es,grp,(desc,) in ITEMS+EXTRA:
     f=find(desc)
     if not f: miss.append((key,desc)); continue
-    out.append(dict(key=key,zh=zh,es=es,group=grp,ndb=f["ndb"],usda=f["desc"],**{k:round(f.get(k,0),2) for k in ["kcal","protein","carbs","fat","fiber","sugar","sodium","calcium","iron"]}))
+    al=ALIASES.get(key,([],[]))
+    out.append(dict(key=key,zh=zh,es=es,group=grp,alias_zh=al[0],alias_es=al[1],ndb=f["ndb"],usda=f["desc"],**{k:round(f.get(k,0),2) for k in ["kcal","protein","carbs","fat","fiber","sugar","sodium","calcium","iron"]}))
 print(len(out),"found;", len(miss),"missing")
 for m in miss: print("MISS",m)
 json.dump(out,open("foods_draft.json","w"),ensure_ascii=False,indent=0)

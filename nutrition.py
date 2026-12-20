@@ -30,9 +30,13 @@ def totals(ingredients):
 
 
 def catalog(lang="zh"):
-    """Compact list for the AI prompt: key=name."""
+    """Compact list for the AI prompt: key=name/aliases (both languages' aliases, since users mix them)."""
     name = "zh" if lang == "zh" else "es"
-    return "; ".join(f'{k}={f[name]}' for k, f in FOODS.items())
+    out = []
+    for k, f in FOODS.items():
+        names = [f[name]] + f.get("alias_zh", []) + f.get("alias_es", [])
+        out.append(f"{k}={'/'.join(dict.fromkeys(names))}")
+    return "; ".join(out)
 
 
 def _num(v, hi):
