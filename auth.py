@@ -1,0 +1,120 @@
+"""Email/password accounts via Firebase Authentication REST API.
+
+All calls run on the server, so users' browsers never contact Google directly.
+Sessions are random tokens kept in a cookie; only their SHA-256 digest is stored
+in Firestore, so a database leak does not expose usable session tokens.
+"""
+import hashlib
+import json
+import re
+import secrets
+import time
+import urllib.error
+import urllib.request
+
+BASE = "https://identitytoolkit.googleapis.com/v1/accounts:"
+SESSION_DAYS = 30
+MIN_PASSWORD = 8
+EMAIL_RE = re.compile(r"[^@\s]{1,64}@[^@\s]{1,190}\.[A-Za-z]{2,24}")
+
+
+class AuthError(Exception):
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+
+def clean_email(email):
+    email = (email or "").strip().lower()
+    if len(email) > 254 or not EMAIL_RE.fullmatch(email):
+        raise AuthError("INVALID_EMAIL")
+    return email
+
+
+def call(key, action, body, locale=None, send=None):
+    headers = {"Content-Type": "application/json"}
+    if locale:
+        headers["X-Firebase-Locale"] = locale
+    req = urllib.request.Request(BASE + action + "?key=" + key, json.dumps(body).encode(), headers)
+    if send:
+        return send(req)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as res:
+            return json.load(res)
+    except urllib.error.HTTPError as e:
+        try:
+            message = json.load(e)["error"]["message"]
+        except Exception:
+            message = "UNKNOWN"
+        raise AuthError(re.split(r"[ :]", message, maxsplit=1)[0]) from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise AuthError("NETWORK") from None
+
+
+def sign_up(key, email, password, locale=None, send=None):
+    email = clean_email(email)
+    if len(password) < MIN_PASSWORD or len(password) > 128:
+        raise AuthError("WEAK_PASSWORD")
+    data = call(key, "signUp", dict(email=email, password=password, returnSecureToken=True), locale, send)
+    call(key, "sendOobCode", dict(requestType="VERIFY_EMAIL", idToken=data["idToken"]), locale, send)
+    return data
+
+
+def sign_in(key, email, password, send=None):
+    """Return (uid, email, verified, id_token)."""
+    email = clean_email(email)
+    if not password:
+        raise AuthError("INVALID_LOGIN_CREDENTIALS")
+    data = call(key, "signInWithPassword", dict(email=email, password=password, returnSecureToken=True), send=send)
+    user = call(key, "lookup", dict(idToken=data["idToken"]), send=send)["users"][0]
+    return data["localId"], user.get("email", email).lower(), bool(user.get("emailVerified")), data["idToken"]
+
+
+def resend_verification(key, id_token, locale=None, send=None):
+    call(key, "sendOobCode", dict(requestType="VERIFY_EMAIL", idToken=id_token), locale, send)
+
+
+def reset_password(key, email, locale=None, send=None):
+    """Always looks successful to the caller, so the form cannot reveal which emails exist."""
+    try:
+        call(key, "sendOobCode", dict(requestType="PASSWORD_RESET", email=clean_email(email)), locale, send)
+    except AuthError as e:
+        if e.code in ("INVALID_EMAIL", "NETWORK", "TOO_MANY_ATTEMPTS_TRY_LATER"):
+            raise
+
+
+def digest(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def new_session(sessions, uid, email, now=None):
+    token = secrets.token_urlsafe(32)
+    now = time.time() if now is None else now
+    sessions.document(digest(token)).set(dict(uid=uid, email=email, created=now, expires=now + SESSION_DAYS * 86400))
+    return token
+
+
+def resume(sessions, token, now=None):
+    if not isinstance(token, str) or not 20 <= len(token) <= 100:
+        return None
+    snap = sessions.document(digest(token)).get()
+    data = snap.to_dict() if snap.exists else None
+    if not data or not data.get("uid") or data.get("expires", 0) < (time.time() if now is None else now):
+        return None
+    return data
+
+
+def end_session(sessions, token):
+    if isinstance(token, str) and 20 <= len(token) <= 100:
+        sessions.document(digest(token)).delete()
+
+
+def role(email, settings):
+    """'admin', 'user' or None. Invite mode (default) only admits listed emails."""
+    admins = {e.lower() for e in settings.get("ADMIN_EMAILS", [])}
+    if email in admins:
+        return "admin"
+    if settings.get("REGISTRATION", "invite") == "open":
+        return "user"
+    invited = {e.lower() for e in settings.get("ALLOWED_EMAILS", [])}
+    return "user" if email in invited else None

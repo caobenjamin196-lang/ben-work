@@ -3,15 +3,6 @@ from zoneinfo import ZoneInfo
 
 MEALS = dict(breakfast="早餐", lunch="午餐", dinner="晚餐", snacks="加餐")
 FIELDS = ("calories","protein","carbs","fat")
-def account(issuer, subject, bindings):
-    if not issuer or not subject:
-        raise ValueError
-    uid = hashlib.sha256(json.dumps([issuer,subject]).encode()).hexdigest()
-    name = bindings.get(uid)
-    if not name or "/" in name or list(bindings.values()).count(name)!=1:
-        raise PermissionError(uid)
-    return uid,name
-
 def local_day(zone,now=None):
     return (now or dt.datetime.now(dt.timezone.utc)).astimezone(ZoneInfo(zone)).date()
 

@@ -15,12 +15,6 @@ class Test(unittest.TestCase):
     def test_bad(self):
         for v in [0,-1,math.nan,True,"10"]:
             self.assertRaises(ValueError,validate,dict(food="x",calories=v,protein=1,carbs=2,fat=3))
-    def test_identity(self):
-        with self.assertRaises(PermissionError) as e: account("issuer","a",{})
-        uid=str(e.exception)
-        self.assertEqual(account("issuer","a",{uid:"A"}),(uid,"A"))
-        self.assertRaises(PermissionError,account,"issuer","b",{uid:"A"})
-        self.assertRaises(PermissionError,account,"issuer","a",{uid:"A","other":"A"})
     def test_route(self):
         cfg={k:dict(provider=v,key="fake",model="test") for k,v in [("vision","deepseek"),("text","qwen")]}
         self.assertIn("dashscope",ask(cfg,"test",send=lambda r:r.full_url))
