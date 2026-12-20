@@ -79,3 +79,15 @@ class CredentialsTest(unittest.TestCase):
         from probe import firebase_config
         for value in ['{}','[]','invalid','{"project_id":"other"}']:
             self.assertRaises(ValueError,firebase_config,{'FIREBASE_JSON':value})
+
+class LayoutTest(unittest.TestCase):
+    def test_valid_pair(self):
+        from probe import normalized, PROJECT
+        sample=json.dumps(dict(type='service_account',project_id=PROJECT,client_email='nutrition-streamlit-test@ben-nutrition-test.iam.gserviceaccount.com',token_uri='https://oauth2.googleapis.com/token'))
+        lines='TEST_TOKEN = "'+'x'*24+'"\nDEEPSEEK_API_KEY = "'+'sk-'+'sample"'
+        for raw in (sample+'\n'+lines,lines+'\n'+sample):
+            self.assertEqual(normalized({'FIREBASE_JSON':raw})['FIREBASE_JSON'],sample)
+    def test_fail_closed(self):
+        from probe import normalized
+        for source in ({'TEST_TOKEN':'existing'}, {'FIREBASE_JSON':'invalid'}, {'FIREBASE_JSON':'{}\nTEST_TOKEN="short"'}):
+            self.assertIs(normalized(source),source)

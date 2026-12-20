@@ -16,14 +16,15 @@ def allowed(expected, supplied):
 def run():
     import streamlit as st
     try:
-        token=st.secrets.get("TEST_TOKEN","")
-        key=st.secrets.get("DEEPSEEK_API_KEY","")
+        settings=normalized(st.secrets)
+        token=settings.get("TEST_TOKEN","")
+        key=settings.get("DEEPSEEK_API_KEY","")
     except FileNotFoundError:
         return
     db_status="missing"
     if "FIREBASE_JSON" in st.secrets or "firebase" in st.secrets:
         try:
-            firebase_config(st.secrets)
+            firebase_config(normalized(st.secrets))
             db_status="parsed"
         except Exception:
             db_status="invalid"
@@ -110,7 +111,7 @@ def db_check(st):
         return
     try:
         try:
-            creds=firebase_config(st.secrets)
+            creds=firebase_config(normalized(st.secrets))
         except (ValueError,KeyError,TypeError):
             st.error("请核对 JSON 格式和测试专用账号。")
             return
@@ -125,3 +126,28 @@ def db_check(st):
         else: st.error("回读与本次写入不符。")
     except Exception:
         st.error("测试失败。请核对测试库权限、样例和凭据。")
+
+def normalized(source):
+    """Accept a misplaced pair of standalone assignments only with verified test credentials."""
+    import re
+    raw=source.get("FIREBASE_JSON","")
+    if not isinstance(raw,str) or not raw or "TEST_TOKEN" in source or "DEEPSEEK_API_KEY" in source:
+        return source
+    parsed={}
+    rest=[]
+    for line in raw.splitlines():
+        m=re.fullmatch(r"""\s*(DEEPSEEK_API_KEY|TEST_TOKEN)\s*=\s*(["'])([^"'\r\n]+)\2\s*""",line)
+        if not m:
+            rest.append(line)
+        elif m[1] in parsed:
+            return source
+        else:
+            parsed[m[1]]=m[3]
+    if len(parsed)!=2 or len(parsed['TEST_TOKEN'])<20 or not parsed['DEEPSEEK_API_KEY'].startswith('sk-'):
+        return source
+    parsed['FIREBASE_JSON']='\n'.join(rest)
+    try:
+        firebase_config(parsed)
+    except (ValueError,TypeError,KeyError):
+        return source
+    return parsed

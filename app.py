@@ -185,8 +185,8 @@ if dog1_jpg_b64:
 
 # ================= ☁️ 云端数据库持久化 (Firebase Firestore) =================
 if not firebase_admin._apps:
-    from probe import firebase_config
-    cert_dict = firebase_config(st.secrets)
+    from probe import firebase_config, normalized
+    cert_dict = firebase_config(normalized(st.secrets))
     cred = credentials.Certificate(cert_dict)
     firebase_admin.initialize_app(cred)
 
@@ -421,10 +421,11 @@ def compress(upload):
         image.save(buf,"JPEG",quality=85)
         return buf.getvalue()
 
-from probe import config
+from probe import config, normalized
 cfg=st.secrets.get("ai",{})
-if st.secrets.get("DEEPSEEK_API_KEY"):
-    cfg=config(st.secrets["DEEPSEEK_API_KEY"])
+ai_settings=normalized(st.secrets)
+if ai_settings.get("DEEPSEEK_API_KEY"):
+    cfg=config(ai_settings["DEEPSEEK_API_KEY"])
 st.subheader("记一笔")
 kinds={**MEALS,"exercise":"运动"}
 kind=st.radio("类型",list(kinds),format_func=kinds.get,horizontal=True)
