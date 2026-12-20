@@ -1,0 +1,138 @@
+"""Child nutrition pages. Called from app.py when a child is selected in the top switch."""
+import datetime as dt
+import uuid
+
+import streamlit as st
+
+import kids as K
+
+
+def _now():
+    return dt.datetime.now(dt.timezone.utc).isoformat()
+
+
+def add_form(kids_col, tr, today):
+    with st.container(border=True, key="card_kidadd"):
+        st.markdown(tr("**添加孩子**", "**Añadir niño o niña**"))
+        st.caption(tr("适用于 0～10 岁。孩子的记录只有你能看到。", "Para 0 a 10 años. Solo tú ves sus registros."))
+        with st.form("kid_add", clear_on_submit=True):
+            name = st.text_input(tr("小名", "Nombre o apodo"), max_chars=20)
+            birth = st.date_input(tr("出生日期", "Fecha de nacimiento"), value=today - dt.timedelta(days=365),
+                                  min_value=today - dt.timedelta(days=11 * 366), max_value=today)
+            sex = st.selectbox(tr("性别", "Sexo"), ["男", "女"], format_func=lambda v: tr(v, {"男": "Niño", "女": "Niña"}[v]))
+            if st.form_submit_button(tr("添加", "Añadir")):
+                if not name.strip():
+                    st.warning(tr("请填写小名。", "Escribe un nombre."))
+                elif K.stage(birth, today) is None:
+                    st.warning(tr("目前支持 0～10 岁的孩子。", "Por ahora, solo de 0 a 10 años."))
+                else:
+                    kid_id = uuid.uuid4().hex[:12]
+                    kids_col.document(kid_id).set(dict(name=name.strip(), birth=birth.isoformat(), sex=sex, created=_now()))
+                    st.session_state.view_next = kid_id
+                    st.rerun()
+
+
+def render(kid_id, kid, kids_col, tr, es, today):
+    ref = kids_col.document(kid_id)
+    birth = K.parse_date(kid["birth"])
+    stg = K.stage(birth, today)
+    day = today.isoformat()
+    day_ref = ref.collection("days").document(day)
+    day_data = day_ref.get().to_dict() or {}
+
+    # header card
+    stage_name = tr(K.STAGES[stg]["zh"], K.STAGES[stg]["es"]) if stg else tr("超出支持范围", "Fuera de rango")
+    st.html(f'''<div class="kidhead"><img src="app/static/icons/kids_logo.png" alt="">
+      <div><div class="kn">{kid["name"]}</div><div class="ks">{K.age_text(birth, today, es)} · {stage_name}</div></div></div>''')
+    if not stg:
+        st.info(tr("孩子已超过 10 岁，可以为 TA 单独注册账号使用成人模式。", "Ya tiene más de 10 años: puede usar una cuenta propia."))
+        return
+
+    # daily check-in
+    with st.container(border=True, key="card_kidcheck"):
+        options = {k: tr(zh, es_) for k, zh, es_ in K.CHECKS[stg]}
+        saved = [k for k in day_data.get("checks", []) if k in options]
+        st.markdown(tr("**今日打卡**", "**Hoy**") + f" · {len(saved)}/{len(options)}")
+        picked = st.pills(tr("点一下打勾", "Toca para marcar"), list(options), format_func=options.get,
+                          selection_mode="multi", default=saved, key=f"kidchecks_{kid_id}_{day}")
+        if sorted(picked) != sorted(saved):
+            day_ref.set(dict(day_data, checks=sorted(picked)))
+            day_data["checks"] = sorted(picked)
+
+    # milk log (under 1 year)
+    if stg in ("milk", "wean"):
+        with st.container(border=True, key="card_kidmilk"):
+            feeds = day_data.get("feeds", [])
+            total = sum(f.get("ml", 0) for f in feeds)
+            st.markdown(tr("**喂奶记录**", "**Tomas de leche**") + f" · {len(feeds)} {tr('次','tomas')}" + (f" · {total:.0f} ml" if total else ""))
+            with st.form(f"feed_{kid_id}", clear_on_submit=True):
+                c1, c2 = st.columns(2)
+                kind = c1.selectbox(tr("类型", "Tipo"), ["breast", "formula"],
+                                    format_func=lambda v: {"breast": tr("母乳", "Pecho"), "formula": tr("配方奶", "Fórmula")}[v])
+                ml = c2.number_input(tr("奶量 ml（亲喂可不填）", "ml (opcional)"), 0, 400, 0, step=10)
+                if st.form_submit_button(tr("记一次", "Registrar toma")):
+                    feeds = feeds + [dict(kind=kind, ml=ml, at=_now())]
+                    day_ref.set(dict(day_data, feeds=feeds))
+                    st.rerun()
+            for f in feeds[-6:][::-1]:
+                t = f["at"][11:16]
+                st.caption(f'{t} UTC · {tr("母乳","Pecho") if f["kind"]=="breast" else tr("配方奶","Fórmula")}' + (f' · {f["ml"]} ml' if f.get("ml") else ""))
+
+    # new foods & reactions (6 months to 4 years)
+    if stg in ("wean", "toddler"):
+        foods_col = ref.collection("foods")
+        with st.container(border=True, key="card_kidfoods"):
+            st.markdown(tr("**新食物尝试**", "**Alimentos nuevos**"))
+            st.caption(tr("每次只加一种新食物，记下孩子的反应。", "Un alimento nuevo a la vez; anota cómo reaccionó."))
+            with st.form(f"food_{kid_id}", clear_on_submit=True):
+                food = st.text_input(tr("食物", "Alimento"), max_chars=40)
+                reaction = st.selectbox(tr("反应", "Reacción"), list(K.REACTIONS), format_func=lambda k: tr(*K.REACTIONS[k]))
+                if st.form_submit_button(tr("记录", "Guardar")) and food.strip():
+                    foods_col.document().set(dict(food=food.strip(), reaction=reaction, date=day, at=_now()))
+                    st.rerun()
+            recent = sorted((d.to_dict() for d in foods_col.stream()), key=lambda r: r.get("at", ""), reverse=True)[:8]
+            for r in recent:
+                bad = r.get("reaction") != "none"
+                label = tr(*K.REACTIONS.get(r.get("reaction"), K.REACTIONS["other"]))
+                st.markdown(f'{"⚠️" if bad else "✅"} {r["date"]} · **{r["food"]}** · {label}')
+            if any(r.get("reaction") != "none" for r in recent):
+                st.warning(tr("有不适反应的食物建议先暂停，并咨询儿科医生。", "Si hubo reacción, pausa ese alimento y consulta al pediatra."))
+
+    # growth records
+    growth = ref.collection("growth")
+    with st.expander(tr("📏 身高体重记录", "📏 Talla y peso")):
+        with st.form(f"growth_{kid_id}", clear_on_submit=True):
+            c1, c2 = st.columns(2)
+            h = c1.number_input(tr("身高 cm", "Talla cm"), 30.0, 180.0, 75.0, step=0.5)
+            w = c2.number_input(tr("体重 kg", "Peso kg"), 1.0, 80.0, 10.0, step=0.1)
+            if st.form_submit_button(tr("保存今天的测量", "Guardar medición de hoy")):
+                growth.document(day).set(dict(height=h, weight=w))
+                st.rerun()
+        pts = {d.id: d.to_dict() for d in growth.stream()}
+        if pts:
+            dates = sorted(pts)
+            st.line_chart({"date": dates, tr("身高 cm", "Talla cm"): [pts[d]["height"] for d in dates]}, x="date", height=180)
+            st.line_chart({"date": dates, tr("体重 kg", "Peso kg"): [pts[d]["weight"] for d in dates]}, x="date", height=180)
+            st.caption(tr("生长曲线是否正常，请以儿科体检为准。", "Si la curva de crecimiento es normal lo indica el control pediátrico."))
+
+    # tips
+    with st.container(border=True, key="card_kidtips"):
+        st.markdown(tr("**这个阶段的小贴士**", "**Consejos para esta etapa**"))
+        for zh, es_ in K.TIPS[stg]:
+            st.markdown("• " + tr(zh, es_))
+        st.caption(tr(*K.DISCLAIMER))
+
+    # manage
+    with st.expander(tr("⚙️ 孩子资料", "⚙️ Datos del niño o niña")):
+        with st.form(f"kidedit_{kid_id}"):
+            name = st.text_input(tr("小名", "Nombre o apodo"), value=kid["name"], max_chars=20)
+            new_birth = st.date_input(tr("出生日期", "Fecha de nacimiento"), value=birth,
+                                      min_value=today - dt.timedelta(days=11 * 366), max_value=today)
+            if st.form_submit_button(tr("保存", "Guardar")):
+                ref.update(dict(name=name.strip() or kid["name"], birth=new_birth.isoformat()))
+                st.rerun()
+        if st.checkbox(tr("我确认要删除这个孩子的档案", "Confirmo que quiero borrar este perfil"), key=f"kiddelok_{kid_id}"):
+            if st.button(tr("删除档案", "Borrar perfil"), key=f"kiddel_{kid_id}"):
+                ref.delete()
+                st.session_state.view_next = "me"
+                st.rerun()

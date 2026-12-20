@@ -72,11 +72,19 @@ st.markdown("""
     [data-testid="stHorizontalBlock"]:has(.appbar) > [data-testid="stColumn"] { min-width: 0 !important; width: auto !important; flex: 1 1 auto !important; }
     [data-testid="stHorizontalBlock"]:has(.appbar) > [data-testid="stColumn"]:last-child { flex: 0 0 64px !important; }
     .appbar { display:flex; align-items:center; gap:.7rem; padding:.2rem .1rem .2rem; }
-    .appbar .logo { width:42px; height:42px; border-radius:14px; background:linear-gradient(135deg,#34d399,#059669);
-                    display:flex; align-items:center; justify-content:center; font-size:22px; box-shadow:0 4px 12px rgba(16,185,129,.35); }
+    .appbar .logo { width:44px; height:44px; border-radius:14px; flex:none; }
     .appbar .t { font-size:1.15rem; font-weight:700; color:var(--ink); line-height:1.2; }
     .appbar .s { font-size:.78rem; color:var(--muted); }
 
+    @keyframes floaty { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+    @keyframes pop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+    @keyframes wag { 0%,100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+    @keyframes fill { from { opacity: .2; } to { opacity: 1; } }
+    .appbar .logo { animation: floaty 3.2s ease-in-out infinite; }
+    .kindrow img { animation: pop .45s ease-out; }
+    .dash .pet { animation: wag 1.8s ease-in-out infinite; transform-origin: 50% 90%; }
+    .dash .ring { animation: fill .6s ease-out; }
+    @media (prefers-reduced-motion: reduce) { .appbar .logo, .kindrow img, .dash .pet, .dash .ring { animation: none !important; } }
     .info-box { background:#f0f9ff; color:#0369a1; padding:14px 16px; border-radius:16px; }
     .period-box { background:#fff1f2; color:#be185d; padding:14px 16px; border-radius:16px; }
 </style>
@@ -107,19 +115,49 @@ OPT = {"男":"Hombre","女":"Mujer","减脂":"Bajar grasa","营养监测/维持�
 me = gate(db, st.secrets)
 uid = me["uid"]
 selected_user = me["email"].split("@")[0]
-bar_l, bar_r = st.columns([5, 1.3], vertical_alignment="center")
-bar_l.html(f'''<div class="appbar"><div class="logo">🍏</div><div><div class="t">{tr("饮食日记","Diario de comidas")}</div>
-<div class="s">{me["email"]}</div></div></div>''')
-with bar_r.popover("⚙️", use_container_width=True):
-    language_picker(compact=True)
-    if st.button(tr("退出登录","Cerrar sesión"), use_container_width=True):
-        sign_out(db)
+from themes import THEMES, USER_THEMES, pick, segment, macro_balance, AUTO
+header_box = st.container()
+def draw_header(th_key):
+    """App bar and theme colors. Called once per run, as soon as the theme is known."""
+    T = THEMES[th_key]
+    with header_box:
+        bar_l, bar_r = st.columns([5, 1.3], vertical_alignment="center")
+        bar_l.html(f'''<div class="appbar"><img class="logo" src="app/static/icons/{th_key}_logo.png" alt="">
+<div><div class="t">{tr("饮食日记","Diario de comidas")}</div><div class="s">{tr(T["zh"], T["es"])} · {me["email"]}</div></div></div>''')
+        with bar_r.popover("⚙️", use_container_width=True):
+            language_picker(compact=True)
+            if st.button(tr("退出登录","Cerrar sesión"), use_container_width=True):
+                sign_out(db)
+    big = """
+        .stApp p, .stApp label, .stApp li, .stApp input, .stApp textarea, .stApp button p,
+        details[data-testid="stExpander"] summary p { font-size: 1.12rem !important; }
+        h2, h3 { font-size: 1.3rem !important; }
+        .stButton > button, .stFormSubmitButton > button { padding: .75rem 1.4rem !important; }
+        .dash .rt b { font-size: 2rem !important; }""" if T.get("big") else ""
+    st.markdown(f"""<style>
+        :root {{ --brand: {T["main"]}; --brand-d: {T["dark"]}; --tsoft: {T["soft"]}; }}
+        .appbar .logo {{ background: {T["soft"]} !important; padding: 5px; box-shadow: none !important; object-fit: contain; }}
+        [data-testid="stButtonGroup"] button[aria-pressed="true"], [data-testid="stButtonGroup"] button[aria-checked="true"],
+        [data-testid="stButtonGroup"] button[data-selected] {{
+            background: {T["soft"]} !important; color: {T["dark"]} !important; border-color: {T["main"]} !important; }}
+        [data-testid="stButtonGroup"] button[aria-pressed="true"] *, [data-testid="stButtonGroup"] button[aria-checked="true"] * {{ color: {T["dark"]} !important; }}
+        .kidhead {{ display:flex; align-items:center; gap:12px; background:#fff; border-radius:22px; padding:14px 16px; box-shadow:0 4px 20px rgba(15,23,42,.06); }}
+        .kidhead img {{ width:52px; height:52px; background:{T["soft"]}; border-radius:16px; padding:6px; animation: floaty 3s ease-in-out infinite; }}
+        .kidhead .kn {{ font-size:1.25rem; font-weight:700; color:{T["dark"]}; }}
+        .kidhead .ks {{ font-size:.85rem; color:#64748b; }}
+        .kindrow {{ display:flex; align-items:center; gap:10px; margin:.2rem 0 .1rem; }}
+        .kindrow img {{ width:40px; height:40px; background:{T["soft"]}; border-radius:12px; padding:5px; }}
+        .kindrow span {{ font-weight:600; color:{T["dark"]}; }}
+        {big}
+    </style>""", unsafe_allow_html=True)
+is_admin = me["role"] == "admin"
 # 管理员在软件里添加的受邀邮箱
 access_doc = db.collection("config").document("access")
 invited = set((access_doc.get().to_dict() or {}).get("emails", []))
 if me["role"] is None and me["email"] in invited:
     me["role"] = "user"
 if me["role"] is None:
+    draw_header("light")
     st.info(tr("账号已验证，等待管理员开通。请把你的注册邮箱告诉管理员。",
                "Cuenta verificada. Falta que un administrador la habilite; envíale tu correo."))
     st.code(me["email"])
@@ -128,27 +166,11 @@ if st.session_state.get("owner")!=uid:
     for k in [k for k in st.session_state if k not in ("account","lang","lang_picker","set_cookie")]:
         del st.session_state[k]
     st.session_state.owner=uid
-# ================= 动态背景（静态文件，浏览器缓存，不再每次重传） =================
-BACKGROUNDS = ["dog_4.jpg", "dog_5.jpg", "dog_5.webp", "dog_6.webp", "dog_8.webp", "dog_9.webp", "dog_10.webp"]
-def inject_dynamic_bg(weekday_index):
-    name = BACKGROUNDS[weekday_index % 7]
-    st.markdown(f'''
-    <style>
-        .dynamic-bg {{
-            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-            background-image: url("app/static/{name}");
-            background-size: cover; background-position: center; background-repeat: no-repeat;
-            opacity: 0.22; z-index: -2;
-        }}
-        .bg-vignette {{
-            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-            background: radial-gradient(circle, rgba(244,246,248,0) 30%, rgba(244,246,248,0.9) 100%);
-            z-index: -1; pointer-events: none;
-        }}
-    </style>
-    <div class="dynamic-bg"></div>
-    <div class="bg-vignette"></div>
-    ''', unsafe_allow_html=True)
+# ================= 主题背景（原创图案，静态文件缓存） =================
+def inject_bg(th_key):
+    st.markdown(f'''<style>
+        .stApp {{ background-color: #f4f6f8; background-image: url("app/static/bg/{th_key}.png"); background-size: 260px 260px; background-repeat: repeat; }}
+    </style>''', unsafe_allow_html=True)
 
 
 
@@ -200,6 +222,7 @@ def run_import(create_profile):
     st.session_state.imported_msg=n
     st.rerun()
 if profile is None:
+    draw_header("dog" if is_admin else "light")
     if legacy:
         st.info(tr(f"管理员已为你关联旧档案「{legacy}」。导入会复制旧档案和全部历史饮食记录，旧数据保持不变。",
                    f"Un administrador vinculó tu perfil anterior «{legacy}». Al importarlo se copian el perfil y todo el historial; los datos originales no cambian."))
@@ -232,6 +255,29 @@ if profile is None:
                 st.rerun()
     st.stop()
 u_data=profile
+# ================= 👶 我自己 / 孩子 切换 =================
+kids_col=root.collection("kids")
+kid_docs={d.id:d.to_dict() for d in kids_col.stream()}
+view_opts=["me"]+sorted(kid_docs, key=lambda k:kid_docs[k].get("created",""))+["add"]
+view_labels={"me":tr("👤 我自己","👤 Yo"),"add":tr("＋ 添加孩子","＋ Niño/a"),**{k:"🧒 "+v.get("name","") for k,v in kid_docs.items()}}
+if "view_next" in st.session_state:          # set by code, e.g. after adding or deleting a child
+    st.session_state.viewsel=st.session_state.pop("view_next")
+if st.session_state.get("viewsel") not in view_opts:
+    st.session_state.viewsel="me"
+view=st.segmented_control("view",view_opts,format_func=view_labels.get,key="viewsel",label_visibility="collapsed") or "me"
+if view!="me":
+    draw_header("kids")
+    inject_bg("kids")
+    import kids_page
+    kid_today=local_day(profile.get("timezone","Asia/Shanghai"))
+    if view=="add":
+        kids_page.add_form(kids_col, tr, kid_today)
+    else:
+        kids_page.render(view, kid_docs[view], kids_col, tr, st.session_state.get("lang")=="es", kid_today)
+    st.stop()
+th_key=pick(profile, is_admin)
+TH=THEMES[th_key]
+draw_header(th_key)
 users={selected_user:profile}
 USERS_COLLECTION="users"
 def save_user_data(name,data,collection):
@@ -283,9 +329,14 @@ with st.expander(tr("⚙️ 修改资料","⚙️ Editar perfil")):
         e_height = st.number_input(tr("身高 (cm)","Altura (cm)"), 100, 250, int(profile.get("height",170)))
         e_age = st.number_input(tr("年龄","Edad"), 18, 100, int(profile.get("age",25)))
         e_zone = st.selectbox(tr("记账时区","Zona horaria del diario"), zones, index=zones.index(zone))
+        theme_opts = [AUTO] + [k for k in USER_THEMES if k != "dog" or is_admin]
+        rec = "dog" if is_admin else segment(profile)
+        cur = profile.get("theme", AUTO)
+        e_theme = st.selectbox(tr("界面风格","Estilo"), theme_opts, index=theme_opts.index(cur) if cur in theme_opts else 0,
+                               format_func=lambda k: tr(f"自动（推荐：{THEMES[rec]['zh']}）", f"Automático ({THEMES[rec]['es']})") if k == AUTO else tr(THEMES[k]["zh"], THEMES[k]["es"]))
         if st.form_submit_button(tr("保存资料并重算预算","Guardar y recalcular")):
             b,t,g,m=calculate_metrics(e_gender,profile["weight"],e_height,e_age,e_activity,e_goal)
-            root.update(dict(gender=e_gender,goal=e_goal,activity=e_activity,height=e_height,age=e_age,timezone=e_zone,bmr=b,tdee=t,target=g,macros=m))
+            root.update(dict(gender=e_gender,goal=e_goal,activity=e_activity,height=e_height,age=e_age,timezone=e_zone,theme=e_theme,bmr=b,tdee=t,target=g,macros=m))
             st.rerun()
 if me["role"]=="admin":
     with st.expander(tr("🛠 管理员 · 受邀邮箱","🛠 Administración · correos invitados")):
@@ -335,7 +386,7 @@ if me["role"]=="admin":
                     except AuthError:
                         st.warning(tr("邮箱格式不正确。","El correo no es válido."))
 if profile:
-    inject_dynamic_bg(current_weekday)
+    inject_bg(th_key)
     # ================= 🌸 智能生理期追踪闭环 (全新升级天数追踪) =================
     is_period = False
     if u_data.get('gender') == '女':
@@ -428,23 +479,46 @@ if profile:
     remaining=target-consumed
     target_macros = u_data.get('macros', {"protein": 80, "carbs": 150, "fat": 40})
     over = remaining < 0
-    pct = min(max(consumed / target, 0), 1) if target > 0 else 0
-    ring = "#ef4444" if over else "#10b981"
+    metric = TH["metric"]
     def bar(label, val, goal, color):
         w = min(val / goal * 100, 100) if goal else 0
         return (f'<div class="mrow"><div class="mlab"><span>{label}</span><span class="mv">{val:.0f} / {goal} g</span></div>'
                 f'<div class="mbar"><i style="width:{w:.0f}%;background:{color}"></i></div></div>')
+    if metric == "protein":
+        p_goal = target_macros["protein"] or 1
+        p_left = p_goal - p_sum
+        pct = min(max(p_sum / p_goal, 0), 1)
+        ring = TH["main"]
+        big_num = f"{max(p_left, 0):.0f}"
+        big_lab = tr("蛋白质还差 g", "g de proteína por cubrir") if p_left > 0 else tr("蛋白质达标 ✓", "proteína cumplida ✓")
+        stats = [("🎯", tr("蛋白质目标","Meta de proteína"), f"{p_goal} g"), ("🍽️", tr("热量剩余","Kcal disponibles"), f"{remaining:.0f}"), ("🏃", tr("运动","Ejercicio"), f"{burned:.0f}")]
+    else:
+        pct = min(max(consumed / target, 0), 1) if target > 0 else 0
+        ring = "#ef4444" if over else TH["main"]
+        big_num = f"{abs(remaining):.0f}"
+        big_lab = (tr("还能吃","disponibles") if not over else tr("已超出","excedido")) + " kcal"
+        stats = [("🎯", tr("预算","Meta"), f"{target:.0f}"), ("🍽️", tr("已摄入","Consumido"), f"{consumed:.0f}"), ("🏃", tr("运动","Ejercicio"), f"{burned:.0f}")]
+    extra = ""
+    if metric == "balance" and consumed > 0:
+        score, ok = macro_balance(p_sum, c_sum, f_sum)
+        chips = "".join(f'<span class="chip{" on" if ok.get(k) else ""}">{"✓ " if ok.get(k) else ""}{lab}</span>'
+                        for k, lab in [("protein", tr("蛋白质","Proteína")), ("carbs", tr("碳水","Carbohidratos")), ("fat", tr("脂肪","Grasas"))])
+        extra = f'<div class="bal"><span>{tr("今日均衡度","Equilibrio de hoy")} <b>{score}/3</b></span>{chips}</div>'
+    pet = ""
+    if th_key == "dog":
+        mood = "happy" if consumed == 0 else ("sleep" if over else "eat")
+        pet = f'<img class="pet" src="app/static/icons/dog_mascot_{mood}.png" alt="">'
+    stats_html = "".join(f"<div><span>{i} {l}</span><b>{v}</b></div>" for i, l, v in stats)
     st.html(f'''<style>
-      .dash {{ background:#fff; border-radius:22px; padding:18px 18px 14px; box-shadow:0 4px 20px rgba(15,23,42,.06); font-variant-numeric: tabular-nums; }}
+      .dash {{ position:relative; background:#fff; border-radius:22px; padding:18px 18px 14px; box-shadow:0 4px 20px rgba(15,23,42,.06); font-variant-numeric: tabular-nums; }}
       .dash .top {{ display:flex; align-items:center; gap:18px; }}
       .dash .ringwrap {{ position:relative; width:128px; height:128px; flex:none; }}
-      .dash .ring {{ width:128px; height:128px; border-radius:50%;
-                     background: conic-gradient({ring} {pct*360:.1f}deg, #eef2f6 0deg); }}
+      .dash .ring {{ width:128px; height:128px; border-radius:50%; background: conic-gradient({ring} {pct*360:.1f}deg, #eef2f6 0deg); }}
       .dash .ring::after {{ content:""; position:absolute; inset:12px; border-radius:50%; background:#fff; }}
-      .dash .rt {{ position:absolute; inset:0; z-index:1; display:flex; flex-direction:column; align-items:center; justify-content:center; }}
+      .dash .rt {{ position:absolute; inset:0; z-index:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }}
       .dash .rt b {{ font-size:1.7rem; font-weight:700; color:#0f172a; line-height:1.1; }}
-      .dash .rt small {{ font-size:.72rem; color:#64748b; }}
-      .dash .stats {{ display:grid; grid-template-columns:1fr; gap:8px; flex:1; }}
+      .dash .rt small {{ font-size:.72rem; color:#64748b; max-width:90px; }}
+      .dash .stats {{ display:grid; gap:8px; flex:1; }}
       .dash .stats div {{ display:flex; justify-content:space-between; align-items:baseline; font-size:.85rem; color:#64748b; }}
       .dash .stats b {{ font-size:1.05rem; color:#0f172a; font-weight:650; }}
       .dash .macros {{ margin-top:14px; display:grid; gap:10px; }}
@@ -452,27 +526,39 @@ if profile:
       .dash .mv {{ color:#64748b; }}
       .dash .mbar {{ height:7px; background:#eef2f6; border-radius:99px; overflow:hidden; }}
       .dash .mbar i {{ display:block; height:100%; border-radius:99px; }}
-      .dash .note {{ margin-top:12px; font-size:.72rem; color:#94a3b8; }}
+      .dash .bal {{ margin-top:12px; display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:.8rem; color:#334155; }}
+      .dash .bal b {{ color:{TH["dark"]}; }}
+      .dash .chip {{ padding:2px 10px; border-radius:99px; background:#f1f5f9; color:#64748b; }}
+      .dash .chip.on {{ background:{TH["soft"]}; color:{TH["dark"]}; }}
+      .dash .note {{ margin-top:12px; font-size:.75rem; color:{TH["dark"]}; background:{TH["soft"]}; padding:8px 12px; border-radius:12px; }}
+      .dash .pet {{ position:absolute; right:10px; top:-18px; width:58px; height:58px; }}
     </style>
     <div class="dash">
+      {pet}
       <div class="top">
-        <div class="ringwrap">
-          <div class="ring"></div>
-          <div class="rt"><b>{abs(remaining):.0f}</b><small>{tr("还能吃","disponibles") if not over else tr("已超出","excedido")} kcal</small></div>
-        </div>
-        <div class="stats">
-          <div><span>🎯 {tr("预算","Meta")}</span><b>{target:.0f}</b></div>
-          <div><span>🍽️ {tr("已摄入","Consumido")}</span><b>{consumed:.0f}</b></div>
-          <div><span>🏃 {tr("运动","Ejercicio")}</span><b>{burned:.0f}</b></div>
-        </div>
+        <div class="ringwrap"><div class="ring"></div><div class="rt"><b>{big_num}</b><small>{big_lab}</small></div></div>
+        <div class="stats">{stats_html}</div>
       </div>
       <div class="macros">
         {bar("🍗 " + tr("蛋白质","Proteína"), p_sum, target_macros["protein"], "#f59e0b")}
         {bar("🍚 " + tr("碳水","Carbohidratos"), c_sum, target_macros["carbs"], "#3b82f6")}
         {bar("🥑 " + tr("脂肪","Grasas"), f_sum, target_macros["fat"], "#8b5cf6")}
       </div>
-      <div class="note">{tr(u_goal, OPT.get(u_goal, u_goal))} · {tr("运动单列，不自动增加预算","El ejercicio se muestra aparte y no suma a la meta")}</div>
+      {extra}
+      <div class="note">💡 {tr(TH["tip_zh"], TH["tip_es"])}</div>
     </div>''')
+    if metric == "checks":
+        checks_doc = root.collection("checks").document(day)
+        saved = (checks_doc.get().to_dict() or {}).get("items", [])
+        protein_ok = p_sum >= 0.8 * (target_macros["protein"] or 1)
+        CHECK = {"dairy": tr("🥛 奶或豆制品","🥛 Lácteos o soja"), "veg": tr("🥬 蔬菜水果","🥬 Frutas y verduras"), "water": tr("💧 喝够水","💧 Agua suficiente")}
+        with st.container(border=True, key="card_checks"):
+            st.markdown(tr("**今日营养打卡**","**Lo esencial de hoy**") + f" · {(len(saved)+protein_ok)}/4")
+            st.caption((tr("✅ 蛋白质已吃够","✅ Proteína suficiente") if protein_ok else tr("⬜ 蛋白质还不够，下一餐加个鸡蛋、鱼或豆腐","⬜ Falta proteína: suma huevo, pescado o tofu en la próxima comida")))
+            picked = st.pills(tr("点一下打勾","Toca para marcar"), list(CHECK), format_func=CHECK.get, selection_mode="multi",
+                              default=[k for k in saved if k in CHECK], key="checks"+day)
+            if sorted(picked) != sorted(saved):
+                checks_doc.set({"items": sorted(picked)})
 
 def compress(upload):
     from PIL import ImageOps
@@ -501,6 +587,7 @@ with st.container(border=True, key="card_log"):
     st.subheader(tr("记一笔","Nuevo registro"))
     kinds={k:tr(v,OPT[v]) for k,v in {**MEALS,"exercise":"运动"}.items()}
     kind=st.segmented_control(tr("类型","Tipo"),list(kinds),format_func=kinds.get,default="breakfast",key="kind",label_visibility="collapsed") or "breakfast"
+    st.html(f'<div class="kindrow"><img src="app/static/icons/{th_key}_{kind}.png" alt=""><span>{kinds[kind]}</span></div>')
     ex=kind=="exercise"
     scope=day+kind
     info=st.text_input(tr("描述（支持中文或西语）","Descripción (español o chino)"),key="desc"+scope,max_chars=400)
