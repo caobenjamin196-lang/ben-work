@@ -2,7 +2,7 @@ import streamlit as st
 from core import local_day, summary
 
 def demo():
-    es=st.sidebar.radio("语言 · Idioma",["中文","Español"])=="Español"
+    es=st.radio("语言 · Idioma",["中文","Español"], horizontal=True)=="Español"
     def tr(c,s): return s if es else c
     st.title(tr("饮食日记","Diario de comidas"))
     st.info(tr("内测演示 · 仅使用示例，刷新后重置。未连接 AI 和数据库。","Demostración con ejemplos. Se reinicia al recargar. Sin IA ni base de datos."))
