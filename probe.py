@@ -15,7 +15,6 @@ def allowed(expected, supplied):
 
 def run():
     import streamlit as st
-    from PIL import Image, ImageDraw
     try:
         token=st.secrets.get("TEST_TOKEN","")
         key=st.secrets.get("DEEPSEEK_API_KEY","")
@@ -24,21 +23,27 @@ def run():
     if not key or len(token)<20:
         return
     with st.expander("管理员 · DeepSeek 接口验证"):
-        st.caption("仅使用固定示例。每次点击发起一次计费请求，结果不会入账。")
+        st.caption("仅使用固定示例。联合测试发起两次计费请求，单项一次，结果不会入账。")
         with st.form("probe",clear_on_submit=True):
             pwd=st.text_input("测试口令",type="password")
-            mode=st.radio("样例",["中文","Español","图片读数"])
+            mode=st.radio("样例",["西语和图片联合测试","中文","Español","图片读数"])
             submit=st.form_submit_button("执行一次测试")
         if not submit: return
         if not allowed(token,pwd):
             st.warning("口令不匹配")
             return
+        for sample in (["Español","图片读数"] if mode=="西语和图片联合测试" else [mode]):
+            with st.spinner(sample):
+                check(st, key, sample)
+
+def check(st,key,mode):
+        from PIL import Image, ImageDraw
         photos=[]
         if mode=="图片读数":
             buf=io.BytesIO()
-            img=Image.new("RGB",(300,60),"white")
-            ImageDraw.Draw(img).text((10,18),"Energy: 237 kcal",fill="black")
-            img.resize((1200,240)).save(buf,format="JPEG")
+            img=Image.new("RGB",(640,160),"white")
+            ImageDraw.Draw(img).text((30,45),"Energy: 237 kcal",fill="black",font_size=56)
+            img.save(buf,format="JPEG")
             photos=[buf.getvalue()]
             prompt='Read the energy label. Return only JSON with key calories and a numeric value.'
         else:
