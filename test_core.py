@@ -68,3 +68,14 @@ class DatabaseProbe(unittest.TestCase):
         self.ref.set.side_effect=lambda data,**kw:setattr(self.ref.get.return_value.to_dict,"return_value",data)
         self.assertTrue(roundtrip(self.db))
         self.db.collection.assert_called_once_with("integration_checks")
+
+class CredentialsTest(unittest.TestCase):
+    def test_json(self):
+        from probe import firebase_config, PROJECT
+        c=dict(type='service_account',project_id=PROJECT,client_email='nutrition-streamlit-test@ben-nutrition-test.iam.gserviceaccount.com',token_uri='https://oauth2.googleapis.com/token')
+        self.assertEqual(firebase_config({'FIREBASE_JSON':json.dumps(c)}),c)
+        self.assertEqual(firebase_config({'firebase':c}),c)
+    def test_reject(self):
+        from probe import firebase_config
+        for value in ['{}','[]','invalid','{"project_id":"other"}']:
+            self.assertRaises(ValueError,firebase_config,{'FIREBASE_JSON':value})

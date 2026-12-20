@@ -86,14 +86,24 @@ def roundtrip(db):
     actual=ref.get(timeout=10).to_dict() or {}
     return all(actual.get(k)==v for k,v in data.items())
 
+def firebase_config(secrets):
+    raw=secrets.get("FIREBASE_JSON")
+    creds=json.loads(raw) if raw else dict(secrets["firebase"])
+    if not isinstance(creds,dict) or creds.get("project_id")!=PROJECT or creds.get("client_email")!="nutrition-streamlit-test@ben-nutrition-test.iam.gserviceaccount.com":
+        raise ValueError("Wrong service account")
+    if creds.get("type")!="service_account" or creds.get("token_uri")!="https://oauth2.googleapis.com/token":
+        raise ValueError("Invalid configuration")
+    return creds
+
 def db_check(st):
-    if "firebase" not in st.secrets:
+    if not ("firebase" in st.secrets or "FIREBASE_JSON" in st.secrets):
         st.warning("尚未配置测试库凭据。")
         return
     try:
-        creds=dict(st.secrets["firebase"])
-        if creds.get("project_id") != PROJECT or not creds.get("client_email","").endswith("@"+PROJECT+".iam.gserviceaccount.com"):
-            st.error("仅允许 ben-nutrition-test 测试项目服务账号。")
+        try:
+            creds=firebase_config(st.secrets)
+        except (ValueError,KeyError,TypeError):
+            st.error("请核对 JSON 格式和测试专用账号。")
             return
         from google.cloud import firestore
         from google.oauth2.service_account import Credentials

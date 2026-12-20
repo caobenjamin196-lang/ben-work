@@ -14,7 +14,7 @@ from core import account,local_day,month,legacy_days,summary,validate,ask,MEALS,
 import io
 from streamlit.errors import StreamlitSecretNotFoundError
 try:
-    ready = "auth" in st.secrets and "firebase" in st.secrets
+    ready = "auth" in st.secrets and ("firebase" in st.secrets or "FIREBASE_JSON" in st.secrets)
 except (StreamlitSecretNotFoundError, FileNotFoundError):
     ready = False
 if not ready:
@@ -185,7 +185,8 @@ if dog1_jpg_b64:
 
 # ================= ☁️ 云端数据库持久化 (Firebase Firestore) =================
 if not firebase_admin._apps:
-    cert_dict = dict(st.secrets["firebase"])
+    from probe import firebase_config
+    cert_dict = firebase_config(st.secrets)
     cred = credentials.Certificate(cert_dict)
     firebase_admin.initialize_app(cred)
 
