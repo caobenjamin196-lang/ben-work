@@ -1,3 +1,10 @@
 [server]
 enableStaticServing = true
 maxUploadSize = 10
+
+[theme]
+primaryColor = "#10b981"
+backgroundColor = "#f4f6f8"
+secondaryBackgroundColor = "#f1f5f9"
+textColor = "#0f172a"
+baseRadius = "large"
