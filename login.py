@@ -46,11 +46,12 @@ def write_cookie(value, max_age):
     </script>""", unsafe_allow_javascript=True)
 
 
-def language_picker():
+def language_picker(compact=False):
     if "lang" not in st.session_state:
         st.session_state.lang = "es" if st.context.cookies.get("nt_lang") == "es" else "zh"
     choice = st.radio("语言 · Idioma", ["中文", "Español"], horizontal=True,
-                      index=1 if lang() == "es" else 0, key="lang_picker")
+                      index=1 if lang() == "es" else 0, key="lang_picker",
+                      label_visibility="collapsed" if compact else "visible")
     picked = "es" if choice == "Español" else "zh"
     if picked != st.session_state.lang or st.session_state.pop("lang_cookie", False):
         st.session_state.lang = picked
