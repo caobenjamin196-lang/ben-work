@@ -20,13 +20,22 @@ def run():
         key=st.secrets.get("DEEPSEEK_API_KEY","")
     except FileNotFoundError:
         return
-    if not key or len(token)<20:
+    db_status="missing"
+    if "FIREBASE_JSON" in st.secrets or "firebase" in st.secrets:
+        try:
+            firebase_config(st.secrets)
+            db_status="parsed"
+        except Exception:
+            db_status="invalid"
+    token_ok=isinstance(token,str) and len(token)>=20
+    print(f"Nutrition preflight: token_ok={token_ok} ai_ok={bool(key)} db={db_status}",flush=True)
+    if not token_ok:
         return
     with st.expander("管理员 · 接口与数据库验证"):
         st.caption("测试库仅读写专用样例，不调用 AI。DeepSeek 联合测试计费两次，单项一次。")
         with st.form("probe",clear_on_submit=True):
             pwd=st.text_input("测试口令",type="password")
-            mode=st.radio("样例",["测试库读写","西语和图片联合测试","中文","Español","图片读数"])
+            mode=st.radio("样例",["测试库读写"]+(["西语和图片联合测试","中文","Español","图片读数"] if key else []))
             submit=st.form_submit_button("执行一次测试")
         if not submit: return
         if not allowed(token,pwd):
