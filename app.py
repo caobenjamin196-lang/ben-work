@@ -144,6 +144,18 @@ uid = me["uid"]
 selected_user = me["email"].split("@")[0]
 from themes import THEMES, USER_THEMES, pick, segment, macro_balance, AUTO
 import nutrition, loader, sys
+def _reload_data_modules():
+    """Streamlit only reloads changed .py files; reload the data-backed modules when data/*.json changes."""
+    import importlib, pathlib
+    sig = tuple(sorted((p.name, p.stat().st_mtime_ns) for p in (pathlib.Path(__file__).parent / "data").glob("*.json")))
+    if getattr(nutrition, "_DATA_SIG", None) != sig:
+        if hasattr(nutrition, "_DATA_SIG"):
+            importlib.reload(nutrition)
+            for name in ("weekly", "dish_photos", "plan_page"):
+                if name in sys.modules:
+                    importlib.reload(sys.modules[name])
+        nutrition._DATA_SIG = sig
+_reload_data_modules()
 from core import parse_json
 header_box = st.container()
 def dish_photos_cached(db):
