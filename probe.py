@@ -1,4 +1,4 @@
-"""Owner-only, opt-in checks. No database, personal photos or profile data."""
+"""Owner-only, opt-in checks. Synthetic data only."""
 import hmac
 import io
 import json
@@ -22,15 +22,18 @@ def run():
         return
     if not key or len(token)<20:
         return
-    with st.expander("管理员 · DeepSeek 接口验证"):
-        st.caption("仅使用固定示例。联合测试发起两次计费请求，单项一次，结果不会入账。")
+    with st.expander("管理员 · 接口与数据库验证"):
+        st.caption("测试库仅读写专用样例，不调用 AI。DeepSeek 联合测试计费两次，单项一次。")
         with st.form("probe",clear_on_submit=True):
             pwd=st.text_input("测试口令",type="password")
-            mode=st.radio("样例",["西语和图片联合测试","中文","Español","图片读数"])
+            mode=st.radio("样例",["测试库读写","西语和图片联合测试","中文","Español","图片读数"])
             submit=st.form_submit_button("执行一次测试")
         if not submit: return
         if not allowed(token,pwd):
             st.warning("口令不匹配")
+            return
+        if mode=="测试库读写":
+            db_check(st)
             return
         for sample in (["Español","图片读数"] if mode=="西语和图片联合测试" else [mode]):
             with st.spinner(sample):
@@ -66,3 +69,40 @@ def check(st,key,mode):
         else:
             st.success(f"{mode} 通过 · {time.monotonic()-start:.1f} 秒。仅验证接口与返回结构。")
             st.json(record)
+
+PROJECT = "ben-nutrition-test"
+
+def roundtrip(db):
+    import secrets
+    if db.project != PROJECT:
+        raise ValueError("project")
+    tests=db.collection("integration_checks")
+    source=tests.document("console_smoke").get(timeout=10).to_dict() or {}
+    if source.get("sample") != "arroz-200-demo":
+        raise ValueError("fixture")
+    ref=tests.document("streamlit_smoke")
+    data={"sample":source["sample"],"run_id":secrets.token_hex(12)}
+    ref.set(data,merge=True,timeout=10)
+    actual=ref.get(timeout=10).to_dict() or {}
+    return all(actual.get(k)==v for k,v in data.items())
+
+def db_check(st):
+    if "firebase" not in st.secrets:
+        st.warning("尚未配置测试库凭据。")
+        return
+    try:
+        creds=dict(st.secrets["firebase"])
+        if creds.get("project_id") != PROJECT or not creds.get("client_email","").endswith("@"+PROJECT+".iam.gserviceaccount.com"):
+            st.error("仅允许 ben-nutrition-test 测试项目服务账号。")
+            return
+        from google.cloud import firestore
+        from google.oauth2.service_account import Credentials
+        db=firestore.Client(project=PROJECT,credentials=Credentials.from_service_account_info(creds))
+        try:
+            passed=roundtrip(db)
+        finally:
+            db.close()
+        if passed: st.success("测试库通过 · 样例匹配、写入及本次回读均成功。")
+        else: st.error("回读与本次写入不符。")
+    except Exception:
+        st.error("测试失败。请核对测试库权限、样例和凭据。")

@@ -42,3 +42,29 @@ class ProbeTest(unittest.TestCase):
             self.assertEqual(req.full_url,"https://api.deepseek.com/chat/completions")
             self.assertEqual(json.loads(req.data)["model"],"deepseek-flash")
             self.assertNotIn(b"placeholder",req.data)
+
+class DatabaseProbe(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import MagicMock
+        from probe import PROJECT
+        self.db=MagicMock(project=PROJECT)
+        self.ref=self.db.collection.return_value.document.return_value
+        self.ref.get.return_value.to_dict.return_value={"sample":"arroz-200-demo"}
+    def test_wrong_project(self):
+        from probe import roundtrip
+        self.db.project="other"
+        self.assertRaises(ValueError,roundtrip,self.db)
+        self.db.collection.assert_not_called()
+    def test_missing_source(self):
+        from probe import roundtrip
+        self.ref.get.return_value.to_dict.return_value=None
+        self.assertRaises(ValueError,roundtrip,self.db)
+        self.ref.set.assert_not_called()
+    def test_stale_response(self):
+        from probe import roundtrip
+        self.assertFalse(roundtrip(self.db))
+    def test_match(self):
+        from probe import roundtrip
+        self.ref.set.side_effect=lambda data,**kw:setattr(self.ref.get.return_value.to_dict,"return_value",data)
+        self.assertTrue(roundtrip(self.db))
+        self.db.collection.assert_called_once_with("integration_checks")
