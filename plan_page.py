@@ -163,9 +163,33 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
         if st.button(tr("↶ 撤销上次计划调整","↶ Deshacer último cambio")):
             persist(restore_edit(undo[2],old,occupied),False)
     fav = profile.get("favorite_dishes", [])
-    if not d["meals"]:
+    if not d["meals"] and date not in actual:
         st.info(tr("暂无匹配餐食，请检查忌口。","Sin opciones. Revisá tus preferencias."))
     for meal in W.MEALS:
+        slot = f"{date}_{meal}"
+        logged = [r for r in rows if r["date"] == date and r["kind"] == meal]
+        if logged:
+            with st.container(border=True, key=f"card_plan_{i}_{meal}"):
+                st.caption(tr(*MEAL_NAMES[meal]) + tr(" · ✓ 已记录", " · ✓ Registrado"))
+                for row in logged:
+                    st.text(row["food"])
+                totals = summary(logged, date, date)[date]
+                st.caption(
+                    f'{totals["calories"]:.0f} kcal · {tr("蛋白质","Proteína")} {totals["protein"]:.1f} g · '
+                    f'{tr("碳水","Carb.")} {totals["carbs"]:.1f} g · {tr("脂肪","Grasas")} {totals["fat"]:.1f} g'
+                )
+                last = ss.get("last_logged")
+                if date==now and last and last[0]==slot and st.button(tr("↶ 撤销打卡","↶ Deshacer registro"),key="unlog_"+slot):
+                    try:
+                        entries.document("plan_"+slot).update({"removed":True},option=firestore.LastUpdateOption(last[1]))
+                    except FailedPrecondition:
+                        ss.pop("last_logged",None)
+                        conflict()
+                    ss.pop("last_logged",None)
+                    st.rerun()
+                if date==now and st.button(tr("查看或修改记录","Ver o editar"),key="edit_"+slot):
+                    ui.go("rec", daysel=now, far_day=None, rec_kind=meal)
+                continue
         m = d["meals"].get(meal)
         if not m or m["key"] not in W.DISH:
             continue
@@ -183,10 +207,8 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
               <div style="font-size:1.05rem;font-weight:650;color:var(--ink)">{tr(dish["zh"], dish["es"])}</div>
               <div class="num" style="font-size:.82rem;color:var(--muted)">{n["kcal"]:.0f} kcal · {tr("蛋白质","Proteína")} {n["protein"]:.0f} g · {tr("碳水","Carb.")} {n["carbs"]:.0f} g · {tr("脂肪","Grasas")} {n["fat"]:.0f} g</div>
               <div style="font-size:.8rem;color:var(--muted);line-height:1.5">{reasons}</div></div>''')
-            slot = f"{date}_{meal}"
             key = m["key"]
             ident = f"{slot}_{key}_{m['factor']}"
-            done = (date,meal) in occupied
             locked = m.get("locked",False)
             with st.container(horizontal=True):
                 if st.button(tr("做法","Receta"), key="open_"+slot):
@@ -196,28 +218,13 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
                     change = firestore.ArrayRemove if key in fav else firestore.ArrayUnion
                     root.update({"favorite_dishes":change([key])})
                     st.rerun()
-                if not done and date>=now and not m.get("skip"):
+                if date>=now and not m.get("skip"):
                     if st.button(tr("🔒 解锁","🔒 Abrir") if locked else tr("锁定","Fijar"), key="lock_"+slot):
                         m["locked"] = not locked
                         persist(days)
                     if not locked and st.button(tr("换菜","Cambiar"),key="swap_"+ident):
                         ss.swap_slot = None if ss.get("swap_slot")==ident else ident
                         st.rerun()
-            if done:
-                names = [r["food"] for r in rows if r["date"]==date and r["kind"]==meal]
-                st.success(tr("✓ 已记录 · ","✓ Registrado · ")+", ".join(names))
-                last = ss.get("last_logged")
-                if date==now and last and last[0]==slot and st.button(tr("↶ 撤销打卡","↶ Deshacer registro"),key="unlog_"+slot):
-                    try:
-                        entries.document("plan_"+slot).update({"removed":True},option=firestore.LastUpdateOption(last[1]))
-                    except FailedPrecondition:
-                        ss.pop("last_logged",None)
-                        conflict()
-                    ss.pop("last_logged",None)
-                    st.rerun()
-                if date==now and st.button(tr("查看或修改记录","Ver o editar"),key="edit_"+slot):
-                    ui.go("rec", daysel=now, far_day=None, rec_kind=meal)
-                continue
             if date < now:
                 continue
             if m.get("skip"):

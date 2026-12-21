@@ -57,3 +57,30 @@ class PlanActions(unittest.TestCase):
         with self.assertRaises(AlreadyExists):
             record_once(ref,item,item["date"])
         ref.create.assert_called_once_with(item)
+
+    def test_actual_dinner_replaces_suggestion(self):
+        from streamlit.testing.v1 import AppTest
+        from unittest.mock import patch
+        import plan_page
+        root, entries = MagicMock(), MagicMock()
+        plan = dict(days=self.days, theme="light", target=1500,
+                    prefs={"cuisine":"auto","exclude":[]})
+        root.collection.return_value.document.return_value.get.return_value.to_dict.return_value = plan
+        docs = []
+        for food, calories, removed in [("牛肉",320,False),("米饭",180,False),("旧记录",50,True)]:
+            doc = MagicMock()
+            doc.to_dict.return_value = dict(date=MON.isoformat(), kind="dinner", food=food,
+                                            calories=calories, protein=10, carbs=12, fat=4, removed=removed)
+            docs.append(doc)
+        entries.where.return_value.where.return_value.stream.return_value = docs
+        with patch.object(plan_page, "fixtures", (root,entries,P,MON), create=True):
+            at = AppTest.from_string("""
+import plan_page as p
+root, entries, profile, today = p.fixtures
+p.render(root, entries, profile, 'light', lambda zh,es: zh, 'zh', today, None)
+""").run()
+            self.assertFalse(at.exception)
+            self.assertEqual([x.value for x in at.text], ["牛肉","米饭"])
+            self.assertTrue(any("500 kcal · 蛋白质 20.0 g" in x.value for x in at.caption))
+            self.assertFalse(any((b.key or "").endswith("_dinner") and b.key.startswith(("open_", "fav_")) for b in at.button))
+            self.assertTrue(any(b.key=="open_2026-12-21_lunch" for b in at.button))
