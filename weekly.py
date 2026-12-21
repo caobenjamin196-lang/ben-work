@@ -143,8 +143,8 @@ def build(profile, theme, start, prefs=None, seed=0, recent_days=None, eaten=())
     return days
 
 
-def swap(plan_days, day_index, meal, profile, theme, prefs=None):
-    """Replace one meal with the best other dish not already used that day or the day before."""
+def candidates(plan_days, day_index, meal, profile, theme, prefs=None, order="score", favorites=()):
+    """Rank alternatives not already used that day or the day before."""
     prefs = prefs or {}
     day = plan_days[day_index]
     old = day["meals"].get(meal)
@@ -154,25 +154,61 @@ def swap(plan_days, day_index, meal, profile, theme, prefs=None):
     mode = goal_mode(theme, profile)
     meal_target = old["n"]["kcal"] if old else float(profile.get("target", 1800)) * SPLIT[meal]
     prot = float(profile.get("macros", {}).get("protein", 80)) * SPLIT[meal]
-    best = None
+    options = []
     for d in N.ALL:
         if meal not in d["meals"] or d["key"] in taken or not _allowed(d, prefs.get("exclude", [])):
             continue
         f = min(max(round(meal_target / d["n"]["kcal"], 1), 0.7), 1.4)
         n = _scaled(d, f)
         sc = _score(mode, n, d, meal_target, prot, None, {}, set())
-        if best is None or sc > best[0]:
-            best = (sc, d, f, n)
-    if not best:
-        return plan_days
-    _, d, f, n = best
-    day["meals"][meal] = dict(key=d["key"], factor=f, n={k: round(v, 1) for k, v in n.items()})
+        options.append((sc, dict(key=d["key"], factor=f, n={k: round(v, 1) for k, v in n.items()})))
+    def rank(pair):
+        score, m = pair
+        return {"protein": m["n"]["protein"], "light": -m["n"]["kcal"],
+                "favorite": int(m["key"] in favorites)}.get(order, score), score
+    return [m for _, m in sorted(options, key=rank, reverse=True)[:5]]
+
+
+def swap(plan_days, day_index, meal, profile, theme, prefs=None):
+    options = candidates(plan_days, day_index, meal, profile, theme, prefs)
+    if options:
+        day = plan_days[day_index]
+        day["meals"][meal] = options[0]
+        recount(day)
+    return plan_days
+
+
+def portion(key, factor):
+    if not 0 < factor <= 5:
+        raise ValueError("invalid portion")
+    return dict(key=key, factor=factor, n={k: round(v, 1) for k,v in _scaled(DISH[key], factor).items()})
+
+
+def merge_days(old, fresh, dates, occupied, prefs):
+    for day in fresh:
+        prior = next((d for d in old if d["date"] == day["date"]), None)
+        if not prior:
+            continue
+        if day["date"] not in dates:
+            day["meals"] = dict(prior["meals"])
+        for kind, item in prior["meals"].items():
+            if item["key"] not in DISH:
+                day["meals"].pop(kind, None)
+                continue
+            recorded = (day["date"], kind) in occupied
+            if recorded or ((item.get("locked") or item.get("skip")) and _allowed(DISH[item["key"]], prefs.get("exclude", []))):
+                day["meals"][kind] = item
+        recount(day)
+    return fresh
+
+
+def recount(day):
     tot = dict.fromkeys(N.FIELDS, 0.0)
     for m in day["meals"].values():
         for k in tot:
             tot[k] += m["n"][k]
     day["totals"] = {k: round(v, 1) for k, v in tot.items()}
-    return plan_days
+
 
 
 DISH = {d["key"]: d for d in N.ALL}
