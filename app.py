@@ -48,7 +48,7 @@ def _reload_data_modules():
     sig = tuple(sorted((p.name, p.stat().st_mtime_ns) for p in files))
     if getattr(nutrition, "_DATA_SIG", None) != sig:
         if hasattr(nutrition, "_DATA_SIG"):
-            for name in ("themes", "core", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids",
+            for name in ("themes", "core", "budgets", "reliability", "access_review", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids",
                          "companions", "loader", "ui", "kids_page", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
                 if name in sys.modules:
                     try:
@@ -142,30 +142,15 @@ if st.session_state.get("owner")!=uid:
         del st.session_state[k]
     st.session_state.owner=uid
 # ================= 核心计算公式 =================
-def calculate_metrics(gender, weight, height, age, activity, goal):
-    bmr = int(10*weight + 6.25*height - 5*age + (5 if gender=="男" else -161))
-    activity_multiplier = {"几乎不运动": 1.2, "轻度活动": 1.375, "中度活动": 1.55}.get(activity, 1.2)
-    tdee = int(bmr * activity_multiplier)
-    
-    target = tdee
-    if goal == "减脂": target -= 400
-    elif goal == "增肌": target += 300
-    
-    if goal == "减脂":
-        protein = int(weight * 1.8)
-        fat = int(weight * 0.8)
-    elif goal == "增肌":
-        protein = int(weight * 2.0)
-        fat = int(weight * 1.0)
-    else: 
-        protein = int(weight * 1.2)
-        fat = int(weight * 1.0)
-    
-    carbs = int((target - (protein * 4) - (fat * 9)) / 4)
-    if carbs < 0: carbs = 0
-    
-    return bmr, tdee, target, {"protein": protein, "carbs": carbs, "fat": fat}
+from budgets import calculate_metrics as compute_metrics, base
+def calculate_metrics(*args):
+    try:
+        return compute_metrics(*args)
+    except ValueError:
+        st.warning(tr("资料和目标计算结果不一致，请核对身高、体重、年龄和目标后再保存。","Revisá talla, peso, edad y objetivo antes de guardar."))
+        st.stop()
 
+import reliability
 root=db.collection("nutrition_v2").document(uid)
 entries=root.collection("entries")
 weights=root.collection("weights")
@@ -255,14 +240,8 @@ AI_LIMIT=int(st.secrets.get("AI_DAILY_LIMIT",30))
 usage_doc=root.collection("usage").document(today_str)
 def ai_left():
     return max(AI_LIMIT-(usage_doc.get().to_dict() or {}).get("ai",0),0)
-def ai_spend():
-    @firestore.transactional
-    def reserve(tx):
-        used=(usage_doc.get(transaction=tx).to_dict() or {}).get("ai",0)
-        if used>=AI_LIMIT:
-            raise ValueError("daily limit")
-        tx.set(usage_doc,{"ai":used+1},merge=True)
-    reserve(db.transaction())
+def ai_spend(key):
+    return reliability.charge(db,usage_doc,AI_LIMIT,key)
 
 def admin_panel():
     if me.get("role") != "admin":
@@ -376,16 +355,18 @@ else:
     chosen=today_date
 day=chosen.isoformat()
 ctx["day"]=day
-lo=(min(chosen, today_date-datetime.timedelta(days=60))).isoformat()
-rows_raw={d.id:d.to_dict() for d in entries.where("date",">=",lo).where("date","<=",today_str).stream()}
+try:
+    rows_raw=reliability.read_entries(entries,today_date,chosen,page,th_key)
+except Exception:
+    st.warning(tr("记录暂时无法读取。请检查网络后重试，避免重复录入。","No se pudieron cargar los registros. Comprobá la conexión antes de volver a registrar."))
+    if st.button(tr("重新加载","Reintentar")):
+        st.rerun()
+    st.stop()
 ctx["removed"]={k:r for k,r in rows_raw.items() if r.get("removed") and r["date"]==day}
 rows_all={k:nutrition.with_food_tags(r) for k,r in rows_raw.items() if not r.get("removed")}
 ctx["rows_all"]=rows_all
-ctx["photos"]=dish_photos_cached(db)
+ctx["photos"]=dish_photos_cached(db) if page=="today" else {}
 
-target=profile["target"]
-if th_key=="power" and profile.get("train_day")==day:
-    target+=300
 is_period=False
 if page=="today" and u_data.get("gender")=="女":
     with st.expander(tr("生理期", "Ciclo menstrual"), expanded=bool((u_data.get("period") or {}).get("is_active"))):
@@ -464,7 +445,8 @@ if is_period and chosen==today_date:
     bonus = st.checkbox(tr("生理期：今日预算增加 150 kcal","Período: sumar 150 kcal a la meta de hoy"), value=bonus_saved, key="bonus"+today_str)
     if bonus != bonus_saved:
         root.update({"bonus_day": today_str if bonus else None})
-    if bonus: target+=150
+        profile["bonus_day"] = today_str if bonus else None
+target=base(profile,day)
 d=home_page.day_data(rows_all, day, profile, target)
 
 if page=="today":

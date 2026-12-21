@@ -1,6 +1,7 @@
 """Export one user's data to JSON and restore it (adds what is missing, never overwrites)."""
 import datetime as dt
 import json
+from google.api_core.exceptions import AlreadyExists
 
 VERSION = 1
 # collection -> its sub-collections
@@ -41,6 +42,8 @@ def load(raw):
     data = json.loads(raw)
     if not isinstance(data, dict) or data.get("app") != "nutrition-diary" or data.get("version") != VERSION:
         raise ValueError("not a backup from this app")
+    if any(not isinstance(data.get(k,""),str) for k in ("email","exported_at")):
+        raise ValueError("invalid metadata")
     _validate(data)
     return data
 
@@ -67,10 +70,11 @@ def _validate(data):
 def _restore_collection(col, docs, tree, stats, name):
     for doc_id, item in docs.items():
         ref = col.document(doc_id)
-        if ref.get().exists:
+        try:
+            ref.create(item["data"])
+        except AlreadyExists:
             stats["skipped"] += 1
         else:
-            ref.set(item.get("data", {}))
             stats["added"] += 1
             stats["by"][name] = stats["by"].get(name, 0) + 1
         for sub_name, sub_docs in (item.get("sub") or {}).items():
@@ -82,9 +86,12 @@ def restore(root, data):
     """Add records that are missing; existing ones are left untouched. Returns stats."""
     _validate(data)
     stats = {"added": 0, "skipped": 0, "by": {}, "profile": False}
-    if data.get("profile") and not root.get().exists:
-        root.set(data["profile"])
-        stats["profile"] = True
+    if data.get("profile"):
+        try:
+            root.create(data["profile"])
+            stats["profile"] = True
+        except AlreadyExists:
+            pass
     for name, docs in data.get("collections", {}).items():
         if name in TREE:
             _restore_collection(root.collection(name), docs, TREE[name], stats, name)

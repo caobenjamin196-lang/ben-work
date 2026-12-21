@@ -13,17 +13,15 @@ PLATE_LABEL = {"grain": ("谷物主食", "Cereales"), "protein": ("优质蛋白"
                "fruit": ("水果", "Fruta"), "dairy": ("奶和奶制品", "Lácteos")}
 
 
-def exercise_share(goal):
-    return 0.5 if goal == "减脂" else 0.7
+from budgets import credit
+from reliability import save_entry
 
 
 def day_data(rows_all, day, profile, target):
     """Totals for one day. rows_all: {id: entry} (removed ones already filtered out)."""
     rows = {k: r for k, r in rows_all.items() if r["date"] == day}
     tot = {f: sum(r.get(f, 0) for r in rows.values() if r["kind"] in MEALS) for f in FIELDS}
-    burned = sum(r.get("burned", 0) for r in rows.values())
-    share = exercise_share(profile.get("goal"))
-    credited = round(burned * share)
+    burned, share, credited = credit(rows.values(),profile.get("goal"))
     groups = set()
     for r in rows.values():
         groups.update(r.get("groups", []))
@@ -98,17 +96,27 @@ def m_ring(ctx, d):
 def m_protein(ctx, d):
     tr, T, root = ctx["tr"], ctx["T"], ctx["root"]
     day = ctx["day"]
-    train = ctx["profile"].get("train_day") == day
+    training = ctx["profile"].get("training_days")
+    if training is None:
+        training = [ctx["profile"]["train_day"]] if ctx["profile"].get("train_day") else []
+    train = day in training
     c1, c2 = st.columns([1, 1], vertical_alignment="center")
-    new = c2.toggle(tr("今天是训练日", "Hoy entreno"), value=train, key="train" + day,
-                    help=tr("训练日预算 +300 kcal，蛋白质目标不变。", "Los días de entreno suman 300 kcal a la meta."))
+    new = c2.toggle(tr("训练日", "Entrenamiento"), value=train, key="train" + day,
+                    help=tr("标记训练日不会加餐。请单独记录运动，系统只补偿一次。", "La marca no suma calorías. Registrá el ejercicio una sola vez."))
     if new != train:
-        root.update({"train_day": day if new else None})
+        from google.cloud import firestore as fs
+        if "training_days" in ctx["profile"]:
+            change = fs.ArrayUnion([day]) if new else fs.ArrayRemove([day])
+        else:
+            change = sorted(set(training+[day]) if new else set(training)-{day})
+        root.update({"training_days":change})
         st.rerun()
+    st.caption(tr(f"基础预算 {ctx['profile']['target']} · 运动 +{d['credited']} · 当日总预算 {d['target']+d['credited']} kcal",
+                  f"Base {ctx['profile']['target']} · Ejercicio +{d['credited']} · Total {d['target']+d['credited']} kcal"))
     goal = ctx["macros"]["protein"] or 1
     left = goal - d["p"]
     pct = min(max(d["p"] / goal, 0), 1)
-    c1.html(f'<div style="font-size:.85rem;color:var(--muted)">{tr("训练日 +300 kcal", "Entreno: +300 kcal") if train else tr("休息日", "Descanso")}</div>')
+    c1.html(f'<div style="font-size:.85rem;color:var(--muted)">{tr("训练日", "Entreno") if train else tr("休息日", "Descanso")}</div>')
     st.html(f'''<div class="hcard" style="display:flex;gap:18px;align-items:center">
       <div class="anim-ring" style="width:140px;height:140px;border-radius:50%;background:conic-gradient({T["main"]} {pct * 360:.1f}deg,#2A2860 0deg);display:flex;align-items:center;justify-content:center;flex:none">
         <div style="width:112px;height:112px;border-radius:50%;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center">
@@ -121,16 +129,17 @@ def m_protein(ctx, d):
 
 def m_permeal(ctx, d):
     tr, T = ctx["tr"], ctx["T"]
-    per = (ctx["macros"]["protein"] or 1) / 4
+    from weekly import SPLIT
+    goal = ctx["macros"]["protein"] or 1
     vals = [(tr(*lab), sum(r.get("protein", 0) for r in d["by_meal"][m])) for m, lab in
             (("breakfast", ("早", "Des.")), ("lunch", ("午", "Alm.")), ("dinner", ("晚", "Cena")), ("snacks", ("加餐", "Col.")))]
-    top = max([per * 1.6] + [v for _, v in vals])
+    top = max([goal * max(SPLIT.values())] + [v for _, v in vals])
     bars = "".join(
         f'<div style="display:flex;flex-direction:column;align-items:center;gap:6px;justify-content:flex-end;height:120px">'
         f'<span class="num" style="font-size:.78rem;font-weight:600;color:var(--ink)">{v:.0f}</span>'
-        f'<div style="width:100%;height:{max(v / top * 90, 4):.0f}px;border-radius:8px;background:{T["main"] if v >= per * .8 else "#4F46E5"}"></div>'
-        f'<span style="font-size:.75rem;color:var(--muted)">{lab}</span></div>' for lab, v in vals)
-    st.html(f'''<div class="hcard"><div class="ht"><b>{tr("各餐蛋白质", "Proteína por comida")}</b><span>{tr("每餐目标", "Meta por comida")} ≈ {per:.0f} g</span></div>
+        f'<div style="width:100%;height:{max(v / top * 90, 4):.0f}px;border-radius:8px;background:{T["main"] if v >= goal * ratio * .8 else "#4F46E5"}"></div>'
+        f'<span style="font-size:.75rem;color:var(--muted)">{lab} · {goal*ratio:.0f}g</span></div>' for (lab, v),ratio in zip(vals,SPLIT.values()))
+    st.html(f'''<div class="hcard"><div class="ht"><b>{tr("各餐蛋白质", "Proteína por comida")}</b><span>{tr("下方为各餐参考量", "Meta debajo de cada barra")}</span></div>
       <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px">{bars}</div></div>''')
 
 
@@ -226,7 +235,7 @@ def doudou_mood(d, hour):
         return "worry"
     if d["burned"] > 0:
         return "cheer"
-    if d["consumed"] >= 0.9 * d["target"]:
+    if d["consumed"] >= 0.9 * (d["target"] + d.get("credited",0)):
         return "full"
     if d["consumed"] > 0:
         return "eat"
@@ -326,7 +335,7 @@ def m_next(ctx, d):
     meal, tomorrow = next_meal(ctx["hour"], d["by_meal"], d["remaining"])
     if not meal:
         return
-    budget = d["target"] if tomorrow else d["remaining"]
+    budget = ctx["profile"]["target"] if tomorrow else d["remaining"]
     recs = N.recommend(ctx["th_key"], meal, budget,
                        ctx["macros"]["protein"] - (0 if tomorrow else d["p"]), {} if tomorrow else dict(protein=d["p"], carbs=d["c"], fat=d["f"]), ctx["zone"], k=1)
     if not recs:
@@ -353,8 +362,8 @@ def m_next(ctx, d):
     c1, c2 = st.columns(2)
     if c1.button(tr("看做法", "Ver receta"), key="next_recipe", use_container_width=True):
         ui.go("plan", plan_dish=dish["key"], plan_factor=1.0, plan_meal=meal)
-    if c2.button(tr("就吃这个", "Elegir"), key="next_log", use_container_width=True, type="primary"):
-        ctx["entries"].document().create(dict(N.dish_entry(dish, n), food=tr(dish["zh"], dish["es"]), date=ctx["day"], kind=meal,
+    if c2.button(tr("就吃这个", "Elegir"), key=f"next_log_{meal}_{dish['key']}", use_container_width=True, type="primary"):
+        save_entry(ctx,dict(N.dish_entry(dish, n), food=tr(dish["zh"], dish["es"]), date=ctx["day"], kind=meal,
                                               source="dish:" + dish["key"], created=dt.datetime.now(dt.timezone.utc).isoformat()))
         st.toast(tr("已记下", "Registrado"))
         st.rerun()

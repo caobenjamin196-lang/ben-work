@@ -5,6 +5,9 @@ import sys
 
 import streamlit as st
 import companions
+import reliability
+import budgets
+import hashlib
 from PIL import Image
 
 import loader
@@ -56,17 +59,39 @@ def render(ctx, d):
                              key="desc" + scope, max_chars=400)
         photos = [] if ex else st.file_uploader(tr("拍照识别：最多三张，每张不超过 10 MB", "Fotos: hasta 3, máx. 10 MB cada una"),
                                                 type=["jpg", "jpeg", "png", "webp"], accept_multiple_files=True, key="photo" + scope)
+        if not ex:
+            st.caption(tr("请注明生重或熟重。带骨食物请填去骨可食重量，合餐只填个人份量。照片和份量均需核对。",
+                          "Indicá peso crudo o cocido, solo tu porción comestible sin hueso. Revisá las estimaciones."))
+            with st.expander(tr("可选 · 单份食物称重","Opcional · Peso de una porción")):
+                state = st.radio(tr("称重状态","Estado"),["unknown","raw","cooked"],
+                                 format_func=lambda k:{"unknown":tr("未指定","Sin especificar"),"raw":tr("生重","Crudo"),"cooked":tr("熟重","Cocido")}[k],
+                                 key="state_"+scope,horizontal=True)
+                gross = st.number_input(tr("该份总重 g","Peso total g"),0,3000,0,key="gross_"+scope)
+                waste = st.number_input(tr("已称骨头等不可食部分 g","Parte no comestible g"),0,3000,0,key="waste_"+scope)
+                if gross>waste:
+                    st.caption(tr(f"可食部分 {gross-waste} g · 用于本次 AI 估算",f"Porción comestible {gross-waste} g · Para estimar con IA"))
         channel = "vision" if photos else "text"
         vendor = cfg.get(channel, {}).get("provider", tr("未配置", "sin configurar"))
         st.caption(tr(f"估算会把描述和照片发给 {vendor}；也可以跳过 AI 直接手填。今日 AI 剩余 {left}/{limit} 次。",
                       f"La estimación envía la descripción y las fotos a {vendor}; también puedes completar a mano. IA hoy: {left}/{limit}."))
         if st.button(tr("AI 估算", "Estimar con IA"), type="primary", disabled=not cfg.get(channel) or left <= 0, use_container_width=True):
-            estimate(ctx, info, photos, ex, scope)
+            if not ex and (gross or waste) and gross<=waste:
+                st.warning(tr("总重必须大于不可食部分。","El peso total debe superar la parte no comestible."))
+            else:
+                note = ""
+                if not ex and (info.strip() or photos):
+                    if state!="unknown":
+                        note += " " + ("生重" if state=="raw" else "熟重")
+                    if gross:
+                        note += f" 此份已去骨可食重量 {budgets.edible(gross,waste)} g，不再扣减。"
+                estimate(ctx, info+note, photos, ex, scope)
         note = st.session_state.get("std_note")
         if note and note[0] == scope and st.session_state.get("draft", ("",))[0] == scope:
             st.caption(tr(f"{note[1]}/{note[2]} 项配料按 USDA 标准营养数据计算，其余为 AI 估算。可在下方修改。",
                           f"{note[1]}/{note[2]} ingredientes con datos estándar del USDA; el resto, estimación de la IA."))
         draft_key, draft = st.session_state.get("draft", ("", {}))
+        if draft_key==scope:
+            st.caption(tr("估算草稿 · 核对可食份量和营养值后再确认。","Estimación · Revisá la porción comestible y los valores antes de guardar."))
         editor(ctx, "new" + scope + str(st.session_state.get("version", 0)), draft if draft_key == scope else {"food": info}, kind)
 
     if not ex and day == ctx["today"].isoformat():
@@ -78,7 +103,7 @@ def render(ctx, d):
                 c1, c2 = st.columns([4, 1.4], vertical_alignment="center")
                 c1.markdown(f'**{tr(dish["zh"], dish["es"])}**  \n{n["kcal"]:.0f} kcal · {tr("蛋白质", "Proteína")} {n["protein"]:.0f} g')
                 if c2.button(tr("就吃这个", "Elegir"), key=f"rec_{scope}_{dish['key']}"):
-                    entries.document().create(dict(nutrition.dish_entry(dish, n), food=tr(dish["zh"], dish["es"]), date=day, kind=kind,
+                    reliability.save_entry(ctx,dict(nutrition.dish_entry(dish, n), food=tr(dish["zh"], dish["es"]), date=day, kind=kind,
                                                    source="dish:" + dish["key"], created=now_iso()))
                     st.rerun()
 
@@ -93,7 +118,7 @@ def render(ctx, d):
             if st.button(tr("加到这一餐", "Añadir"), key="addrecent" + scope):
                 src = recent[pick_food]
                 keep = {k: src[k] for k in (("food", "burned") if ex else ("food", "groups", "keys") + FIELDS) if k in src}
-                entries.document().create(dict(keep, date=day, kind=kind, created=now_iso()))
+                reliability.save_entry(ctx,dict(keep, origin="copy", date=day, kind=kind, created=now_iso()))
                 st.rerun()
 
     with st.container(border=True, key="card_today"):
@@ -102,6 +127,11 @@ def render(ctx, d):
             st.caption(tr("还没有记录。", "Todavía no hay registros."))
         for doc, r in d["rows"].items():
             with st.expander(f'{kinds[r["kind"]]} · {r["food"][:30]} · {r.get("calories", r.get("burned", 0)):.0f} kcal'):
+                origin = r.get("origin") or ("recipe" if str(r.get("source","")).startswith(("plan:","dish:")) else "old")
+                sources = {"manual":("手动录入或修改","Manual o editado"),"copy":("历史复制","Copia del historial"),
+                           "recipe":("食谱库计算","Receta calculada"),"ai":("AI 估算 · 请核对","Estimación IA · Revisar"),
+                           "ai_db":("AI 估份量，含数据库匹配 · 请核对","Porción estimada con IA y base de datos · Revisar")}
+                st.caption(tr(*sources.get(origin,("历史记录 · 来源未标注","Historial sin fuente"))))
                 editor(ctx, "edit" + doc, r, r["kind"], doc)
                 if st.checkbox(tr("确认移除这笔记录", "Confirmar eliminación"), key="check" + doc) and st.button(tr("移至回收站", "Mover a la papelera"), key="remove" + doc):
                     entries.document(doc).update({"removed": True})
@@ -126,32 +156,41 @@ def estimate(ctx, info, photos, ex, scope):
                                                                tr("查 USDA 标准营养库", "Consultando la base del USDA"), tr("计算热量和营养", "Calculando energía y nutrientes")]
         with loading:
             st.html(loader.html(th_key, steps, admin=ctx["me"]["role"]=="admin", profile=profile))
-        ctx["ai_spend"]()
+        try:
+            images = [compress(p) for p in photos]
+        except Exception:
+            loading.empty()
+            st.warning(tr("照片无法读取或过大，请换图或手填。未扣次数。","Foto inválida o demasiado grande. No se descontó ningún uso."))
+            return
+        request = reliability.fingerprint("estimate",scope,info.strip(),[hashlib.sha256(b).hexdigest() for b in images])
         lang = st.session_state.get("lang", "zh")
         meta = {}
-        if ex:
-            body = f"用户体重 {profile['weight']} kg，{'男' if profile.get('gender') == '男' else '女'}，按此体重估算运动消耗。"
-            prompt = "辨认运动。只返回 JSON 对象，字段：food（运动名称，用" + tr("中文", "西班牙语") + "）, burned（消耗千卡，数字）。无法判断返回 {}。" + body + "用户描述：" + info
-            raw = ask(cfg, prompt, [compress(p) for p in photos], json_mode=True)
-            result = validate(parse_json(raw), ex)
-            st.session_state.std_note = None
-        else:
-            prompt = ("辨认中国或乌拉圭常见饮食，把这一餐拆成配料并估计每样的克数（按可食部分、熟重）。"
-                      "只返回 JSON：{\"items\":[{\"key\":\"配料清单里的 key，没有合适的就留空\",\"name\":\"配料名\",\"grams\":数字,"
-                      "\"kcal\":数字,\"protein\":数字,\"carbs\":数字,\"fat\":数字}]}。"
-                      "能对应清单的一定填 key；炒菜记得把食用油单独列出。无法判断返回 {}。"
-                      "配料清单（key=名称）：" + nutrition.catalog(lang) + "。用户描述：" + info)
-            raw = ask(cfg, prompt, [compress(p) for p in photos], json_mode=True)
-            data = parse_json(raw)
-            try:
-                result, matched, total_items = nutrition.from_ai(data, lang)
-            except ValueError:
-                if "calories" not in data:
-                    raise
-                result, matched, total_items = data, 0, 0
-            meta = {k: result[k] for k in ("groups", "keys") if k in result}
-            result = validate(result, ex)
-            st.session_state.std_note = (scope, matched, total_items) if total_items else None
+        with ctx["ai_spend"](request):
+            if ex:
+                body = f"用户体重 {profile['weight']} kg，{'男' if profile.get('gender') == '男' else '女'}，按此体重估算运动消耗。"
+                prompt = "辨认运动。只返回 JSON 对象，字段：food（运动名称，用" + tr("中文", "西班牙语") + "）, burned（消耗千卡，数字）。无法判断返回 {}。" + body + "用户描述：" + info
+                raw = ask(cfg, prompt, images, json_mode=True)
+                result = validate(parse_json(raw), ex)
+                st.session_state.std_note = None
+            else:
+                prompt = ("辨认中国或乌拉圭常见饮食，拆成配料并估算每样可食部分克数。未给出生熟状态时标明假设。"
+                          "只返回 JSON：{\"items\":[{\"key\":\"配料清单里的 key，没有合适的就留空\",\"name\":\"配料名\",\"grams\":数字,"
+                          "\"kcal\":数字,\"protein\":数字,\"carbs\":数字,\"fat\":数字}]}。"
+                          "能对应清单的一定填 key；炒菜记得把食用油单独列出。无法判断返回 {}。"
+                          "按用户说明区分生熟重。只计可食部分，去掉骨重；已去骨不重复扣除。不得把生重直接套用熟食数据，无法匹配则留空 key。配料清单（key=名称）：" + nutrition.catalog(lang) + "。用户描述：" + info)
+                raw = ask(cfg, prompt, images, json_mode=True)
+                data = parse_json(raw)
+                try:
+                    result, matched, total_items = nutrition.from_ai(data, lang)
+                except ValueError:
+                    if "calories" not in data:
+                        raise
+                    result, matched, total_items = data, 0, 0
+                meta = {k: result[k] for k in ("groups", "keys") if k in result} if total_items else {}
+                result = validate(result, ex)
+                st.session_state.std_note = (scope, matched, total_items) if total_items else None
+        meta["origin"] = "ai_db" if meta.get("keys") else "ai"
+        meta["original_food"] = result["food"]
         st.session_state.draft = (scope, result)
         st.session_state.draft_meta = (scope, meta)
         st.session_state.version = st.session_state.get("version", 0) + 1
@@ -162,9 +201,11 @@ def estimate(ctx, info, photos, ex, scope):
         loading.empty()
         from urllib.error import HTTPError
         print(f"AI estimate failed: {type(e).__name__}", file=sys.stderr, flush=True)
-        st.session_state.pop("draft", None)
-        st.session_state.version = st.session_state.get("version", 0) + 1
-        if isinstance(e, HTTPError):
+        if isinstance(e,reliability.Repeated):
+            msg = tr("刚已提交相同请求，75 秒内不会重复扣次。","Solicitud repetida. No se descontó otro uso en 75 segundos.")
+        elif isinstance(e,reliability.Limit):
+            msg = tr("今日 AI 次数已用完，仍可手填。","Límite diario alcanzado. Podés registrar a mano.")
+        elif isinstance(e, HTTPError):
             msg = tr(f"AI 服务返回错误（HTTP {e.code}），请稍后再试，或直接手填。", f"El servicio de IA devolvió un error (HTTP {e.code}). Prueba más tarde o completa a mano.")
         elif isinstance(e, (TimeoutError, OSError)):
             msg = tr("连接 AI 超时，请稍后再试，或直接手填。", "La IA tardó demasiado. Prueba más tarde o completa a mano.")
@@ -193,11 +234,20 @@ def editor(ctx, key, r, kind, doc=None):
                 st.warning(tr("请填写内容和有效的热量数值。", "Completa la descripción y un valor de energía válido."))
                 return
             if doc:
+                previous = ctx["rows_all"].get(doc,{})
+                item["origin"]="manual"
+                if item["food"]!=previous.get("food"):
+                    item.update(keys=[],groups=[],source="manual")
                 entries.document(doc).update(item)
             else:
                 meta_scope, meta = st.session_state.get("draft_meta", ("", {}))
                 extra = meta if meta_scope == ctx["day"] + kind and st.session_state.get("draft", ("",))[0] == meta_scope else {}
-                entries.document().create(dict(item, **extra, date=ctx["day"], kind=kind, created=now_iso()))
+                extra = dict(extra)
+                if extra.pop("original_food",None)!=item["food"]:
+                    extra={"origin":"manual"}
+                elif any(item.get(k)!=st.session_state.draft[1].get(k) for k in (("burned",) if exercise else FIELDS)):
+                    extra["origin"]="manual"
+                reliability.save_entry(ctx,dict(item, **extra, date=ctx["day"], kind=kind, created=now_iso()))
                 st.session_state.pop("draft", None)
                 st.session_state.pop("draft_meta", None)
                 st.session_state.version = st.session_state.get("version", 0) + 1

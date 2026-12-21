@@ -4,6 +4,8 @@ import json
 
 import streamlit as st
 import companions
+import reliability
+import budgets
 
 import loader
 import ui
@@ -250,6 +252,9 @@ def dashboard(ctx, pts):
         st.altair_chart(chart.properties(height=190),key=key,on_select=select_day,use_container_width=True)
         day = st.selectbox(tr("点图表或选日期查看明细","Tocá el gráfico o elegí una fecha"),recorded,key=key+"_day")
         d = data[day]
+        if active=="calories" and ctx["profile"].get("target"):
+            budget = budgets.total(ctx["profile"],day,rows)
+            st.caption(tr(f"按当前目标及当天记录计算预算 {budget} kcal",f"Meta actual ajustada a ese día {budget} kcal"))
         st.markdown("**"+name(active)+" · "+fmt(active,d[active])+"**")
         if active=="plate":
             st.write(" · ".join(tr(*PLATE_LABEL[g]) for g in PLATE_LABEL if g in d["groups"]))
@@ -311,8 +316,10 @@ def render(ctx):
                 with loading:
                     st.html(loader.html(ctx["th_key"], [tr("汇总记录", "Reuniendo registros"), tr("分析趋势", "Analizando tendencias"), tr("写建议", "Escribiendo sugerencias")], admin=ctx["me"]["role"]=="admin", profile=profile))
                 try:
-                    ctx["ai_spend"]()
-                    report = ask(cfg, "仅按已记录的天数总结营养趋势，说明缺失和估算局限，不做诊断。请用" + tr("中文", "西班牙语") + "回答。每日千卡及蛋白质、碳水、脂肪克数：" + json.dumps(data))
+                    with ctx["ai_spend"](reliability.fingerprint("review",data,ctx["lang"])):
+                        report = ask(cfg, "仅按已记录的天数总结营养趋势，说明缺失和估算局限，不做诊断。请用" + tr("中文", "西班牙语") + "回答。每日千卡及蛋白质、碳水、脂肪克数：" + json.dumps(data))
+                        if not report.strip():
+                            raise ValueError("empty")
                     loading.empty()
                     st.session_state.review_text = report
                 except Exception:

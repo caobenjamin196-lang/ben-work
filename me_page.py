@@ -14,10 +14,10 @@ ZONES = ["Asia/Shanghai", "America/Montevideo", "America/New_York", "Europe/Lond
 
 def act_note(tr):
     st.caption(tr("只按日常生活和工作选，**不要把健身、跑步、球类等专门运动算进来**。专门运动请在「记录 → 运动」里单独记，"
-                  "会加回当天预算：减脂目标按消耗的 50% 计入，其他目标按 70% 计入（运动消耗的估算普遍偏高，减脂期身体还会自动少消耗一部分）。",
+                  "会加回当天预算：减脂目标按消耗的 50% 计入，其他目标按 70% 计入（应用估算规则，训练日开关不额外增加热量）。",
                   "Elige solo según tu vida diaria y trabajo, **sin contar gimnasio, correr ni deportes**. El ejercicio se registra aparte en "
                   "«Registrar → Ejercicio» y se suma a tu meta del día: 50% si tu objetivo es bajar grasa, 70% en los demás casos "
-                  "(las estimaciones de ejercicio suelen ser altas y el cuerpo compensa en parte)."))
+                  "(regla estimada de la app, marcar el entrenamiento no suma calorías)."))
 
 
 ROW_CSS = """<style>
@@ -231,9 +231,17 @@ def s_backup(ctx):
         st.write(tr(f"备份时间：{bdata.get('exported_at', '')[:16].replace('T', ' ')}", f"Fecha: {bdata.get('exported_at', '')[:16].replace('T', ' ')}")
                  + " · " + "、".join(f"{names.get(k, k)} {v}" for k, v in cnt.items()))
         if bdata.get("email") and bdata["email"] != me["email"]:
-            st.info(tr(f"注意：这是 {bdata['email']} 的备份，会恢复到当前账号。", f"Ojo: es la copia de {bdata['email']}; se restaurará en esta cuenta."))
+            import hashlib
+            token = hashlib.sha256(up.getvalue()).hexdigest()
+            if not st.checkbox(tr("备份邮箱与当前账号不同。我确认有权导入此文件，且目标账号正确。",
+                                  "La copia es de otra cuenta. Confirmo la autorización y la cuenta de destino."),key="confirm_"+token):
+                return
         if st.button(tr("确认恢复", "Restaurar"), key="do_restore", type="primary", use_container_width=True):
-            r_ = backup.restore(root, bdata)
+            try:
+                r_ = backup.restore(root, bdata)
+            except Exception:
+                st.warning(tr("恢复中断。可用同一文件重试，已写入的记录会跳过。","Restauración interrumpida. Podés repetirla sin sobrescribir registros."))
+                return
             st.success(tr(f"恢复完成：补回 {r_['added']} 条，已存在跳过 {r_['skipped']} 条。", f"Listo: {r_['added']} agregados, {r_['skipped']} ya existían."))
 
 

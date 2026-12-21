@@ -8,6 +8,9 @@ class Snap:
 class Doc:
     def __init__(s, st, path): s.st, s.path, s.id = st, path, path.split("/")[-1]
     def get(s): return Snap(s.st, s.path)
+    def create(s,d):
+        if s.path in s.st: raise B.AlreadyExists("existing")
+        s.set(d)
     def set(s, d): s.st[s.path] = copy.deepcopy(d)
     def collection(s, n): return Col(s.st, s.path + "/" + n)
 class Col:

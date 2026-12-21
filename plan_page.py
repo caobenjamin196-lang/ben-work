@@ -3,6 +3,8 @@ import datetime as dt
 
 import streamlit as st
 import companions
+import reliability
+import budgets
 
 import dish_photos as P
 import loader
@@ -92,7 +94,8 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
     saved = snap.to_dict() or {}
     docs = entries.where("date", ">=", start.isoformat()).where("date", "<=", end.isoformat()).stream()
     rows = [doc.to_dict() for doc in docs]
-    rows = [r for r in rows if not r.get("removed") and r["kind"] in W.MEALS]
+    all_rows = [r for r in rows if not r.get("removed")]
+    rows = [r for r in all_rows if r["kind"] in W.MEALS]
     occupied = {(r["date"], r["kind"]) for r in rows}
     actual = summary(rows, start.isoformat(), end.isoformat())
     old = deepcopy(saved.get("days", []))
@@ -150,6 +153,8 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
     d = days[i]
     date = ss.plan_date = d["date"]
     t = d["totals"]
+    budget = budgets.total(profile,date,all_rows)
+    st.caption(tr(f"当日预算 {budget} kcal · 下方对比实际摄入与菜单计划",f"Meta diaria {budget} kcal · Consumo frente al menú"))
     a = actual.get(date, {})
     st.caption(date+"  ·  "+tr("实际 / 计划   ·   ✓ 全部记录   · 部分记录","Real / Plan   ·   ✓ completo   · parcial"))
     cells = []
@@ -349,7 +354,6 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
                         st.html(loader.html(th_key, [tr("读取你的画像", "Leyendo tu perfil"), tr("分析本周搭配", "Analizando el plan"),
                                                      tr("对照你的需求", "Comparando con tus necesidades"), tr("写讲解", "Escribiendo")],admin=admin,profile=profile))
                     try:
-                        ai["spend"]()
                         week = W.week_stats(days)
                         menu = "; ".join(f'{d["date"]}: ' + ", ".join(W.DISH[m["key"]]["zh"] for m in d["meals"].values()) for d in days)
                         prompt = (("请用中文" if not es else "Responde en español") +
@@ -359,7 +363,10 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
                                   f"近 7 天记录 {pt['days_logged']} 天" + (f"，平均 {pt['avg_kcal']:.0f} kcal、蛋白质 {pt['avg_protein']:.0f} g" if pt.get('avg_kcal') else "") +
                                   f"。本周平均：{week['kcal']:.0f} kcal、蛋白质 {week['protein']:.0f} g、碳水 {week['carbs']:.0f} g、脂肪 {week['fat']:.0f} g、"
                                   f"纤维 {week['fiber']:.0f} g、钙 {week['calcium']:.0f} mg、钠 {week['sodium']:.0f} mg。菜单：{menu}")
-                        text = ai["ask"](ai["cfg"], prompt)
+                        with ai["spend"](reliability.fingerprint("plan",prompt)):
+                            text = ai["ask"](ai["cfg"], prompt)
+                            if not text.strip():
+                                raise ValueError("empty")
                         plan_ref.update({"ai_text": text[:3000]}, option=firestore.LastUpdateOption(snap.update_time))
                         st.rerun()
                     except Exception as e:
