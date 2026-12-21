@@ -108,11 +108,24 @@ def render(kid_id, kid, kids_col, tr, es, today):
             if st.form_submit_button(tr("保存今天的测量", "Guardar medición de hoy")):
                 growth.document(day).set(dict(height=h, weight=w))
                 st.rerun()
-        pts = {d.id: d.to_dict() for d in growth.stream()}
-        if pts:
+    pts = {d.id: d.to_dict() for d in growth.stream() if d.id <= day}
+    with st.container(border=True, key="card_childtrend"):
+        st.markdown(tr("**成长趋势**","**Crecimiento**"))
+        labels = {"height":tr("身高","Talla"), "weight":tr("体重","Peso")}
+        if not pts:
+            st.caption(tr("保存第一次测量后，这里会显示身高和体重。","Guardá una medición para ver la talla y el peso."))
+        else:
             dates = sorted(pts)
-            st.line_chart({"date": dates, tr("身高 cm", "Talla cm"): [pts[d]["height"] for d in dates]}, x="date", height=180)
-            st.line_chart({"date": dates, tr("体重 kg", "Peso kg"): [pts[d]["weight"] for d in dates]}, x="date", height=180)
+            selected = st.segmented_control(tr("查看变化","Ver evolución"),list(labels),
+                format_func=labels.get,default="height",key="growth_axis_"+kid_id) or "height"
+            for col,(k,unit) in zip(st.columns(2),[("height","cm"),("weight","kg")]):
+                col.metric(labels[k],f"{pts[dates[-1]][k]:g} {unit}")
+            st.caption(tr("最近测量 · ","Medición más reciente · ")+dates[-1])
+            if len(dates)>1:
+                st.line_chart({"date": dates, labels[selected]: [pts[d][selected] for d in dates]}, x="date", height=180)
+                prior = st.selectbox(tr("与哪次测量比较","Comparar con"),dates[-2::-1],key="growth_prev_"+kid_id)
+                unit = "cm" if selected=="height" else "kg"
+                st.write(f"{labels[selected]} · {pts[prior][selected]:g} → {pts[dates[-1]][selected]:g} {unit} ({pts[dates[-1]][selected]-pts[prior][selected]:+.1f})")
             st.caption(tr("生长曲线是否正常，请以儿科体检为准。", "Si la curva de crecimiento es normal lo indica el control pediátrico."))
 
     # tips
