@@ -7,7 +7,7 @@ from run_qa import configure
 import qa_local
 
 
-def main(replay=None):
+def main(replay=None, *, zone="Asia/Shanghai", goal="减脂", gender="男", spanish=False):
     configure()
     from streamlit.testing.v1 import AppTest
     import auth
@@ -35,11 +35,15 @@ def main(replay=None):
     auth.call("demo-key", "update", {"oobCode": code})
     click("我已验证，继续登录")
     assert app.session_state.account["uid"] == pending["uid"]
+    for label, value in (("性别", gender), ("所在时区", zone), ("主要目标", goal)):
+        next(w for w in app.selectbox if w.label == label).select(value)
     click("生成我的专属方案")
     db = qa_local.database()
     root = db.collection("nutrition_v2").document(pending["uid"])
     assert root.get().to_dict()["weight"] == 65
-    day = qa_local.clock("Asia/Shanghai").date().isoformat()
+    profile = root.get().to_dict()
+    assert (profile["timezone"], profile["goal"], profile["gender"]) == (zone, goal, gender)
+    day = qa_local.clock(zone).date().isoformat()
     ref = root.collection("checks").document(day)
     app.button(key="quick_water").click().run()
     assert not ref.get().exists
@@ -50,6 +54,9 @@ def main(replay=None):
     app.button(key="sync_data").click().run()
     assert "1375" in app.button(key="quick_water").label
     if replay:
+        if spanish:
+            app.session_state.lang = "es"
+            app.run()
         replay(app, root, click)
     app = AppTest.from_file("app.py", default_timeout=15).run()
     app.radio(key="lang_picker").set_value("Español").run()
@@ -57,6 +64,14 @@ def main(replay=None):
     app.text_input(key="in_pw").input(password)
     click("Entrar")
     assert "1375" in app.button(key="quick_water").label
+    assert app.session_state.account["uid"] == root.id
+    token = app.session_state.account["token"]
+    app.session_state.nav_next = "me"
+    app.run()
+    app.button(key="me_logout").click().run()
+    assert not app.exception and app.text_input(key="in_email") is not None
+    assert not auth.resume(db.collection("sessions"), token)
+    print("PASS logout and session revocation")
     print("PASS registration, verification, onboarding, hydration, refresh, Spanish fresh sign-in")
 
 

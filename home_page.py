@@ -398,7 +398,7 @@ def render(ctx, d):
     with st.expander(tr("自定义首页","Personalizar inicio")):
         with st.form("home_settings_"+theme):
             selected=st.multiselect(tr("显示模块","Secciones"),options,default=[k for k in options if k in visible],
-                                    format_func=lambda k:tr(*names[k]))
+                                    format_func={k:tr(*names[k]) for k in options}.get)
             if st.form_submit_button(tr("保存布局","Guardar diseño")):
                 ctx["root"].update({"home_"+theme:selected})
                 st.rerun()

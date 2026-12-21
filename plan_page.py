@@ -327,10 +327,10 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
         with st.expander(tr("口味和忌口", "Gustos y restricciones"), expanded=st.session_state.pop("plan_prefs_open", False)):
             st.caption(tr("新忌口会替换冲突的未记录锁定菜品。","Las restricciones nuevas reemplazan platos fijados incompatibles sin registrar."))
             with st.form("plan_prefs"):
-                cuisine = st.radio(tr("口味", "Cocina"), list(CUISINE), format_func=lambda k: tr(*CUISINE[k]), horizontal=True,
+                cuisine = st.radio(tr("口味", "Cocina"), list(CUISINE), format_func={k: tr(*v) for k,v in CUISINE.items()}.get, horizontal=True,
                                    index=list(CUISINE).index(prefs.get("cuisine", "auto")))
                 exclude = st.multiselect(tr("不吃的（可多选）", "No como (varias opciones)"), list(EXCLUDE), default=prefs.get("exclude", []),
-                                         format_func=lambda k: tr(*EXCLUDE[k]))
+                                         format_func={k: tr(*v) for k,v in EXCLUDE.items()}.get)
                 if st.form_submit_button(tr("保存并重新安排", "Guardar y rehacer el plan")):
                     new = {"cuisine": cuisine, "exclude": exclude}
                     root.update({"plan_prefs": new})

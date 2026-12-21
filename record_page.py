@@ -67,7 +67,7 @@ def render(ctx, d):
                           "Indicá peso crudo o cocido, solo tu porción comestible sin hueso. Revisá las estimaciones."))
             with st.expander(tr("可选 · 单份食物称重","Opcional · Peso de una porción")):
                 state = st.radio(tr("称重状态","Estado"),["unknown","raw","cooked"],
-                                 format_func=lambda k:{"unknown":tr("未指定","Sin especificar"),"raw":tr("生重","Crudo"),"cooked":tr("熟重","Cocido")}[k],
+                                 format_func={"unknown":tr("未指定","Sin especificar"),"raw":tr("生重","Crudo"),"cooked":tr("熟重","Cocido")}.get,
                                  key="state_"+scope,horizontal=True)
                 gross = st.number_input(tr("该份总重 g","Peso total g"),0,3000,0,key="gross_"+scope)
                 waste = st.number_input(tr("已称骨头等不可食部分 g","Parte no comestible g"),0,3000,0,key="waste_"+scope)

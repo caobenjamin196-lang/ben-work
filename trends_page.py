@@ -161,7 +161,7 @@ def dashboard(ctx, pts):
         primary=saved
     quick_slot = st.container()
     period = st.segmented_control(tr("统计周期","Período"),[7,14,30],default=7,
-                                  format_func=lambda n:tr(f"近 {n} 天",f"{n} días"),key="trend_period") or 7
+                                  format_func={n:tr(f"近 {n} 天",f"{n} días") for n in (7,14,30)}.get,key="trend_period") or 7
     dates = [(today-dt.timedelta(days=i)).isoformat() for i in reversed(range(period))]
     rows = [r for r in ctx["rows_all"].values() if r["date"] in dates and not r.get("removed")]
     checks = {}
@@ -207,7 +207,7 @@ def dashboard(ctx, pts):
     extra = [k for k in choices if k not in primary]
     with st.popover(tr("更多指标与置顶","Más indicadores y favoritos")):
         with st.form("pin_form_"+theme):
-            pins=st.multiselect(tr("按顺序选择 3 项置顶","Elegí 3 en orden"),choices,default=list(primary),max_selections=3,format_func=name)
+            pins=st.multiselect(tr("按顺序选择 3 项置顶","Elegí 3 en orden"),choices,default=list(primary),max_selections=3,format_func={k:name(k) for k in choices}.get)
             if st.form_submit_button(tr("保存置顶","Guardar favoritos")):
                 if len(pins)!=3:
                     st.warning(tr("请选择三项。","Elegí tres."))
