@@ -142,6 +142,10 @@ if me["role"] is None:
     st.info(tr("账号已验证，等待管理员开通。请把你的注册邮箱告诉管理员。",
                "Cuenta verificada. Falta que un administrador la habilite; envíale tu correo."))
     st.code(me["email"])
+    if st.button(tr("刷新开通状态", "Actualizar acceso"),type="primary"):
+        st.rerun()
+    if st.button(tr("退出并切换账号", "Cerrar sesión y cambiar cuenta")):
+        sign_out(db)
     st.stop()
 if st.session_state.get("owner")!=uid:
     for k in [k for k in st.session_state if k not in ("account","lang","lang_picker","set_cookie")]:

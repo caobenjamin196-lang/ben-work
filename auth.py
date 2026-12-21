@@ -47,7 +47,7 @@ def call(key, action, body, locale=None, send=None):
         except Exception:
             message = "UNKNOWN"
         raise AuthError(re.split(r"[ :]", message, maxsplit=1)[0]) from None
-    except (urllib.error.URLError, TimeoutError, OSError):
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
         raise AuthError("NETWORK") from None
 
 
@@ -56,8 +56,24 @@ def sign_up(key, email, password, locale=None, send=None):
     if len(password) < MIN_PASSWORD or len(password) > 128:
         raise AuthError("WEAK_PASSWORD")
     data = call(key, "signUp", dict(email=email, password=password, returnSecureToken=True), locale, send)
-    call(key, "sendOobCode", dict(requestType="VERIFY_EMAIL", idToken=data["idToken"]), locale, send)
+    try:
+        call(key, "sendOobCode", dict(requestType="VERIFY_EMAIL", idToken=data["idToken"]), locale, send)
+    except AuthError as error:
+        # Account creation already succeeded. Only delivery needs retrying.
+        data["verification_error"] = error.code
     return data
+
+
+def check_verified(key, pending, send=None):
+    users = call(key, "lookup", dict(idToken=pending["token"]), send=send).get("users") or []
+    if len(users) != 1:
+        raise AuthError("INVALID_ID_TOKEN")
+    user = users[0]
+    if user.get("disabled"):
+        raise AuthError("USER_DISABLED")
+    if user.get("localId") != pending["uid"] or user.get("email","").lower() != pending["email"]:
+        raise AuthError("INVALID_ID_TOKEN")
+    return user.get("emailVerified") is True
 
 
 def sign_in(key, email, password, send=None):
@@ -66,8 +82,13 @@ def sign_in(key, email, password, send=None):
     if not password:
         raise AuthError("INVALID_LOGIN_CREDENTIALS")
     data = call(key, "signInWithPassword", dict(email=email, password=password, returnSecureToken=True), send=send)
-    user = call(key, "lookup", dict(idToken=data["idToken"]), send=send)["users"][0]
-    return data["localId"], user.get("email", email).lower(), bool(user.get("emailVerified")), data["idToken"]
+    users = call(key, "lookup", dict(idToken=data["idToken"]), send=send).get("users") or []
+    if len(users) != 1 or users[0].get("localId", data["localId"]) != data["localId"]:
+        raise AuthError("INVALID_LOGIN_CREDENTIALS")
+    user = users[0]
+    if user.get("disabled"):
+        raise AuthError("USER_DISABLED")
+    return data["localId"], user.get("email", email).lower(), user.get("emailVerified") is True, data["idToken"]
 
 
 def resend_verification(key, id_token, locale=None, send=None):

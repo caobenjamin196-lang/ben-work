@@ -1,7 +1,7 @@
 """Bilingual login gate. Returns the signed-in account or stops the script."""
 import json
 import streamlit as st
-from auth import (AuthError, SESSION_DAYS, MIN_PASSWORD, end_session, new_session,
+from auth import (check_verified, clean_email, AuthError, SESSION_DAYS, MIN_PASSWORD, end_session, new_session,
                   reset_password, resend_verification, resume, role, sign_in, sign_up)
 
 COOKIE = "nt_session"
@@ -74,6 +74,59 @@ def set_vouched(db, emails):
     db.collection(VOUCH_DOC[0]).document(VOUCH_DOC[1]).set({"emails": sorted({e.lower() for e in emails})})
 
 
+def finish_login(sessions, uid, email, verified):
+    from google.api_core.exceptions import GoogleAPICallError, RetryError
+    try:
+        token = new_session(sessions, uid, email, email_verified=verified)
+    except (GoogleAPICallError, RetryError):
+        st.warning(tr("账号已验证，登录会话暂时无法保存。请稍后重试，无需重新注册。",
+                      "Cuenta verificada. No pudimos guardar la sesión. Volvé a intentar sin registrarte de nuevo."))
+        st.stop()
+    st.session_state.pop("pending_verify", None)
+    st.session_state.account = dict(uid=uid, email=email, token=token)
+    st.session_state.set_cookie = True
+    st.rerun()
+
+
+def verification_panel(key, sessions, locale):
+    pending = st.session_state.get("pending_verify")
+    if not pending:
+        return
+    with st.container(border=True):
+        st.subheader(tr("账号已创建 · 等待邮箱验证", "Cuenta creada · Verificá tu correo"))
+        st.text(pending["email"])
+        if pending.get("error"):
+            st.warning(tr("未能确认邮件发送成功。请先查收，未收到可重发，无需重新注册。",
+                          "No se confirmó el envío. Revisá tu correo o reenviá el mensaje sin crear otra cuenta."))
+        st.write(tr("点击最新验证邮件中的链接，然后回到这里检查结果。若链接打开后空白，可先点下方按钮检查，仍未验证时请在系统浏览器打开邮件链接。",
+                    "Abrí el enlace del último correo y volvé aquí. Si la página queda en blanco, comprobá el estado y, si sigue pendiente, abrí el enlace en tu navegador."))
+        check = st.button(tr("我已验证，继续登录", "Ya verifiqué, entrar"), type="primary")
+        resend = st.button(tr("重新发送验证邮件", "Reenviar verificación"))
+        if st.button(tr("返回登录或更换账号","Volver o cambiar de cuenta")):
+            st.session_state.pop("pending_verify", None)
+            st.rerun()
+        if check or resend:
+            try:
+                if check_verified(key, pending):
+                    finish_login(sessions, pending["uid"], pending["email"], True)
+                elif resend:
+                    resend_verification(key, pending["token"], locale)
+                    pending.pop("error", None)
+                    pending["sent"] = True
+                    st.rerun()
+                else:
+                    st.info(tr("暂未收到验证确认。请检查最新邮件或稍后重试。","Todavía no se confirmó. Revisá el último correo o volvé a intentar."))
+            except AuthError as e:
+                if e.code in ("INVALID_ID_TOKEN","TOKEN_EXPIRED","USER_NOT_FOUND","USER_DISABLED"):
+                    st.session_state.pop("pending_verify", None)
+                    st.session_state.login_notice = tr("请用原邮箱和密码重新登录，无需重复注册。","Volvé a entrar con tu correo y contraseña. No hace falta registrarte otra vez.")
+                    st.rerun()
+                explain(e)
+        elif pending.pop("sent", False):
+            st.success(tr("验证邮件已发送，请同时检查垃圾邮件。","Correo enviado. Revisá también el spam."))
+    st.stop()
+
+
 def gate(db, settings):
     """Return dict(uid, email, role). Stops the script while signed out."""
     sessions = db.collection("sessions")
@@ -104,6 +157,10 @@ def gate(db, settings):
     st.title(tr("饮食日记", "Diario de comidas"))
     st.caption(tr("登录后，你的记录只有你自己能看到。", "Tus registros solo los ves tú."))
     locale = LOCALES[lang()]
+    verification_panel(key, sessions, locale)
+    notice = st.session_state.pop("login_notice", None)
+    if notice:
+        st.info(notice)
     tab_in, tab_up, tab_reset = st.tabs([tr("登录", "Entrar"), tr("注册", "Crear cuenta"), tr("忘记密码", "Olvidé mi contraseña")])
 
     with tab_in:
@@ -121,19 +178,10 @@ def gate(db, settings):
                 if not verified and role(email, settings) != "admin" and email in vouched(db):
                     verified = True
                 if not verified:
-                    st.session_state.unverified = id_token
-                    st.info(tr("请先点击验证邮件中的链接，再回来登录。", "Primero abre el enlace del correo de verificación y vuelve a entrar."))
-                else:
-                    token = new_session(sessions, uid, email, email_verified=confirmed)
-                    st.session_state.account = dict(uid=uid, email=email, token=token)
-                    st.session_state.set_cookie = True
+                    st.session_state.pending_verify = dict(uid=uid, email=email, token=id_token)
                     st.rerun()
-        if st.session_state.get("unverified") and st.button(tr("重新发送验证邮件", "Reenviar verificación")):
-            try:
-                resend_verification(key, st.session_state.pop("unverified"), locale)
-                st.success(tr("已重新发送，请查收（也看看垃圾邮件）。", "Enviado. Revisa también la carpeta de spam."))
-            except AuthError as e:
-                explain(e)
+                else:
+                    finish_login(sessions, uid, email, confirmed)
 
     with tab_up:
         with st.form("sign_up"):
@@ -146,13 +194,22 @@ def gate(db, settings):
                 st.warning(tr("两次输入的密码不一致。", "Las contraseñas no coinciden."))
             else:
                 try:
-                    sign_up(key, email, password, locale)
+                    created = sign_up(key, email, password, locale)
                 except AuthError as e:
-                    explain(e)
+                    if e.code == "EMAIL_EXISTS":
+                        st.session_state.login_notice = tr("账号已存在。请直接登录，未验证时可重新发信。","La cuenta ya existe. Iniciá sesión para reenviar la verificación si hace falta.")
+                        st.rerun()
+                    elif e.code == "NETWORK":
+                        st.warning(tr("暂时无法确认账号是否创建，请先尝试用原邮箱登录。","No se pudo confirmar el registro. Probá iniciar sesión primero."))
+                    else:
+                        explain(e)
                 else:
-                    st.success(tr("注册成功。验证邮件已发送，点击邮件中的链接后即可登录。",
-                                  "Cuenta creada. Te enviamos un correo de verificación; ábrelo y luego entra."))
-        st.caption(tr("内测期间，注册后需管理员开通才能使用。", "Durante la prueba, un administrador debe habilitar tu cuenta."))
+                    st.session_state.pending_verify = dict(uid=created["localId"], email=clean_email(email),
+                        token=created["idToken"], error=created.get("verification_error"),
+                        sent=not created.get("verification_error"))
+                    st.rerun()
+        if settings.get("REGISTRATION","invite") != "open":
+            st.caption(tr("内测期间，注册后需管理员开通才能使用。", "Durante la prueba, un administrador debe habilitar tu cuenta."))
 
     with tab_reset:
         with st.form("reset"):
