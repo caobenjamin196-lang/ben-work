@@ -229,7 +229,8 @@ if legacy and profile.get("legacy_imported")!=legacy:
         if st.button(tr("导入历史记录","Importar historial"), type="primary", key="import_existing"):
             run_import(False)
 zone=profile.get("timezone","Asia/Shanghai")
-today_date=local_day(zone)
+business_now=qa_local.clock(zone)
+today_date=business_now.date()
 today_str=today_date.isoformat()
 u_goal = u_data.get("goal", "减脂")
 users={selected_user:profile}
@@ -327,10 +328,11 @@ def admin_panel():
                     st.warning(tr("邮箱格式不正确。","El correo no es válido."))
 
 # ================= 导航 =================
+ui.follow_today(st.session_state, today_date.isoformat())
 page = ui.nav(tr)
 ui.refresh_control(tr)
 import zoneinfo
-hour = datetime.datetime.now(zoneinfo.ZoneInfo(zone)).hour if zone else 12
+hour = business_now.hour
 ctx = dict(db=db, root=root, entries=entries, weights=weights, profile=profile, me=me, tr=tr, th_key=th_key, T=TH,
            today=today_date, zone=zone, hour=hour, lang=st.session_state.get("lang","zh"), macros=u_data.get("macros", {"protein": 80, "carbs": 150, "fat": 40}),
            cfg=cfg, ai_left=ai_left, ai_spend=ai_spend, ai_limit=AI_LIMIT, metrics=calculate_metrics, sign_out=sign_out,

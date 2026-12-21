@@ -44,3 +44,16 @@ def local_open(request, timeout):
     if not enabled() or request.host != AUTH or request.type != "http":
         raise RuntimeError("Only local Auth emulator allowed")
     return urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect()).open(request, timeout=timeout)
+
+
+def clock(zone):
+    """Only business dates are virtual. Session expiry and write guards use real time."""
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo(zone)
+    if enabled() and "NUTRITION_QA_NOW" in os.environ:
+        stamp = dt.datetime.fromisoformat(os.environ["NUTRITION_QA_NOW"])
+        if stamp.tzinfo is None:
+            raise ValueError("NUTRITION_QA_NOW requires an explicit UTC offset")
+        return stamp.astimezone(tz)
+    return dt.datetime.now(tz)

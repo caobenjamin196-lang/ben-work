@@ -259,3 +259,15 @@ def refresh_control(tr):
       }, opts);
     })();
     </script>""", unsafe_allow_javascript=True)
+
+
+def follow_today(state, today):
+    """Follow midnight only on views that were showing today."""
+    previous = state.get("_calendar_today")
+    state["_calendar_today"] = today
+    if previous and previous != today:
+        if state.get("daysel") == previous and not state.get("far_day"):
+            state["daysel"] = today
+        if state.get("plan_date") == previous and not state.get("week_offset"):
+            state["plan_date"] = today
+            state["week_switch"] = state.get("week_switch", 0) + 1

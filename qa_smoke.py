@@ -7,11 +7,11 @@ from run_qa import configure
 import qa_local
 
 
-def main():
+def main(replay=None):
     configure()
     from streamlit.testing.v1 import AppTest
     import auth
-    from core import local_day
+
     email = f"qa-{uuid.uuid4().hex}@example.test"
     password = secrets.token_urlsafe(24)
     app = AppTest.from_file("app.py", default_timeout=15).run()
@@ -39,15 +39,18 @@ def main():
     db = qa_local.database()
     root = db.collection("nutrition_v2").document(pending["uid"])
     assert root.get().to_dict()["weight"] == 65
+    day = qa_local.clock("Asia/Shanghai").date().isoformat()
+    ref = root.collection("checks").document(day)
     app.button(key="quick_water").click().run()
+    assert not ref.get().exists
     next(n for n in app.number_input if "饮水" in n.label).set_value(1500)
     click("保存记录")
-    day = local_day("Asia/Shanghai").isoformat()
-    ref = root.collection("checks").document(day)
     assert ref.get().to_dict()["water_ml"] == 1500
     ref.set({"water_ml":1375}, merge=True)
     app.button(key="sync_data").click().run()
     assert "1375" in app.button(key="quick_water").label
+    if replay:
+        replay(app, root, click)
     app = AppTest.from_file("app.py", default_timeout=15).run()
     app.radio(key="lang_picker").set_value("Español").run()
     app.text_input(key="in_email").input(email)
