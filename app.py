@@ -104,6 +104,7 @@ st.markdown("""
     .portrait .grid div { background:var(--tsoft); border-radius:12px; padding:8px 10px; }
     .portrait small { display:block; font-size:.7rem; color:#64748b; }
     .portrait b { font-size:.95rem; color:#0f172a; }
+    .exnote { margin-top:10px; font-size:.8rem; color:#475569; background:var(--tsoft); border-radius:12px; padding:8px 12px; }
     .portrait .focus { margin-top:10px; font-size:.82rem; color:#475569; }
     .portrait .focus span { display:inline-block; background:var(--tsoft); color:var(--brand-d); border-radius:999px; padding:2px 10px; margin:3px 4px 0 0; font-weight:600; }
     .dishphoto { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:16px; display:block; background:var(--tsoft); }
@@ -144,6 +145,17 @@ uid = me["uid"]
 selected_user = me["email"].split("@")[0]
 from themes import THEMES, USER_THEMES, pick, segment, macro_balance, AUTO
 import nutrition, loader, sys
+ACT_LABEL={"几乎不运动":("久坐为主（办公室、在家，走动少）","Sedentaria (oficina o casa, poco movimiento)"),
+           "轻度活动":("日常走动较多（常步行、站着工作）","Bastante movimiento diario (caminar, trabajo de pie)"),
+           "中度活动":("体力活较多（整天走动、搬运）","Trabajo físico (todo el día en movimiento, cargar)")}
+def act_note():
+    st.caption(tr("ⓘ 只按日常生活和工作选，**不要把健身、跑步、球类等专门运动算进来**。专门运动请在「记一笔 → 运动」里单独记录，"
+                  "会加回当天预算：减脂目标按消耗的 50% 计入，其他目标按 70% 计入（运动消耗的估算普遍偏高，减脂期身体还会自动少消耗一部分）。",
+                  "ⓘ Elige solo según tu vida diaria y trabajo, **sin contar gimnasio, correr ni deportes**. El ejercicio se registra aparte en "
+                  "«Registrar → Ejercicio» y se suma a tu meta del día: 50% si tu objetivo es bajar grasa, 70% en los demás casos "
+                  "(las estimaciones de ejercicio suelen ser altas y el cuerpo compensa en parte)."))
+def exercise_share(goal):
+    return 0.5 if goal=="减脂" else 0.7
 def _reload_data_modules():
     """Streamlit only reloads changed .py files; reload the data-backed modules when data/*.json changes."""
     import importlib, pathlib
@@ -348,7 +360,8 @@ if profile is None:
             height = st.number_input(tr("身高 (cm)","Altura (cm)"), 100, 250, 170)
             age = st.number_input(tr("年龄","Edad"), 18, 100, 25)
             weight = st.number_input(tr("体重 (kg)","Peso (kg)"), 30.0, 200.0, 65.0, step=0.1)
-            activity = st.selectbox(tr("日常活动量","Actividad diaria"), ["几乎不运动", "轻度活动", "中度活动"], format_func=lambda v: tr(v, OPT[v]))
+            activity = st.selectbox(tr("日常活动量（不含专门运动）","Actividad diaria (sin ejercicio)"), ["几乎不运动", "轻度活动", "中度活动"], format_func=lambda v: tr(*ACT_LABEL[v]))
+            act_note()
             
             if st.form_submit_button(tr("💾 生成专属方案","💾 Crear mi plan")) and new_name:
                 bmr, tdee, target, macros = calculate_metrics(gender, weight, height, age, activity, goal)
@@ -455,7 +468,10 @@ if page=="me":
                 return st.selectbox(label, options, index=options.index(current) if current in options else 0, format_func=lambda v: tr(v, OPT.get(v, v)))
             e_gender = pick(tr("性别","Sexo"), ["男","女"], profile.get("gender"))
             e_goal = pick(tr("主要目标","Objetivo"), ["减脂","营养监测/维持健康","增肌"], profile.get("goal"))
-            e_activity = pick(tr("日常活动量","Actividad diaria"), ["几乎不运动","轻度活动","中度活动"], profile.get("activity"))
+            e_activity = st.selectbox(tr("日常活动量（不含专门运动）","Actividad diaria (sin ejercicio)"), ["几乎不运动","轻度活动","中度活动"],
+                                      index=["几乎不运动","轻度活动","中度活动"].index(profile.get("activity")) if profile.get("activity") in ACT_LABEL else 0,
+                                      format_func=lambda v: tr(*ACT_LABEL[v]))
+            act_note()
             e_height = st.number_input(tr("身高 (cm)","Altura (cm)"), 100, 250, int(profile.get("height",170)))
             e_age = st.number_input(tr("年龄","Edad"), 18, 100, int(profile.get("age",25)))
             e_zone = st.selectbox(tr("记账时区","Zona horaria del diario"), zones, index=zones.index(zone))
@@ -666,7 +682,9 @@ if profile:
     totals=summary(rows.values(),lo,hi)
     consumed,p_sum,c_sum,f_sum=[totals.get(day,{}).get(f,0) for f in FIELDS]
     burned=sum(r.get("burned",0) for r in today.values())
-    remaining=target-consumed+burned
+    share=exercise_share(u_goal)
+    credited=round(burned*share)
+    remaining=target-consumed+credited
     target_macros = u_data.get('macros', {"protein": 80, "carbs": 150, "fat": 40})
     over = remaining < 0
     metric = TH["metric"]
@@ -683,7 +701,7 @@ if profile:
         big_lab = tr("蛋白质还差 g", "g de proteína por cubrir") if p_left > 0 else tr("蛋白质达标 ✓", "proteína cumplida ✓")
         stats = [("🎯", tr("蛋白质目标","Meta de proteína"), f"{p_goal} g"), ("🍽️", tr("热量剩余","Kcal disponibles"), f"{remaining:.0f}"), ("🏃", tr("运动","Ejercicio"), f"{burned:.0f}")]
     else:
-        pct = min(max(consumed / (target + burned), 0), 1) if target + burned > 0 else 0
+        pct = min(max(consumed / (target + credited), 0), 1) if target + credited > 0 else 0
         ring = "#ef4444" if over else TH["main"]
         big_num = f"{abs(remaining):.0f}"
         big_lab = (tr("还能吃","disponibles") if not over else tr("已超出","excedido")) + " kcal"
@@ -694,6 +712,8 @@ if profile:
         chips = "".join(f'<span class="chip{" on" if ok.get(k) else ""}">{"✓ " if ok.get(k) else ""}{lab}</span>'
                         for k, lab in [("protein", tr("蛋白质","Proteína")), ("carbs", tr("碳水","Carbohidratos")), ("fat", tr("脂肪","Grasas"))])
         extra = f'<div class="bal"><span>{tr("今日均衡度","Equilibrio de hoy")} <b>{score}/3</b></span>{chips}</div>'
+    if burned > 0:
+        extra += (f'<div class="exnote">🏃 {tr(f"运动消耗 {burned:.0f} kcal，按 {share*100:.0f}% 计入，今日预算 +{credited:.0f}",f"Ejercicio {burned:.0f} kcal: se suma el {share*100:.0f}% (+{credited:.0f}) a tu meta")}</div>')
     pet = ""
     if th_key == "dog":
         mood = "happy" if consumed == 0 else ("sleep" if over else "eat")
