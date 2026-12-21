@@ -65,6 +65,19 @@ def restore_edit(before, current, occupied):
     return before
 
 
+def distinct_scopes(days, i, now, occupied):
+    available = [d["date"] for d in days if d["date"] >= now and any(
+        not (m.get("locked") or m.get("skip") or (d["date"], k) in occupied)
+        for k,m in d["meals"].items())]
+    selected = days[i]["date"]
+    scopes = {}
+    for idx, scope in [(0,[x for x in available if x==selected]),
+                       (2,available),(1,[x for x in available if x>=selected])]:
+        if scope and scope not in scopes.values():
+            scopes[idx] = scope
+    return scopes
+
+
 def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, admin=False):
     """ai: dict(cfg, ask, left, spend) or None."""
     T = THEMES[th_key]
@@ -123,7 +136,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
     st.html(ui.head(title, f"{start:%m/%d} – {end:%m/%d}", companions.image(companions.chosen(th_key,profile),admin,tr)))
     with st.container(horizontal=True):
         for k, name in [(-1,tr("上周","Anterior")), (0,tr("今天","Hoy")), (1,tr("下周","Próxima"))]:
-            if st.button(name, key=f"week{k}", type="primary" if offset==k else "secondary"):
+            if st.button(name, key=f"week{k}", disabled=k==offset and (k!=0 or ss.get("plan_date",now)==now), type="primary" if offset==k else "secondary"):
                 ss.week_offset = k
                 ss.pop("plan_date", None)
                 ss.week_switch = ss.get("week_switch",0)+1
@@ -256,7 +269,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
                     f = st.number_input(tr("计划份数","Porciones"),0.1,5.,float(m["factor"]),0.1,key="portion_"+ident)
                     preview = W.portion(key,f)
                     st.caption(f'{preview["n"]["kcal"]:.0f} kcal · {tr("当日合计","Total diario")} {t["kcal"]-n["kcal"]+preview["n"]["kcal"]:.0f} kcal')
-                    if st.button(tr("应用","Aplicar"),key="apply_"+ident):
+                    if st.button(tr("应用","Aplicar"),key="apply_"+ident,disabled=abs(f-m["factor"])<1e-6):
                         d["meals"][meal] = preview
                         persist(days)
             if date==now:
@@ -302,9 +315,12 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
     if offset >= 0:
         with st.expander(tr("重新安排计划","Reorganizar plan")):
             st.caption(tr("保留过去、已记录、锁定及跳过的餐食。","Se conservan las comidas pasadas, registradas, fijadas y omitidas."))
-            for idx,(label,cut) in enumerate([(tr("仅选中日","Solo este día"),[date]),(tr("从选中日开始","Desde este día"),dates[i:]),(tr("整周","Toda la semana"),dates)]):
-                scope = [x for x in cut if x>=now]
-                if st.button(label,key=f"redo{idx}",disabled=not scope):
+            scopes = distinct_scopes(days,i,now,occupied)
+            labels = [tr("仅选中日","Solo este día"),tr("从选中日开始","Desde este día"),tr("本周剩余" if offset==0 else "整周","Días restantes" if offset==0 else "Semana completa")]
+            if not scopes:
+                st.caption(tr("没有可重排的餐次。","No hay comidas disponibles para reorganizar."))
+            for idx,scope in sorted(scopes.items()):
+                if st.button(labels[idx]+f" · {len(scope)} "+tr("天","días"),key=f"redo{idx}"):
                     seed += 1
                     persist(rebuild(scope))
         # ---------- preferences ----------

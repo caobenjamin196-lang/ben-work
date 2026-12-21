@@ -80,7 +80,7 @@ def avatar_picker(root, profile, theme, tr):
                         visual = theme if key=="auto" else key
                         name = tr("跟随主题","Automático") if key=="auto" else tr(*companions.NAMES[key])
                         st.html('<div style="display:grid;place-items:center">'+companions.image(visual,False,tr,68)+'</div>')
-                        if st.button(("✓ " if key==current else "")+name,key="avatar_"+key,
+                        if st.button(("✓ " if key==current else "")+name,key="avatar_"+key,disabled=key==current,
                                      type="primary" if key==current else "secondary",use_container_width=True):
                             root.update({"avatar":key})
                             st.session_state.avatar_open=False
@@ -132,7 +132,7 @@ def render(ctx):
             for k, label in rows:
                 if st.button(label, key="me_" + k, use_container_width=True):
                     if k == "prefs":
-                        ui.go("plan", plan_prefs_open=True)
+                        ui.go("plan", plan_prefs_open=True, week_offset=0, plan_dish=None)
                     st.session_state.me_sub = k
                     st.rerun()
     with st.container(key="logout"):

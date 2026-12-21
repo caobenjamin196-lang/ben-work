@@ -152,6 +152,9 @@ def dashboard(ctx, pts):
     tr, today, theme = ctx["tr"], ctx["today"], ctx["th_key"]
     primary = FOCUS.get(theme,FOCUS["dog"])
     choices = list(dict.fromkeys((*primary,"calories","protein","carbs","fat","weight","burned","plate","variety")))
+    saved=ctx["profile"].get("pins_"+theme,[])
+    if isinstance(saved,list) and len(saved)==3 and all(k in choices for k in saved) and len(set(saved))==3:
+        primary=saved
     quick_slot = st.container()
     period = st.segmented_control(tr("统计周期","Período"),[7,14,30],default=7,
                                   format_func=lambda n:tr(f"近 {n} 天",f"{n} días"),key="trend_period") or 7
@@ -192,11 +195,21 @@ def dashboard(ctx, pts):
         else:
             stamp = (tr("联动","Mixto") if k=="checks" else tr("自动","Auto"))+" · "+stamp
         if col.button(f"{name(k)}  \n**{fmt(k,v)}**  \n{stamp}",type="primary" if k==active else "secondary",
-                      key="trend_"+theme+k,use_container_width=True):
+                      key="trend_"+theme+k,disabled=k==active,use_container_width=True):
             st.session_state[state] = k
             st.rerun()
     extra = [k for k in choices if k not in primary]
-    with st.popover(tr("更多指标","Más indicadores")):
+    with st.popover(tr("更多指标与置顶","Más indicadores y favoritos")):
+        with st.form("pin_form_"+theme):
+            pins=st.multiselect(tr("按顺序选择 3 项置顶","Elegí 3 en orden"),choices,default=list(primary),max_selections=3,format_func=name)
+            if st.form_submit_button(tr("保存置顶","Guardar favoritos")):
+                if len(pins)!=3:
+                    st.warning(tr("请选择三项。","Elegí tres."))
+                else:
+                    ctx["root"].update({"pins_"+theme:pins})
+                    st.session_state[state]=pins[0]
+                    st.rerun()
+        st.caption(tr("临时查看","Ver sin fijar"))
         for k in extra:
             if st.button(name(k),key="extra_"+k):
                 st.session_state[state] = k
@@ -292,10 +305,6 @@ def render(ctx):
             st.line_chart({"date": dates, "kg": [pts[x] for x in dates]}, x="date", y="kg", color=T["main"], height=200)
         else:
             st.caption(tr("记两次以上体重就能看到曲线。", "Registra tu peso al menos dos veces para ver la curva."))
-        if st.button(tr("前往体重记录","Ir al registro de peso")):
-            st.session_state.quick_measure = ("weight",today.isoformat())
-            st.session_state["track_"+ctx["th_key"]] = "weight"
-            st.rerun()
 
     # ---------- last 7 days ----------
     lo = (today - dt.timedelta(days=6)).isoformat()

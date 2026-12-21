@@ -54,6 +54,9 @@ def render(ctx, d):
     ex = kind == "exercise"
     scope = day + kind
 
+    if not ex:
+        import meal_reuse
+        meal_reuse.render(ctx,kind,kinds[kind])
     with st.container(border=True, key="card_log"):
         info = st.text_input(tr("吃了什么（中文或西语都行）", "¿Qué comiste? (español o chino)") if not ex else tr("做了什么运动、多久", "Qué ejercicio y cuánto tiempo"),
                              key="desc" + scope, max_chars=400)
@@ -74,7 +77,16 @@ def render(ctx, d):
         vendor = cfg.get(channel, {}).get("provider", tr("未配置", "sin configurar"))
         st.caption(tr(f"估算会把描述和照片发给 {vendor}；也可以跳过 AI 直接手填。今日 AI 剩余 {left}/{limit} 次。",
                       f"La estimación envía la descripción y las fotos a {vendor}; también puedes completar a mano. IA hoy: {left}/{limit}."))
-        if st.button(tr("AI 估算", "Estimar con IA"), type="primary", disabled=not cfg.get(channel) or left <= 0, use_container_width=True):
+        reference = None if ex else meal_reuse.yesterday_context(info,ctx["rows_all"].values(),day,kind)
+        allow = True
+        if reference:
+            st.text(tr("前一天同餐 · ","Comida del día anterior · ")+" · ".join(reference))
+            allow = st.checkbox(tr("估算时附上以上食物名称和份量","Incluir estos alimentos y porciones en la estimación"),
+                                key="send_"+reliability.fingerprint(scope,reference))
+        elif reference==[]:
+            st.info(tr("前一天没有这餐的记录，请直接描述食物。","No hay registro de esa comida el día anterior. Describí lo que comiste."))
+            allow=False
+        if st.button(tr("AI 估算", "Estimar con IA"), type="primary", disabled=not allow or not cfg.get(channel) or left <= 0 or not (info.strip() or photos), use_container_width=True):
             if not ex and (gross or waste) and gross<=waste:
                 st.warning(tr("总重必须大于不可食部分。","El peso total debe superar la parte no comestible."))
             else:
@@ -84,6 +96,8 @@ def render(ctx, d):
                         note += " " + ("生重" if state=="raw" else "熟重")
                     if gross:
                         note += f" 此份已去骨可食重量 {budgets.edible(gross,waste)} g，不再扣减。"
+                if reference:
+                    note += " 前一天同餐内容为「"+"、".join(reference)+"」。按用户描述增删替换后，只估算修改后的整餐一次。"
                 estimate(ctx, info+note, photos, ex, scope)
         note = st.session_state.get("std_note")
         if note and note[0] == scope and st.session_state.get("draft", ("",))[0] == scope:
@@ -107,19 +121,20 @@ def render(ctx, d):
                                                    source="dish:" + dish["key"], created=now_iso()))
                     st.rerun()
 
-    recent = {}
-    for r in sorted(ctx["rows_all"].values(), key=lambda r: (r["date"], r.get("created", "")), reverse=True):
-        if (r["kind"] == "exercise") == ex and len(recent) < 10:
-            recent.setdefault(r["food"], r)
-    if recent:
-        with st.expander(tr("常吃：从最近记录一键添加", "Frecuentes: repetir un registro")):
-            pick_food = st.selectbox(tr("最近记录", "Recientes"), list(recent), key="recent" + scope,
-                                     format_func=lambda f: f'{f} · {recent[f].get("calories", recent[f].get("burned", 0)):.0f} kcal')
-            if st.button(tr("加到这一餐", "Añadir"), key="addrecent" + scope):
-                src = recent[pick_food]
-                keep = {k: src[k] for k in (("food", "burned") if ex else ("food", "groups", "keys") + FIELDS) if k in src}
-                reliability.save_entry(ctx,dict(keep, origin="copy", date=day, kind=kind, created=now_iso()))
-                st.rerun()
+    if ex:
+        recent = {}
+        for r in sorted(ctx["rows_all"].values(), key=lambda r: (r["date"], r.get("created", "")), reverse=True):
+            if (r["kind"] == "exercise") == ex and len(recent) < 10:
+                recent.setdefault(r["food"], r)
+        if recent:
+            with st.expander(tr("重复最近运动", "Repetir ejercicio")):
+                pick_food = st.selectbox(tr("最近记录", "Recientes"), list(recent), key="recent" + scope,
+                                         format_func=lambda f: f'{f} · {recent[f].get("calories", recent[f].get("burned", 0)):.0f} kcal')
+                if st.button(tr("添加运动", "Añadir"), key="addrecent" + scope):
+                    src = recent[pick_food]
+                    keep = {k: src[k] for k in (("food", "burned") if ex else ("food", "groups", "keys") + FIELDS) if k in src}
+                    reliability.save_entry(ctx,dict(keep, origin="copy", date=day, kind=kind, created=now_iso()))
+                    st.rerun()
 
     with st.container(border=True, key="card_today"):
         st.markdown(tr("**这一天的记录**", "**Registros del día**"))

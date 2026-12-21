@@ -147,6 +147,7 @@ def m_sources(ctx, d):
     tr = ctx["tr"]
     items = sorted(((r.get("protein", 0), r["food"]) for r in d["rows"].values() if r["kind"] in MEALS and r.get("protein", 0) > 0), reverse=True)[:3]
     if not items:
+        st.caption(tr("记录含蛋白质的餐食后在这里查看。","Aparecerá al registrar alimentos con proteína."))
         return
     rows = "".join(f'<div style="display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);font-size:.9rem">'
                    f'<span>{i + 1} {food[:24]}</span><b class="num">{p:.0f} g</b></div>' for i, (p, food) in enumerate(items))
@@ -296,6 +297,7 @@ def m_weight(ctx, d):
     pts = sorted((doc.id, doc.to_dict().get("kg")) for doc in ctx["weights"].stream())
     pts = [(k, v) for k, v in pts if v][-7:]
     if len(pts) < 2:
+        st.caption(tr("记录两次体重后可查看变化。","Registrá dos mediciones para ver el cambio."))
         return
     lo, hi = min(v for _, v in pts), max(v for _, v in pts)
     span = max(hi - lo, 0.4)
@@ -324,8 +326,6 @@ def m_meals(ctx, d):
                  f'<div style="font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{desc}</div></div>'
                  f'<b class="num">{("−" if m == "exercise" else "") + format(kcal, ",.0f") if items else ""}</b></div>')
     st.html(f'<div class="hcard" style="padding-top:12px"><div class="ht" style="margin-bottom:4px"><b>{tr("今天吃了什么", "Lo que comiste")}</b></div>{rows}</div>')
-    if st.button(tr("记一笔", "Registrar"), key="home_rec", use_container_width=True):
-        ui.go("rec")
 
 
 def m_next(ctx, d):
@@ -379,5 +379,25 @@ def render(ctx, d):
     weight = (ctx["weights"].document(day).get().to_dict() or {}).get("kg")
     water = (ctx["root"].collection("checks").document(day).get().to_dict() or {}).get("water")
     quick_log(ctx, dt.date.fromisoformat(day), dict(weight=weight, water=water))
-    for name in THEMES[ctx["th_key"]].get("home") or ["ring", "meals", "next"]:
-        MODULES[name](ctx, d)
+    theme,tr=ctx["th_key"],ctx["tr"]
+    modules=THEMES[theme].get("home") or ["ring","meals","next"]
+    options=("next","meals",*(m for m in modules[1:] if m not in ("next","meals")))
+    names={"next":("下一餐","Próxima comida"),"meals":("今日明细","Registros"),
+           "permeal":("分餐蛋白质","Proteína por comida"),"sources":("蛋白质来源","Fuentes de proteína"),
+           "weight":("体重变化","Peso"),"diary":("记录天数","Constancia"),"variety":("食材种类","Variedad")}
+    visible=ctx["profile"].get("home_"+theme, list(options))
+    MODULES[modules[0]](ctx,d)
+    for name in options:
+        if name in visible:
+            if name in ("meals","next"):
+                MODULES[name](ctx,d)
+            else:
+                with st.expander(tr(*names[name])):
+                    MODULES[name](ctx,d)
+    with st.expander(tr("自定义首页","Personalizar inicio")):
+        with st.form("home_settings_"+theme):
+            selected=st.multiselect(tr("显示模块","Secciones"),options,default=[k for k in options if k in visible],
+                                    format_func=lambda k:tr(*names[k]))
+            if st.form_submit_button(tr("保存布局","Guardar diseño")):
+                ctx["root"].update({"home_"+theme:selected})
+                st.rerun()
