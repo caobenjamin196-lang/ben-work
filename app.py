@@ -10,27 +10,34 @@ st.set_page_config(page_title="饮食日记 · Diario de comidas", page_icon="st
 from core import local_day,month,legacy_days,summary,validate,ask,MEALS,FIELDS
 import io
 from streamlit.errors import StreamlitSecretNotFoundError
-try:
-    ready = "FIREBASE_WEB_API_KEY" in st.secrets and ("firebase" in st.secrets or "FIREBASE_JSON" in st.secrets)
-except (StreamlitSecretNotFoundError, FileNotFoundError):
-    ready = False
-if not ready:
-    from preview import demo
-    demo()
-    from probe import run
-    try: run()
-    except StreamlitSecretNotFoundError: pass
-    st.stop()
-# ================= ☁️ 云端数据库 (Firebase Firestore) =================
-if not firebase_admin._apps:
-    from probe import firebase_config, normalized
-    firebase_admin.initialize_app(credentials.Certificate(firebase_config(normalized(st.secrets))))
-db = firestore.client()
+import qa_local
+if qa_local.enabled():
+    db = qa_local.database()
+    settings = {"FIREBASE_WEB_API_KEY": "demo-key", "REGISTRATION": "open", "AI_DAILY_LIMIT": 0}
+    st.caption("本地模拟测试 · QA local · demo-nutrition-qa")
+else:
+    try:
+        ready = "FIREBASE_WEB_API_KEY" in st.secrets and ("firebase" in st.secrets or "FIREBASE_JSON" in st.secrets)
+    except (StreamlitSecretNotFoundError, FileNotFoundError):
+        ready = False
+    if not ready:
+        from preview import demo
+        demo()
+        from probe import run
+        try: run()
+        except StreamlitSecretNotFoundError: pass
+        st.stop()
+    # ================= ☁️ 云端数据库 (Firebase Firestore) =================
+    if not firebase_admin._apps:
+        from probe import firebase_config, normalized
+        firebase_admin.initialize_app(credentials.Certificate(firebase_config(normalized(st.secrets))))
+    db = firestore.client()
+    settings = st.secrets
 # ================= 登录 =================
 from login import gate, sign_out, tr, language_picker
 OPT = {"男":"Hombre","女":"Mujer","减脂":"Bajar grasa","营养监测/维持健康":"Mantener / control","增肌":"Ganar músculo",
        "几乎不运动":"Sedentario","轻度活动":"Actividad ligera","中度活动":"Actividad moderada"}
-me = gate(db, st.secrets)
+me = gate(db, settings)
 uid = me["uid"]
 selected_user = me["email"].split("@")[0]
 from themes import THEMES, USER_THEMES, pick, segment, AUTO
@@ -76,7 +83,7 @@ def photo_admin(db):
     import dish_photos as P
     import nutrition as N_
     st.markdown(tr("**推荐菜品图片**","**Fotos de los platos**"))
-    cfg=P.settings(st.secrets)
+    cfg=P.settings(settings)
     urls=P.sync(db)
     N_.DISHES_BY={d["key"]:d for d in N_.DISHES}
     keys=[d["key"] for d in N_.DISHES]
@@ -158,8 +165,8 @@ profile=root.get().to_dict()
 import legacy as old
 @st.cache_resource
 def legacy_db():
-    return old.client(st.secrets)
-legacy=old.bindings(db, st.secrets).get(me["email"])
+    return old.client(settings)
+legacy=old.bindings(db, settings).get(me["email"])
 def run_import(create_profile):
     src=legacy_db()
     prof, rows_old = old.load(src, legacy)
@@ -232,11 +239,11 @@ def save_user_data(name,data,collection):
 
 # ================= AI =================
 from probe import config, normalized
-cfg=st.secrets.get("ai",{})
-ai_settings=normalized(st.secrets)
+cfg=settings.get("ai",{})
+ai_settings=normalized(settings)
 if ai_settings.get("DEEPSEEK_API_KEY"):
     cfg=config(ai_settings["DEEPSEEK_API_KEY"])
-AI_LIMIT=int(st.secrets.get("AI_DAILY_LIMIT",30))
+AI_LIMIT=int(settings.get("AI_DAILY_LIMIT",30))
 usage_doc=root.collection("usage").document(today_str)
 def ai_left():
     return max(AI_LIMIT-(usage_doc.get().to_dict() or {}).get("ai",0),0)
@@ -247,9 +254,9 @@ def admin_panel():
     if me.get("role") != "admin":
         st.stop()
     from auth import clean_email, AuthError
-    access_review.panel(db, me, invited, st.secrets, tr)
+    access_review.panel(db, me, invited, settings, tr)
     st.caption(tr("下方为旧邀请名单。已单独批准的用户请在上方暂停权限。","Lista anterior. Suspendé los accesos aprobados desde el panel superior."))
-    fixed = sorted({e.lower() for e in st.secrets.get("ALLOWED_EMAILS", [])} | {e.lower() for e in st.secrets.get("ADMIN_EMAILS", [])})
+    fixed = sorted({e.lower() for e in settings.get("ALLOWED_EMAILS", [])} | {e.lower() for e in settings.get("ADMIN_EMAILS", [])})
     st.caption(tr("Secrets 里设置的邮箱（只读）：","Correos definidos en Secrets (solo lectura): ")+(", ".join(fixed) or "—"))
     for e in sorted(invited):
         c1_, c2_ = st.columns([4,1])
@@ -280,7 +287,7 @@ def admin_panel():
         if st.form_submit_button(tr("标记已验证","Marcar verificado")):
             try:
                 em=clean_email(ve)
-                if em in {e.lower() for e in st.secrets.get("ADMIN_EMAILS", [])}:
+                if em in {e.lower() for e in settings.get("ADMIN_EMAILS", [])}:
                     st.warning(tr("管理员须通过邮箱验证。","Los administradores deben verificar su correo."))
                     st.stop()
                 _set_vouched(db, _v|{em})
@@ -299,7 +306,7 @@ def admin_panel():
         names=[]
         st.warning(tr("暂时读不到旧数据库：请确认已在 salud app 项目授予只读权限，几分钟后再试。",
                       "No se puede leer la base anterior: confirma el permiso de solo lectura en salud app y prueba en unos minutos."))
-    current=old.bindings(db, st.secrets)
+    current=old.bindings(db, settings)
     for e,n in sorted(current.items()):
         b1,b2=st.columns([4,1])
         b1.write(f"{e} → {n}")

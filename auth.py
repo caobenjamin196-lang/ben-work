@@ -4,6 +4,7 @@ All calls run on the server, so users' browsers never contact Google directly.
 Sessions are random tokens kept in a cookie; only their SHA-256 digest is stored
 in Firestore, so a database leak does not expose usable session tokens.
 """
+import qa_local
 import hashlib
 import json
 import re
@@ -35,11 +36,15 @@ def call(key, action, body, locale=None, send=None):
     headers = {"Content-Type": "application/json"}
     if locale:
         headers["X-Firebase-Locale"] = locale
-    req = urllib.request.Request(BASE + action + "?key=" + key, json.dumps(body).encode(), headers)
+    local = qa_local.enabled()
+    base = f"http://{qa_local.AUTH}/identitytoolkit.googleapis.com/v1/accounts:" if local else BASE
+    if local:
+        key = "demo-key"
+    req = urllib.request.Request(base + action + "?key=" + key, json.dumps(body).encode(), headers)
     if send:
         return send(req)
     try:
-        with urllib.request.urlopen(req, timeout=15) as res:
+        with (qa_local.local_open if local else urllib.request.urlopen)(req, timeout=15) as res:
             return json.load(res)
     except urllib.error.HTTPError as e:
         try:
