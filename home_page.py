@@ -365,5 +365,10 @@ MODULES = dict(ring=m_ring, protein=m_protein, permeal=m_permeal, sources=m_sour
 
 
 def render(ctx, d):
+    from trends_page import quick_log
+    day = ctx["day"]
+    weight = (ctx["weights"].document(day).get().to_dict() or {}).get("kg")
+    water = (ctx["root"].collection("checks").document(day).get().to_dict() or {}).get("water")
+    quick_log(ctx, dt.date.fromisoformat(day), dict(weight=weight, water=water))
     for name in THEMES[ctx["th_key"]].get("home") or ["ring", "meals", "next"]:
         MODULES[name](ctx, d)

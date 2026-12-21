@@ -49,3 +49,23 @@ class TrendTests(unittest.TestCase):
         ctx["db"].batch.return_value.commit.assert_called_once()
         save_measure(ctx,"water","2026-12-19",0)
         ctx["root"].collection.return_value.document.return_value.set.assert_called_once_with({"water":0},merge=True)
+
+    def test_quick_log(self):
+        from streamlit.testing.v1 import AppTest
+        at = AppTest.from_string("""
+import streamlit as st, datetime as dt
+from unittest.mock import patch
+import trends_page as t
+day=dt.date(2026,12,21)
+def save(ctx,field,date,value):
+    st.session_state[field]=value
+with patch.object(t,'save_measure',save):
+    t.quick_log(dict(today=day,tr=lambda a,b:a),day,st.session_state)
+""").run()
+        for field,value in [("weight",65.5),("water",0)]:
+            at.button(key="quick_"+field).click().run()
+            at.number_input[0].set_value(value)
+            at.button[-1].click().run()
+            self.assertFalse(at.exception)
+            self.assertIn(str(value),at.button(key="quick_"+field).label)
+            self.assertFalse(at.number_input)

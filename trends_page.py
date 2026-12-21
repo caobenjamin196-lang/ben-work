@@ -97,19 +97,49 @@ def manual(ctx, data, dates, field, label):
         st.caption(label+" · "+hint)
     if missing:
         st.caption(tr("中间未记 · ","Sin registrar · ")+", ".join(d[5:] for d in missing))
-    with st.popover(tr("记录或补填","Registrar o completar")+" · "+label):
-        day = st.selectbox(tr("记录日期","Fecha"),dates[::-1],key="measure_day_"+field)
-        val = data.get(day,{}).get(field)
-        key = f"input_{day}_{field}_{val}"
-        weight = field=="weight"
-        if weight:
-            st.caption(tr("今天的体重会更新预算，补填过去只更新历史曲线。","Solo el peso de hoy recalcula tu meta."))
-            value = st.number_input("kg",30.,300.,float(val) if val else None,step=.1,key=key)
-        else:
-            value = st.number_input(tr("当天饮水总杯数","Total de vasos del día"),0,12,val,step=1,key=key)
-        if st.button(tr("保存","Guardar"),key="save_"+field,disabled=value is None):
-            save_measure(ctx,field,day,value)
-            st.rerun()
+
+
+def quick_log(ctx, day, values):
+    tr = ctx["tr"]
+    stamp = day.isoformat()
+    state = "quick_measure"
+    with st.container(border=True, key="card_quick_measure"):
+        st.markdown("**"+tr("快捷记录","Registro rápido")+"**　"+(tr("今天","Hoy") if day==ctx["today"] else stamp))
+        with st.container(horizontal=True):
+            for field,icon,unit in (("weight","⚖️","kg"),("water","💧",tr("杯","vasos"))):
+                val = values.get(field)
+                if field=="weight":
+                    title = tr("＋ 记体重","Anotar peso") if val is None else tr("改体重","Editar peso")
+                else:
+                    title = tr("＋ 记饮水","Anotar agua") if val is None else tr("改饮水","Editar agua")
+                suffix = "" if val is None else f" · {val:g} {unit}"
+                if st.button(f"{icon} {title}{suffix}",key="quick_"+field,type="primary" if val is None else "secondary",use_container_width=True):
+                    choice = (field,stamp)
+                    st.session_state[state] = None if st.session_state.get(state)==choice else choice
+        selected = st.session_state.get(state)
+        if not selected or selected[1]!=stamp:
+            return
+        field = selected[0]
+        date = st.date_input(tr("记录日期 · 可补填","Fecha del registro"),day,max_value=ctx["today"],
+                             key="quickdate_"+field+stamp).isoformat()
+        val = values.get(field)
+        if date!=stamp:
+            ref = ctx["weights"] if field=="weight" else ctx["root"].collection("checks")
+            val = (ref.document(date).get().to_dict() or {}).get("kg" if field=="weight" else "water")
+        key = f"quickval_{field}_{date}_{val}"
+        with st.form("quickform_"+key):
+            if field=="weight":
+                value = st.number_input(tr("体重 kg","Peso kg"),30.,300.,float(val) if val else None,step=.1,key=key)
+                st.caption(tr("今天的体重会更新预算，补填过去只更新历史曲线。","Solo el peso de hoy recalcula tu meta."))
+            else:
+                value = st.number_input(tr("当天饮水总杯数","Total de vasos del día"),0,12,val,step=1,key=key)
+            if st.form_submit_button(tr("保存记录","Guardar"),type="primary",use_container_width=True):
+                if value is None:
+                    st.warning(tr("请先输入数值。","Ingresá un valor."))
+                else:
+                    save_measure(ctx,field,date,value)
+                    st.session_state.pop(state,None)
+                    st.rerun()
 
 
 def dashboard(ctx, pts):
@@ -120,6 +150,7 @@ def dashboard(ctx, pts):
     tr, today, theme = ctx["tr"], ctx["today"], ctx["th_key"]
     primary = FOCUS.get(theme,FOCUS["dog"])
     choices = list(dict.fromkeys((*primary,"calories","protein","carbs","fat","weight","burned","plate","variety")))
+    quick_slot = st.container()
     period = st.segmented_control(tr("统计周期","Período"),[7,14,30],default=7,
                                   format_func=lambda n:tr(f"近 {n} 天",f"{n} días"),key="trend_period") or 7
     dates = [(today-dt.timedelta(days=i)).isoformat() for i in reversed(range(period))]
@@ -129,8 +160,12 @@ def dashboard(ctx, pts):
         col = ctx["root"].collection("checks")
         checks = {doc.id:doc.to_dict() for doc in col.order_by("__name__").start_at(
             [col.document(dates[0])]).end_at([col.document(dates[-1])]).stream()}
+    else:
+        checks[dates[-1]] = ctx["root"].collection("checks").document(dates[-1]).get().to_dict() or {}
     pgoal = (ctx["profile"].get("macros") or {}).get("protein",80)
     data = daily(rows,pts,checks,pgoal)
+    with quick_slot:
+        quick_log(ctx,today,data.get(dates[-1],{}))
     def name(k):
         return tr(*LABEL[k][:2])
     def fmt(k,v):
@@ -253,6 +288,7 @@ def render(ctx):
         else:
             st.caption(tr("记两次以上体重就能看到曲线。", "Registra tu peso al menos dos veces para ver la curva."))
         if st.button(tr("前往体重记录","Ir al registro de peso")):
+            st.session_state.quick_measure = ("weight",today.isoformat())
             st.session_state["track_"+ctx["th_key"]] = "weight"
             st.rerun()
 

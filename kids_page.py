@@ -48,6 +48,30 @@ def render(kid_id, kid, kids_col, tr, es, today):
         st.info(tr("孩子已超过 10 岁，可以为 TA 单独注册账号使用成人模式。", "Ya tiene más de 10 años: puede usar una cuenta propia."))
         return
 
+    # growth records
+    growth = ref.collection("growth")
+    pts = {d.id: d.to_dict() for d in growth.stream() if d.id <= day}
+    if pts:
+        elapsed = (today - dt.date.fromisoformat(max(pts))).days
+        st.caption(tr(f"手动测量 · 距上次 {elapsed} 天，有新测量可补记。",f"Medición manual · Hace {elapsed} días. Podés agregar otra medición."))
+    else:
+        st.caption(tr("身高和体重需要手动测量。","La talla y el peso se registran manualmente."))
+    if st.button("📏 "+(tr("修改今天的身高体重","Editar talla y peso") if day in pts else tr("＋ 记录身高体重","Registrar talla y peso")),key="child_open_"+kid_id,type="primary",use_container_width=True):
+        st.session_state.child_measure = None if st.session_state.get("child_measure")==kid_id else kid_id
+    if st.session_state.get("child_measure")==kid_id:
+        date = st.date_input(tr("测量日期","Fecha de medición"),today,min_value=birth,max_value=today,key="measure_"+kid_id).isoformat()
+        previous = pts.get(date,{})
+        with st.form(f"growth_{kid_id}_{date}"):
+            c1, c2 = st.columns(2)
+            h = c1.number_input(tr("身高 cm", "Talla cm"), 30.0, 180.0, previous.get("height"), step=0.5)
+            w = c2.number_input(tr("体重 kg", "Peso kg"), 1.0, 80.0, previous.get("weight"), step=0.1)
+            if st.form_submit_button(tr("更新测量","Actualizar") if previous else tr("保存测量","Guardar")):
+                if h is None or w is None:
+                    st.warning(tr("请填写身高和体重。","Ingresá talla y peso."))
+                else:
+                    st.session_state.pop("child_measure",None)
+                    growth.document(date).set(dict(height=h, weight=w))
+                    st.rerun()
     # daily check-in
     with st.container(border=True, key="card_kidcheck"):
         options = {k: tr(zh, es_) for k, zh, es_ in K.CHECKS[stg]}
@@ -98,27 +122,6 @@ def render(kid_id, kid, kids_col, tr, es, today):
             if any(r.get("reaction") != "none" for r in recent):
                 st.warning(tr("有不适反应的食物建议先暂停，并咨询儿科医生。", "Si hubo reacción, pausa ese alimento y consulta al pediatra."))
 
-    # growth records
-    growth = ref.collection("growth")
-    pts = {d.id: d.to_dict() for d in growth.stream() if d.id <= day}
-    if pts:
-        elapsed = (today - dt.date.fromisoformat(max(pts))).days
-        st.caption(tr(f"手动测量 · 距上次 {elapsed} 天，有新测量可补记。",f"Medición manual · Hace {elapsed} días. Podés agregar otra medición."))
-    else:
-        st.caption(tr("身高和体重需要手动测量。","La talla y el peso se registran manualmente."))
-    with st.expander(tr("记录或补填身高体重", "Registrar talla y peso")):
-        date = st.date_input(tr("测量日期","Fecha de medición"),today,min_value=birth,max_value=today,key="measure_"+kid_id).isoformat()
-        previous = pts.get(date,{})
-        with st.form(f"growth_{kid_id}_{date}"):
-            c1, c2 = st.columns(2)
-            h = c1.number_input(tr("身高 cm", "Talla cm"), 30.0, 180.0, previous.get("height"), step=0.5)
-            w = c2.number_input(tr("体重 kg", "Peso kg"), 1.0, 80.0, previous.get("weight"), step=0.1)
-            if st.form_submit_button(tr("更新测量","Actualizar") if previous else tr("保存测量","Guardar")):
-                if h is None or w is None:
-                    st.warning(tr("请填写身高和体重。","Ingresá talla y peso."))
-                else:
-                    growth.document(date).set(dict(height=h, weight=w))
-                    st.rerun()
     with st.container(border=True, key="card_childtrend"):
         st.markdown(tr("**成长趋势**","**Crecimiento**"))
         labels = {"height":tr("身高","Talla"), "weight":tr("体重","Peso")}
