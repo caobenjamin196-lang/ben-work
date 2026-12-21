@@ -64,6 +64,54 @@ def daily(rows, weights, checks, protein_goal):
     return result
 
 
+def gaps(data, dates, field):
+    recorded = [d for d in dates if field in data.get(d,{})]
+    if not recorded:
+        return None, []
+    return recorded[-1], [d for d in dates if recorded[0]<d<dates[-1] and field not in data.get(d,{})]
+
+
+def save_measure(ctx, field, day, value):
+    root = ctx["root"]
+    if field=="water":
+        root.collection("checks").document(day).set({"water":value},merge=True)
+        return
+    batch = ctx["db"].batch()
+    if day == ctx["today"].isoformat():
+        p = ctx["profile"]
+        b,t,g,m = ctx["metrics"](p["gender"],value,p["height"],p["age"],p["activity"],p.get("goal","减脂"))
+        batch.update(root,dict(weight=value,bmr=b,tdee=t,target=g,macros=m))
+    batch.set(ctx["weights"].document(day),dict(kg=value),merge=True)
+    batch.commit()
+
+
+def manual(ctx, data, dates, field, label):
+    tr = ctx["tr"]
+    last, missing = gaps(data,dates,field)
+    today = dates[-1]
+    if last != today:
+        hint = tr("今天未记","Sin registro hoy")
+        if last:
+            n = (dt.date.fromisoformat(today)-dt.date.fromisoformat(last)).days
+            hint += tr(f" · 上次记录在 {n} 天前",f" · Último registro hace {n} día(s)")
+        st.caption(label+" · "+hint)
+    if missing:
+        st.caption(tr("中间未记 · ","Sin registrar · ")+", ".join(d[5:] for d in missing))
+    with st.popover(tr("记录或补填","Registrar o completar")+" · "+label):
+        day = st.selectbox(tr("记录日期","Fecha"),dates[::-1],key="measure_day_"+field)
+        val = data.get(day,{}).get(field)
+        key = f"input_{day}_{field}_{val}"
+        weight = field=="weight"
+        if weight:
+            st.caption(tr("今天的体重会更新预算，补填过去只更新历史曲线。","Solo el peso de hoy recalcula tu meta."))
+            value = st.number_input("kg",30.,300.,float(val) if val else None,step=.1,key=key)
+        else:
+            value = st.number_input(tr("当天饮水总杯数","Total de vasos del día"),0,12,val,step=1,key=key)
+        if st.button(tr("保存","Guardar"),key="save_"+field,disabled=value is None):
+            save_measure(ctx,field,day,value)
+            st.rerun()
+
+
 def dashboard(ctx, pts):
     import altair as alt
     from home_page import PLATE_LABEL
@@ -102,6 +150,10 @@ def dashboard(ctx, pts):
         values = series(k)
         date,v = values[-1] if values else (None,None)
         stamp = date[5:].replace("-","/") if date else tr("未记录","Sin datos")
+        if k in ("weight","water"):
+            stamp = tr("手动 · 今天已记","Manual · Hoy") if date==dates[-1] else tr("手动 · 今天未记","Manual · Falta hoy")+(" · "+stamp if date else "")
+        else:
+            stamp = (tr("联动","Mixto") if k=="checks" else tr("自动","Auto"))+" · "+stamp
         if col.button(f"{name(k)}  \n**{fmt(k,v)}**  \n{stamp}",type="primary" if k==active else "secondary",
                       key="trend_"+theme+k,use_container_width=True):
             st.session_state[state] = k
@@ -113,12 +165,25 @@ def dashboard(ctx, pts):
                 st.session_state[state] = k
                 st.rerun()
 
+    if active in ("weight","water"):
+        manual(ctx,data,dates,active,name(active))
+    elif active=="burned":
+        st.caption(tr("自动同步运动记录，休息日无需填写。","Se sincroniza con el ejercicio. No hace falta registrar el descanso."))
+        if st.button(tr("记录运动","Registrar ejercicio")):
+            ui.go("rec",daysel=dates[-1],far_day=None,rec_kind="exercise")
+    elif active=="checks":
+        st.caption(tr("饮食自动计入蛋白质、奶豆和蔬果，饮水需手动记录。","Las comidas actualizan proteína, lácteos o soja y frutas y verduras. El agua se registra aparte."))
+        manual(ctx,data,dates,"water",name("water"))
+    else:
+        st.caption(tr("自动同步实际饮食，修改或删除记录后重新计算。","Se actualiza al registrar, editar o eliminar comidas."))
     values = series(active)
     with st.container(border=True,key="card_trend"):
         st.markdown("**"+name(active)+"** · "+tr(f"记录 {len(values)}/{period} 天",f"{len(values)}/{period} días registrados"))
         if active in ("plate","variety"):
-            st.caption(tr("仅统计识别到的食材，未分类的手填记录不计入。","Solo incluye ingredientes identificados."))
+            st.caption(tr("包含能匹配食物库的手填食材，无法识别的部分不计入。","Solo incluye ingredientes identificados."))
         if not values:
+            if active in ("weight","water"):
+                return
             st.info(tr("这段时间还没有该指标的记录。可换指标或扩大时间范围。","Sin datos. Probá otro indicador o período."))
             return
         mean = sum(v for _,v in values)/len(values)
@@ -177,7 +242,7 @@ def render(ctx):
     pts = {doc.id: doc.to_dict().get("kg") for doc in ctx["weights"].stream()}
     pts = {k: v for k, v in pts.items() if v}
     dashboard(ctx, pts)
-    with st.expander(tr("记录体重 · 最近 60 次","Registrar peso · Últimos 60 registros")):
+    with st.expander(tr("体重历史 · 最近 60 次","Historial de peso · Últimos 60 registros")):
         st.markdown(tr("**体重**", "**Peso**"))
         if len(pts) >= 2:
             dates = sorted(pts)[-60:]
@@ -187,15 +252,9 @@ def render(ctx):
             st.line_chart({"date": dates, "kg": [pts[x] for x in dates]}, x="date", y="kg", color=T["main"], height=200)
         else:
             st.caption(tr("记两次以上体重就能看到曲线。", "Registra tu peso al menos dos veces para ver la curva."))
-        with st.form("weight"):
-            kg = st.number_input(tr("今天的体重 kg", "Peso de hoy (kg)"), 30., 300., float(profile["weight"]), step=.1)
-            if st.form_submit_button(tr("保存体重（预算会跟着重算）", "Guardar peso (recalcula la meta)"), use_container_width=True):
-                b, t, g, m = ctx["metrics"](profile["gender"], kg, profile["height"], profile["age"], profile["activity"], profile.get("goal", "减脂"))
-                batch = ctx["db"].batch()
-                batch.update(root, dict(weight=kg, bmr=b, tdee=t, target=g, macros=m))
-                batch.set(ctx["weights"].document(today.isoformat()), dict(kg=kg))
-                batch.commit()
-                st.rerun()
+        if st.button(tr("前往体重记录","Ir al registro de peso")):
+            st.session_state["track_"+ctx["th_key"]] = "weight"
+            st.rerun()
 
     # ---------- last 7 days ----------
     lo = (today - dt.timedelta(days=6)).isoformat()

@@ -164,7 +164,7 @@ def m_plate(ctx, d):
           <div style="position:absolute;inset:33px;border-radius:50%;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center">
             <b class="num" style="font-size:1.8rem">{len(have)}/5</b><small style="font-size:.72rem;color:var(--muted)">{tr("今日餐盘", "Plato de hoy")}</small></div></div>
         <div style="display:grid;gap:8px;font-size:.88rem">{legend}</div></div>
-      <div style="font-size:.75rem;color:var(--muted);margin-top:10px">{tr("按 AI 识别的配料和推荐菜自动计算；手填的记录不计入。", "Se calcula con los ingredientes que reconoce la IA y los platos sugeridos.")}</div></div>''')
+      <div style="font-size:.75rem;color:var(--muted);margin-top:10px">{tr("自动汇总已识别的食材，包括能匹配食物库的手填记录。", "Incluye ingredientes identificados y registros manuales reconocidos.")}</div></div>''')
 
 
 def m_variety(ctx, d):

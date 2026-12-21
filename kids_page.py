@@ -100,15 +100,25 @@ def render(kid_id, kid, kids_col, tr, es, today):
 
     # growth records
     growth = ref.collection("growth")
-    with st.expander(tr("身高体重记录", "Talla y peso")):
-        with st.form(f"growth_{kid_id}", clear_on_submit=True):
-            c1, c2 = st.columns(2)
-            h = c1.number_input(tr("身高 cm", "Talla cm"), 30.0, 180.0, 75.0, step=0.5)
-            w = c2.number_input(tr("体重 kg", "Peso kg"), 1.0, 80.0, 10.0, step=0.1)
-            if st.form_submit_button(tr("保存今天的测量", "Guardar medición de hoy")):
-                growth.document(day).set(dict(height=h, weight=w))
-                st.rerun()
     pts = {d.id: d.to_dict() for d in growth.stream() if d.id <= day}
+    if pts:
+        elapsed = (today - dt.date.fromisoformat(max(pts))).days
+        st.caption(tr(f"手动测量 · 距上次 {elapsed} 天，有新测量可补记。",f"Medición manual · Hace {elapsed} días. Podés agregar otra medición."))
+    else:
+        st.caption(tr("身高和体重需要手动测量。","La talla y el peso se registran manualmente."))
+    with st.expander(tr("记录或补填身高体重", "Registrar talla y peso")):
+        date = st.date_input(tr("测量日期","Fecha de medición"),today,min_value=birth,max_value=today,key="measure_"+kid_id).isoformat()
+        previous = pts.get(date,{})
+        with st.form(f"growth_{kid_id}_{date}"):
+            c1, c2 = st.columns(2)
+            h = c1.number_input(tr("身高 cm", "Talla cm"), 30.0, 180.0, previous.get("height"), step=0.5)
+            w = c2.number_input(tr("体重 kg", "Peso kg"), 1.0, 80.0, previous.get("weight"), step=0.1)
+            if st.form_submit_button(tr("更新测量","Actualizar") if previous else tr("保存测量","Guardar")):
+                if h is None or w is None:
+                    st.warning(tr("请填写身高和体重。","Ingresá talla y peso."))
+                else:
+                    growth.document(date).set(dict(height=h, weight=w))
+                    st.rerun()
     with st.container(border=True, key="card_childtrend"):
         st.markdown(tr("**成长趋势**","**Crecimiento**"))
         labels = {"height":tr("身高","Talla"), "weight":tr("体重","Peso")}

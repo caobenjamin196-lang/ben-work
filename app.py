@@ -382,7 +382,7 @@ ctx["day"]=day
 lo=(min(chosen, today_date-datetime.timedelta(days=60))).isoformat()
 rows_raw={d.id:d.to_dict() for d in entries.where("date",">=",lo).where("date","<=",today_str).stream()}
 ctx["removed"]={k:r for k,r in rows_raw.items() if r.get("removed") and r["date"]==day}
-rows_all={k:r for k,r in rows_raw.items() if not r.get("removed")}
+rows_all={k:nutrition.with_food_tags(r) for k,r in rows_raw.items() if not r.get("removed")}
 ctx["rows_all"]=rows_all
 ctx["photos"]=dish_photos_cached(db)
 

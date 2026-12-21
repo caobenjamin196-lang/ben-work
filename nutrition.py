@@ -153,3 +153,37 @@ def recommend(theme, meal, remaining_kcal, protein_gap, eaten, zone="", k=3):
             scored = [(-x[2]["n"]["kcal"], x[1], x[2]) for x in scored]
     scored.sort(key=lambda x: (-x[0], x[1]))
     return [d for _, _, d in scored[:k]]
+
+
+def _food_index():
+    import re
+    names = {}
+    for key, food in FOODS.items():
+        for label in (food["zh"], food["es"]):
+            for part in re.split(r"[/／]", label.split("（")[0]):
+                if part.strip():
+                    names.setdefault(part.strip().casefold(), set()).add(key)
+    return {name:next(iter(options)) for name, options in names.items() if len(options)==1}
+
+
+_FOOD_INDEX = _food_index()
+_GENERIC_GROUPS = {**dict.fromkeys(("牛肉","猪肉","鸡肉","鱼肉","carne vacuna","carne de res","pollo","cerdo","pescado"),"protein"),
+                   **dict.fromkeys(("牛奶","酸奶","leche","yogur"),"dairy")}
+
+
+def with_food_tags(row):
+    """Enrich untagged manual foods on read. Never replace recorded nutrients."""
+    import re
+    if row.get("kind")=="exercise" or row.get("keys") or row.get("groups"):
+        return row
+    keys, groups = set(), set()
+    for part in re.split(r"[,，、+＋;；\n]", str(row.get("food","")).casefold()):
+        label = re.sub(r"\s*\d+(?:\.\d+)?\s*(?:g|克|千克|kg|ml|毫升)\s*$","",part.strip()).strip()
+        if label in _FOOD_INDEX:
+            keys.add(_FOOD_INDEX[label])
+        elif label in _GENERIC_GROUPS:
+            groups.add(_GENERIC_GROUPS[label])
+    if not keys and not groups:
+        return row
+    groups.update(FOODS[k]["group"] for k in keys if FOODS[k].get("group") in PLATE)
+    return dict(row, keys=sorted(keys), groups=sorted(groups))
