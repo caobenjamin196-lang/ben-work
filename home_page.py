@@ -344,5 +344,5 @@ MODULES = dict(ring=m_ring, protein=m_protein, permeal=m_permeal, sources=m_sour
 
 
 def render(ctx, d):
-    for name in THEMES[ctx["th_key"]]["home"]:
+    for name in THEMES[ctx["th_key"]].get("home") or ["ring", "meals", "next"]:
         MODULES[name](ctx, d)

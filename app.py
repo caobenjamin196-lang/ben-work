@@ -39,17 +39,27 @@ from me_page import ACT_LABEL, act_note as _act_note
 def act_note():
     _act_note(tr)
 def _reload_data_modules():
-    """Streamlit only reloads changed .py files; reload the data-backed modules when data/*.json changes."""
+    """Streamlit Cloud may keep old copies of our own modules after a git pull. Reload all of them, in dependency
+    order, whenever any project .py or data file changes."""
     import importlib, pathlib
-    sig = tuple(sorted((p.name, p.stat().st_mtime_ns) for p in (pathlib.Path(__file__).parent / "data").glob("*.json")))
+    here = pathlib.Path(__file__).parent
+    files = list(here.glob("*.py")) + list((here / "data").glob("*.json"))
+    sig = tuple(sorted((p.name, p.stat().st_mtime_ns) for p in files))
     if getattr(nutrition, "_DATA_SIG", None) != sig:
         if hasattr(nutrition, "_DATA_SIG"):
-            importlib.reload(nutrition)
-            for name in ("weekly", "dish_photos", "plan_page", "home_page", "record_page"):
+            for name in ("themes", "core", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids",
+                         "loader", "ui", "kids_page", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
                 if name in sys.modules:
-                    importlib.reload(sys.modules[name])
-        nutrition._DATA_SIG = sig
+                    try:
+                        importlib.reload(sys.modules[name])
+                    except Exception as e:
+                        print("reload failed", name, repr(e)[:200], file=sys.stderr)
+            import nutrition as _n
+            globals()["nutrition"] = _n
+        sys.modules["nutrition"]._DATA_SIG = sig
 _reload_data_modules()
+from themes import THEMES, USER_THEMES, pick, segment, AUTO
+import ui
 def dish_photos_cached(db):
     import dish_photos as P
     now=datetime.datetime.now().timestamp()
