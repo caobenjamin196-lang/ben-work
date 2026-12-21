@@ -58,7 +58,7 @@ def from_ai(data, lang="zh"):
     if not isinstance(items, list) or not items or len(items) > 20:
         raise ValueError("no items")
     total = dict(calories=0.0, protein=0.0, carbs=0.0, fat=0.0)
-    names, matched = [], 0
+    names, matched, groups, keys = [], 0, set(), set()
     for it in items:
         g = _num(it.get("grams"), 3000) if isinstance(it, dict) else None
         if not g:
@@ -70,6 +70,9 @@ def from_ai(data, lang="zh"):
                         carbs=food["carbs"] * g / 100, fat=food["fat"] * g / 100)
             label = food["zh" if lang == "zh" else "es"]
             matched += 1
+            keys.add(key)
+            if food.get("group") in PLATE:
+                groups.add(food["group"])
         else:
             est = {k: _num(it.get(k), 5000) for k in ("kcal", "protein", "carbs", "fat")}
             if est["kcal"] is None:
@@ -83,7 +86,29 @@ def from_ai(data, lang="zh"):
     record.update({k: round(v, 1) for k, v in total.items()})
     if record["calories"] <= 0:
         raise ValueError("zero")
+    if groups:
+        record["groups"] = sorted(groups)
+    if keys:
+        record["keys"] = sorted(keys)
     return record, matched, len(items)
+
+
+# the five parts of "today's plate" (balance theme), in display order
+PLATE = ("grain", "protein", "veg", "fruit", "dairy")
+
+
+def dish_groups(key):
+    """Plate groups covered by a dish from the database (empty for unknown keys)."""
+    d = next((x for x in DISHES if x["key"] == key), None)
+    if not d:
+        return []
+    return sorted({FOODS[k]["group"] for k in d["ingredients"] if k in FOODS and FOODS[k]["group"] in PLATE})
+
+
+def dish_entry(d, n, factor=1.0):
+    """Fields stored for an entry logged from a database dish."""
+    return dict(calories=round(n["kcal"], 1), protein=round(n["protein"], 1), carbs=round(n["carbs"], 1), fat=round(n["fat"], 1),
+                groups=dish_groups(d["key"]), keys=sorted(k for k in d["ingredients"] if k in FOODS))
 
 
 def dish_info(d):

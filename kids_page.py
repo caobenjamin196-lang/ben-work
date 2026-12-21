@@ -100,7 +100,7 @@ def render(kid_id, kid, kids_col, tr, es, today):
 
     # growth records
     growth = ref.collection("growth")
-    with st.expander(tr("📏 身高体重记录", "📏 Talla y peso")):
+    with st.expander(tr("身高体重记录", "Talla y peso")):
         with st.form(f"growth_{kid_id}", clear_on_submit=True):
             c1, c2 = st.columns(2)
             h = c1.number_input(tr("身高 cm", "Talla cm"), 30.0, 180.0, 75.0, step=0.5)
@@ -123,7 +123,7 @@ def render(kid_id, kid, kids_col, tr, es, today):
         st.caption(tr(*K.DISCLAIMER))
 
     # manage
-    with st.expander(tr("⚙️ 孩子资料", "⚙️ Datos del niño o niña")):
+    with st.expander(tr("孩子资料", "Datos del niño o niña")):
         with st.form(f"kidedit_{kid_id}"):
             name = st.text_input(tr("小名", "Nombre o apodo"), value=kid["name"], max_chars=20)
             new_birth = st.date_input(tr("出生日期", "Fecha de nacimiento"), value=birth,

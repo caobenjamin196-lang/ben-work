@@ -4,17 +4,23 @@ Age thresholds are internal only: theme names and UI never mention age.
 """
 
 THEMES = {
-    "dog": dict(zh="专属 · 豆豆", es="Exclusivo · Dodo", main="#d9893f", soft="#fdf1e4", dark="#7a4312", metric="kcal",
+    "dog": dict(zh="专属 · 豆豆", es="Exclusivo · Dodo", main="#B7791F", soft="#FBF1E1", dark="#975A16", metric="kcal",
+                home=["doudou", "meals", "next", "diary"],
                 tip_zh="豆豆陪你好好吃饭", tip_es="Dodo te acompaña en cada comida"),
-    "light": dict(zh="轻盈", es="Ligero", main="#10b981", soft="#e7f8f1", dark="#065f46", metric="kcal",
+    "light": dict(zh="轻盈", es="Ligero", main="#0E9F6E", soft="#E7F6EF", dark="#0B7A55", metric="kcal",
+                  home=["ring", "meals", "next", "weight"],
                   tip_zh="稳定的小缺口，比饿肚子更有效", tip_es="Un déficit pequeño y constante funciona mejor que pasar hambre"),
-    "power": dict(zh="力量", es="Fuerza", main="#6366f1", soft="#eef0ff", dark="#3730a3", metric="protein",
+    "power": dict(zh="力量", es="Fuerza", main="#6366F1", soft="#23224A", dark="#A5B4FC", metric="protein", night=True,
+                  home=["protein", "permeal", "next", "meals", "sources"],
                   tip_zh="蛋白质分到三餐里，吸收更好", tip_es="Reparte la proteína en las tres comidas"),
-    "balance": dict(zh="均衡", es="Equilibrio", main="#0ea5e9", soft="#e6f5fd", dark="#075985", metric="balance",
+    "balance": dict(zh="均衡", es="Equilibrio", main="#1D7FD1", soft="#E3F0FB", dark="#155E9E", metric="balance",
+                    home=["plate", "variety", "meals", "next"],
                     tip_zh="主食、蛋白质、蔬菜，每餐都有一点", tip_es="Un poco de cereal, proteína y verdura en cada comida"),
-    "nourish": dict(zh="滋养", es="Nutrición", main="#f59e0b", soft="#fff4e0", dark="#92400e", metric="checks", big=True,
+    "nourish": dict(zh="滋养", es="Nutrición", main="#C2680F", soft="#FCEBD6", dark="#9A4F07", metric="checks", big=True,
+                    home=["checks", "next", "meals"],
                     tip_zh="每餐有蛋白质，每天喝奶或吃豆制品", tip_es="Proteína en cada comida y lácteos o soja cada día"),
-    "kids": dict(zh="成长", es="Crecer", main="#ec6fa8", soft="#fdebf4", dark="#9d2a62", metric="kids",
+    "kids": dict(zh="成长", es="Crecer", main="#D9487A", soft="#FCE7EF", dark="#B83266", metric="kids",
+                 home=[],
                  tip_zh="多样食物，快乐吃饭", tip_es="Variedad y comidas felices"),
 }
 

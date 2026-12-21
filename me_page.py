@@ -1,0 +1,208 @@
+"""Me page: profile card, grouped list rows, each opening its own sub-view."""
+import streamlit as st
+
+import ui
+from themes import THEMES, USER_THEMES, AUTO, segment
+
+OPT = {"男": "Hombre", "女": "Mujer", "减脂": "Bajar grasa", "营养监测/维持健康": "Mantener / control", "增肌": "Ganar músculo"}
+ACT_LABEL = {"几乎不运动": ("久坐为主（办公室、在家，走动少）", "Sedentaria (oficina o casa, poco movimiento)"),
+             "轻度活动": ("日常走动较多（常步行、站着工作）", "Bastante movimiento diario (caminar, trabajo de pie)"),
+             "中度活动": ("体力活较多（整天走动、搬运）", "Trabajo físico (todo el día en movimiento, cargar)")}
+ZONES = ["Asia/Shanghai", "America/Montevideo", "America/New_York", "Europe/London"]
+
+
+def act_note(tr):
+    st.caption(tr("只按日常生活和工作选，**不要把健身、跑步、球类等专门运动算进来**。专门运动请在「记录 → 运动」里单独记，"
+                  "会加回当天预算：减脂目标按消耗的 50% 计入，其他目标按 70% 计入（运动消耗的估算普遍偏高，减脂期身体还会自动少消耗一部分）。",
+                  "Elige solo según tu vida diaria y trabajo, **sin contar gimnasio, correr ni deportes**. El ejercicio se registra aparte en "
+                  "«Registrar → Ejercicio» y se suma a tu meta del día: 50% si tu objetivo es bajar grasa, 70% en los demás casos "
+                  "(las estimaciones de ejercicio suelen ser altas y el cuerpo compensa en parte)."))
+
+
+ROW_CSS = """<style>
+.st-key-melist, .st-key-melist2 { background: var(--card); border-radius: 20px; padding: 2px 6px !important; gap: 0 !important;
+    box-shadow: 0 6px 24px rgba(15,23,42,.05); }
+.st-key-melist .stButton > button, .st-key-melist2 .stButton > button { width: 100%; justify-content: flex-start !important; border: none !important;
+    border-radius: 12px !important; background: transparent !important; padding: .8rem .6rem !important; font-weight: 500 !important; }
+.st-key-melist .stButton > button p, .st-key-melist2 .stButton > button p { font-size: .98rem !important; text-align: left; }
+.st-key-melist .stButton > button > div, .st-key-melist2 .stButton > button > div { flex: 1 1 auto; justify-content: flex-start !important; text-align: left; }
+.st-key-melist .stButton > button::after, .st-key-melist2 .stButton > button::after { content: ""; margin-left: auto; width: 16px; height: 16px;
+    background: var(--muted); -webkit-mask: url(app/static/ui/chevron.svg) center/contain no-repeat; mask: url(app/static/ui/chevron.svg) center/contain no-repeat; }
+.st-key-melist [data-testid="stElementContainer"] + [data-testid="stElementContainer"],
+.st-key-melist2 [data-testid="stElementContainer"] + [data-testid="stElementContainer"] { border-top: 1px solid var(--line); }
+.st-key-logout .stButton > button { border: none !important; background: transparent !important; color: #DC2626 !important; }
+.st-key-logout .stButton > button p { color: #DC2626 !important; }
+</style>"""
+
+
+def back(tr, title):
+    if st.button(tr("‹ 返回", "‹ Volver"), key="me_back"):
+        st.session_state.me_sub = None
+        st.rerun()
+    st.html(ui.head(title))
+
+
+def render(ctx):
+    tr, T, profile, me = ctx["tr"], ctx["T"], ctx["profile"], ctx["me"]
+    sub = st.session_state.get("me_sub")
+    st.html(ROW_CSS)
+    if sub:
+        return SUBS[sub](ctx)
+    goal = profile.get("goal", "减脂")
+    avatar = ('<img src="app/static/doudou/doudou_happy.svg" alt="" style="width:54px;height:54px">' if ctx["th_key"] == "dog"
+              else f'<span style="color:{T["dark"] if not T.get("night") else T["main"]};font-size:1.7rem">{ui.icon("user")}</span>')
+    badge = (f'<span style="font-size:.72rem;font-weight:600;color:{T["dark"] if not T.get("night") else T["main"]};background:{T["soft"]};border-radius:999px;padding:2px 8px">'
+             f'{tr(T["zh"], T["es"])}</span>')
+    w = profile.get("weight")
+    st.html(ui.head(tr("我的", "Perfil")) + f'''<div class="hcard" style="display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;gap:14px;align-items:center"><div style="width:60px;height:60px;border-radius:50%;background:var(--tsoft);display:flex;align-items:center;justify-content:center;flex:none">{avatar}</div>
+        <div style="min-width:0"><div style="display:flex;gap:8px;align-items:center"><b style="font-size:1.1rem">{me["email"].split("@")[0]}</b>{badge}</div>
+        <div style="font-size:.8rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis">{me["email"]}</div></div></div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center">
+        <div><b class="num" style="font-size:1.05rem">{w}</b><br><small class="muted">{tr("体重 kg", "Peso kg")}</small></div>
+        <div style="border-left:1px solid var(--line);border-right:1px solid var(--line)"><b class="num" style="font-size:1.05rem">{profile.get("target", 0):,}</b><br><small class="muted">{tr("每日预算", "Meta diaria")}</small></div>
+        <div><b class="num" style="font-size:1.05rem">{(profile.get("macros") or {}).get("protein", 0)} g</b><br><small class="muted">{tr("蛋白质目标", "Proteína")}</small></div></div></div>''')
+    rows1 = [("profile", tr(f"目标与身体数据 · {tr(goal, OPT.get(goal, goal))}", f"Objetivo y datos · {OPT.get(goal, goal)}")),
+             ("prefs", tr("口味与忌口", "Gustos y restricciones")),
+             ("kids", tr("孩子", "Niños"))]
+    rows2 = [("backup", tr("数据备份与恢复", "Copia de seguridad")),
+             ("lang", tr("语言 · 中文", "Idioma · Español")),
+             ("about", tr("关于、数据来源与隐私", "Acerca de, datos y privacidad"))]
+    if me["role"] == "admin":
+        rows2.insert(2, ("admin", tr("管理后台", "Administración")))
+    for key, rows in (("melist", rows1), ("melist2", rows2)):
+        with st.container(key=key):
+            for k, label in rows:
+                if st.button(label, key="me_" + k, use_container_width=True):
+                    if k == "prefs":
+                        ui.go("plan", plan_prefs_open=True)
+                    st.session_state.me_sub = k
+                    st.rerun()
+    with st.container(key="logout"):
+        if st.button(tr("退出登录", "Cerrar sesión"), key="me_logout", use_container_width=True):
+            ctx["sign_out"](ctx["db"])
+
+
+def s_profile(ctx):
+    tr, profile, root = ctx["tr"], ctx["profile"], ctx["root"]
+    back(tr, tr("目标与身体数据", "Objetivo y datos"))
+    st.html(f'''<div class="hcard" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;gap:6px">
+      <div><b class="num">{profile.get("bmr", 0)}</b><br><small class="muted">{tr("基础代谢", "Basal")}</small></div>
+      <div><b class="num">{profile.get("tdee", 0)}</b><br><small class="muted">{tr("维持热量", "Gasto diario")}</small></div>
+      <div><b class="num">{profile.get("target", 0)}</b><br><small class="muted">{tr("每日预算", "Meta")}</small></div></div>''')
+    zone = profile.get("timezone", ZONES[0])
+    zones = ZONES + ([zone] if zone not in ZONES else [])
+    with st.form("profile_edit"):
+        def pick(label, options, current):
+            return st.selectbox(label, options, index=options.index(current) if current in options else 0, format_func=lambda v: tr(v, OPT.get(v, v)))
+        e_gender = pick(tr("性别", "Sexo"), ["男", "女"], profile.get("gender"))
+        e_goal = pick(tr("主要目标", "Objetivo"), ["减脂", "营养监测/维持健康", "增肌"], profile.get("goal"))
+        e_activity = st.selectbox(tr("日常活动量（不含专门运动）", "Actividad diaria (sin ejercicio)"), list(ACT_LABEL),
+                                  index=list(ACT_LABEL).index(profile.get("activity")) if profile.get("activity") in ACT_LABEL else 0,
+                                  format_func=lambda v: tr(*ACT_LABEL[v]))
+        act_note(tr)
+        e_height = st.number_input(tr("身高 (cm)", "Altura (cm)"), 100, 250, int(profile.get("height", 170)))
+        e_age = st.number_input(tr("年龄", "Edad"), 18, 100, int(profile.get("age", 25)))
+        e_zone = st.selectbox(tr("记账时区", "Zona horaria del diario"), zones, index=zones.index(zone))
+        is_admin = ctx["me"]["role"] == "admin"
+        theme_opts = [AUTO] + [k for k in USER_THEMES if k != "dog" or is_admin]
+        rec = "dog" if is_admin else segment(profile)
+        cur = profile.get("theme", AUTO)
+        e_theme = st.selectbox(tr("界面版本", "Versión de la app"), theme_opts, index=theme_opts.index(cur) if cur in theme_opts else 0,
+                               format_func=lambda k: tr(f"自动（为你推荐：{THEMES[rec]['zh']}）", f"Automático ({THEMES[rec]['es']})") if k == AUTO else tr(THEMES[k]["zh"], THEMES[k]["es"]))
+        if st.form_submit_button(tr("保存资料并重算预算", "Guardar y recalcular"), use_container_width=True):
+            b, t, g, m = ctx["metrics"](e_gender, profile["weight"], e_height, e_age, e_activity, e_goal)
+            root.update(dict(gender=e_gender, goal=e_goal, activity=e_activity, height=e_height, age=e_age, timezone=e_zone, theme=e_theme,
+                             bmr=b, tdee=t, target=g, macros=m))
+            st.rerun()
+
+
+def s_kids(ctx):
+    import kids_page
+    tr, root = ctx["tr"], ctx["root"]
+    kids_col = root.collection("kids")
+    kid_docs = {d.id: d.to_dict() for d in kids_col.stream()}
+    if "view_next" in st.session_state:
+        st.session_state.kid_sel = st.session_state.pop("view_next")
+    sel = st.session_state.get("kid_sel")
+    if sel and (sel == "add" or sel in kid_docs):
+        st.html(ui.css("kids"))
+        if st.button(tr("‹ 返回", "‹ Volver"), key="kid_back"):
+            st.session_state.kid_sel = None
+            st.rerun()
+        if sel == "add":
+            kids_page.add_form(kids_col, tr, ctx["today"])
+        else:
+            kids_page.render(sel, kid_docs[sel], kids_col, tr, ctx["lang"] == "es", ctx["today"])
+        return
+    back(tr, tr("孩子", "Niños"))
+    st.caption(tr("孩子页面不显示热量，也不做减重；按年龄段给出一般建议。", "Las páginas de niños no muestran calorías ni metas de peso."))
+    with st.container(key="melist"):
+        for k in sorted(kid_docs, key=lambda k: kid_docs[k].get("created", "")):
+            if st.button(kid_docs[k].get("name", "?"), key="kid_" + k, use_container_width=True):
+                st.session_state.kid_sel = k
+                st.rerun()
+        if st.button(tr("＋ 添加孩子", "＋ Añadir niño/a"), key="kid_add", use_container_width=True):
+            st.session_state.kid_sel = "add"
+            st.rerun()
+
+
+def s_backup(ctx):
+    import backup
+    tr, root, me = ctx["tr"], ctx["root"], ctx["me"]
+    back(tr, tr("数据备份与恢复", "Copia de seguridad"))
+    st.caption(tr("把你的资料、饮食和体重记录、孩子的记录、每周方案下载成一个文件，换手机或出问题时可以恢复。",
+                  "Descarga tu perfil y todos tus registros en un archivo para restaurarlos si cambias de teléfono o algo falla."))
+    if st.button(tr("准备备份文件", "Preparar copia"), key="prep_backup", use_container_width=True):
+        st.session_state.backup_raw = backup.export(root, me["email"])
+    if st.session_state.get("backup_raw"):
+        st.download_button(tr("下载备份", "Descargar copia"), st.session_state.backup_raw,
+                           file_name=f"diet-backup-{ctx['today'].isoformat()}.json", mime="application/json",
+                           key="dl_backup", use_container_width=True, type="primary")
+    st.divider()
+    up = st.file_uploader(tr("从备份恢复（只补回缺少的记录，不会覆盖现有记录）", "Restaurar (solo agrega lo que falta, no sobrescribe)"), type=["json"], key="backup_up")
+    if up is not None:
+        try:
+            bdata = backup.load(up.getvalue().decode("utf-8"))
+        except Exception:
+            st.warning(tr("这个文件不是本 App 的备份文件。", "Este archivo no es una copia de esta app."))
+            return
+        names = {"entries": tr("饮食记录", "comidas"), "weights": tr("体重", "peso"), "checks": tr("打卡", "controles"),
+                 "plans": tr("每周方案", "planes"), "kids": tr("孩子档案", "niños")}
+        cnt = backup.summary(bdata)
+        st.write(tr(f"备份时间：{bdata.get('exported_at', '')[:16].replace('T', ' ')}", f"Fecha: {bdata.get('exported_at', '')[:16].replace('T', ' ')}")
+                 + " · " + "、".join(f"{names.get(k, k)} {v}" for k, v in cnt.items()))
+        if bdata.get("email") and bdata["email"] != me["email"]:
+            st.info(tr(f"注意：这是 {bdata['email']} 的备份，会恢复到当前账号。", f"Ojo: es la copia de {bdata['email']}; se restaurará en esta cuenta."))
+        if st.button(tr("确认恢复", "Restaurar"), key="do_restore", type="primary", use_container_width=True):
+            r_ = backup.restore(root, bdata)
+            st.success(tr(f"恢复完成：补回 {r_['added']} 条，已存在跳过 {r_['skipped']} 条。", f"Listo: {r_['added']} agregados, {r_['skipped']} ya existían."))
+
+
+def s_lang(ctx):
+    tr = ctx["tr"]
+    back(tr, tr("语言", "Idioma"))
+    ctx["language_picker"](compact=True)
+
+
+def s_about(ctx):
+    tr = ctx["tr"]
+    back(tr, tr("关于、数据来源与隐私", "Acerca de, datos y privacidad"))
+    st.markdown(tr(
+        "- **营养数据**：美国农业部 USDA FoodData Central / SR28（公共领域）；少数本地食物为近似值。\n"
+        "- **AI 估算**：描述和照片只在你点“AI 估算”时发给 AI 服务，结果是估算，可以修改。\n"
+        "- **你的数据**：只有你自己能看到；可在“数据备份与恢复”里随时下载。\n"
+        "- **健康提示**：本 App 提供一般饮食建议，不能代替医生或营养师；有疾病、怀孕或特殊情况请遵医嘱。",
+        "- **Datos nutricionales**: USDA FoodData Central / SR28 (dominio público); algunos alimentos locales son aproximados.\n"
+        "- **IA**: la descripción y las fotos se envían solo cuando pulsas «Estimar con IA»; el resultado es una estimación editable.\n"
+        "- **Tus datos**: solo los ves tú; puedes descargarlos en «Copia de seguridad».\n"
+        "- **Salud**: son recomendaciones generales y no reemplazan a un médico o nutricionista."))
+
+
+def s_admin(ctx):
+    tr = ctx["tr"]
+    back(tr, tr("管理后台", "Administración"))
+    ctx["admin_panel"]()
+
+
+SUBS = dict(profile=s_profile, kids=s_kids, backup=s_backup, lang=s_lang, about=s_about, admin=s_admin, prefs=s_profile)
