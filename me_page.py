@@ -43,6 +43,30 @@ def back(tr, title):
     st.html(ui.head(title))
 
 
+def display_name(profile, email):
+    value = profile.get("nickname")
+    if isinstance(value, str) and 0 < len(value.strip()) <= 24:
+        return value.strip()
+    return email.split("@")[0]
+
+
+def edit_name(root, profile, tr):
+    if st.session_state.pop("name_saved",False):
+        st.success(tr("昵称已更新。","Nombre actualizado."))
+    with st.popover(tr("✎ 修改昵称","✎ Editar nombre"),use_container_width=True):
+        st.caption(tr("仅更改显示名称。留空保存可恢复默认昵称。","Solo cambia tu nombre visible. Dejalo vacío para volver al original."))
+        with st.form("nickname_form"):
+            value = st.text_input(tr("昵称","Nombre"),value=profile.get("nickname") or "",max_chars=24)
+            if st.form_submit_button(tr("保存昵称","Guardar nombre"),type="primary"):
+                clean = value.strip()
+                if len(clean)>24 or (clean and not clean.isprintable()):
+                    st.warning(tr("请使用 24 字以内的可见字符。","Usá hasta 24 caracteres visibles."))
+                else:
+                    root.update({"nickname":clean})
+                    st.session_state.name_saved=True
+                    st.rerun()
+
+
 def render(ctx):
     tr, T, profile, me = ctx["tr"], ctx["T"], ctx["profile"], ctx["me"]
     sub = st.session_state.get("me_sub")
@@ -59,12 +83,13 @@ def render(ctx):
     w = profile.get("weight")
     st.html(ui.head(tr("我的", "Perfil")) + f'''<div class="hcard" style="display:flex;flex-direction:column;gap:14px">
       <div style="display:flex;gap:14px;align-items:center"><div style="width:60px;height:60px;border-radius:50%;background:var(--tsoft);display:flex;align-items:center;justify-content:center;flex:none">{avatar}</div>
-        <div style="min-width:0"><div style="display:flex;gap:8px;align-items:center"><b style="font-size:1.1rem;overflow-wrap:anywhere;min-width:0">{companions.escape(me["email"].split("@")[0])}</b>{badge}</div>
+        <div style="min-width:0"><div style="display:flex;gap:8px;align-items:center"><b style="font-size:1.1rem;overflow-wrap:anywhere;min-width:0">{companions.escape(display_name(profile,me["email"]))}</b>{badge}</div>
         <div style="font-size:.8rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis">{companions.escape(me["email"])}</div></div></div>
       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center">
         <div><b class="num" style="font-size:1.05rem">{w}</b><br><small class="muted">{tr("体重 kg", "Peso kg")}</small></div>
         <div style="border-left:1px solid var(--line);border-right:1px solid var(--line)"><b class="num" style="font-size:1.05rem">{profile.get("target", 0):,}</b><br><small class="muted">{tr("每日预算", "Meta diaria")}</small></div>
         <div><b class="num" style="font-size:1.05rem">{(profile.get("macros") or {}).get("protein", 0)} g</b><br><small class="muted">{tr("蛋白质目标", "Proteína")}</small></div></div></div>''')
+    edit_name(ctx["root"], profile, tr)
     rows1 = [("profile", tr(f"目标与身体数据 · {tr(goal, OPT.get(goal, goal))}", f"Objetivo y datos · {OPT.get(goal, goal)}")),
              ("prefs", tr("口味与忌口", "Gustos y restricciones")),
              ("kids", tr("孩子", "Niños"))]

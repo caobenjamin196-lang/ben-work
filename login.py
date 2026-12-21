@@ -139,7 +139,7 @@ def gate(db, settings):
     if found:
         current = role(found["email"], settings)
         if current != "admin" or found.get("email_verified") is True:
-            account = dict(uid=found["uid"], email=found["email"], token=token, role=current)
+            account = dict(uid=found["uid"], email=found["email"], token=token, role=current, email_verified=found.get("email_verified") is True)
             st.session_state.account = account
             if st.session_state.pop("set_cookie", False):
                 write_cookie(token, SESSION_DAYS * 86400)

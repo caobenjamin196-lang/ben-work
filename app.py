@@ -36,7 +36,7 @@ selected_user = me["email"].split("@")[0]
 from themes import THEMES, USER_THEMES, pick, segment, AUTO
 import nutrition, sys
 import ui
-from me_page import ACT_LABEL, act_note as _act_note
+from me_page import display_name, ACT_LABEL, act_note as _act_note
 def act_note():
     _act_note(tr)
 def _reload_data_modules():
@@ -135,18 +135,8 @@ is_admin = me["role"] == "admin"
 # 管理员在软件里添加的受邀邮箱
 access_doc = db.collection("config").document("access")
 invited = set((access_doc.get().to_dict() or {}).get("emails", []))
-if me["role"] is None and me["email"] in invited:
-    me["role"] = "user"
-if me["role"] is None:
-    draw_header("light")
-    st.info(tr("账号已验证，等待管理员开通。请把你的注册邮箱告诉管理员。",
-               "Cuenta verificada. Falta que un administrador la habilite; envíale tu correo."))
-    st.code(me["email"])
-    if st.button(tr("刷新开通状态", "Actualizar acceso"),type="primary"):
-        st.rerun()
-    if st.button(tr("退出并切换账号", "Cerrar sesión y cambiar cuenta")):
-        sign_out(db)
-    st.stop()
+import access_review
+access_review.admit(db, me, invited, tr, sign_out, draw_header)
 if st.session_state.get("owner")!=uid:
     for k in [k for k in st.session_state if k not in ("account","lang","lang_picker","set_cookie")]:
         del st.session_state[k]
@@ -278,6 +268,8 @@ def admin_panel():
     if me.get("role") != "admin":
         st.stop()
     from auth import clean_email, AuthError
+    access_review.panel(db, me, invited, st.secrets, tr)
+    st.caption(tr("下方为旧邀请名单。已单独批准的用户请在上方暂停权限。","Lista anterior. Suspendé los accesos aprobados desde el panel superior."))
     fixed = sorted({e.lower() for e in st.secrets.get("ALLOWED_EMAILS", [])} | {e.lower() for e in st.secrets.get("ADMIN_EMAILS", [])})
     st.caption(tr("Secrets 里设置的邮箱（只读）：","Correos definidos en Secrets (solo lectura): ")+(", ".join(fixed) or "—"))
     for e in sorted(invited):
@@ -376,7 +368,8 @@ if page in ("today","rec"):
         avatar=companions.image(th_key,is_admin,tr)
         wd=ui.WEEKDAYS[today_date.weekday()]
         sub=tr(f"{today_date.month}月{today_date.day}日 · 周{wd[0]}", f"{today_date.day}/{today_date.month}")
-        title=(tr("今天练什么？", "¿Qué entrenas hoy?") if th_key=="power" else f"{greet}，{selected_user}" if ctx["lang"]!="es" else f"{greet}, {selected_user}")
+        nickname=display_name(profile,me["email"])
+        title=tr(f"{nickname}，今天练什么？", f"{nickname}, ¿qué entrenas hoy?") if th_key=="power" else tr(f"{greet}，{nickname}",f"{greet}, {nickname}")
         st.html(ui.head(title, sub, avatar))
     chosen=ui.week_strip(today_date, tr, day_key)
 else:
