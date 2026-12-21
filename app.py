@@ -223,7 +223,7 @@ if profile is None:
     st.stop()
 u_data=profile
 th_key=pick(profile, is_admin)
-st.set_page_config(page_icon="static/"+companions.path(th_key,is_admin))
+st.set_page_config(page_icon="static/"+companions.path(companions.chosen(th_key,profile),is_admin))
 TH=THEMES[th_key]
 draw_header(th_key)
 if "imported_msg" in st.session_state:
@@ -365,7 +365,7 @@ day_key="daysel"
 if page in ("today","rec"):
     if page=="today":
         greet=ui.greeting(tr, hour)
-        avatar=companions.image(th_key,is_admin,tr)
+        avatar=companions.image(companions.chosen(th_key,profile),is_admin,tr)
         wd=ui.WEEKDAYS[today_date.weekday()]
         sub=tr(f"{today_date.month}月{today_date.day}日 · 周{wd[0]}", f"{today_date.day}/{today_date.month}")
         nickname=display_name(profile,me["email"])

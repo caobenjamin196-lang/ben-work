@@ -117,7 +117,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
         return W.merge_days(old, fresh, dates, occupied, prefs)
 
     title = [tr("本周计划","Esta semana"), tr("下周计划","Próxima semana"), tr("上周计划","Semana anterior")][offset]
-    st.html(ui.head(title, f"{start:%m/%d} – {end:%m/%d}", companions.image(th_key,admin,tr)))
+    st.html(ui.head(title, f"{start:%m/%d} – {end:%m/%d}", companions.image(companions.chosen(th_key,profile),admin,tr)))
     with st.container(horizontal=True):
         for k, name in [(-1,tr("上周","Anterior")), (0,tr("今天","Hoy")), (1,tr("下周","Próxima"))]:
             if st.button(name, key=f"week{k}", type="primary" if offset==k else "secondary"):
@@ -136,7 +136,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
     days = saved["days"]
     completed = [sum((d["date"], k) in occupied for k in d["meals"]) for d in days]
     count = sum(len(d["meals"]) for d in days)
-    buddy = tr(*companions.NAMES[companions.identity(th_key,admin)])
+    buddy = tr(*companions.NAMES[companions.identity(companions.chosen(th_key,profile),admin)])
     if offset == 0:
         message = tr("今天的餐食都记好啦！","¡Ya registraste todas las comidas de hoy!") if completed[today.weekday()] and completed[today.weekday()]==len(days[today.weekday()]["meals"]) else tr("吃了多少就记多少，临时换菜也可以。","Registrá lo que comiste, aunque cambies de plato.")
         st.caption(buddy+" · "+message)
@@ -347,7 +347,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
                     box = st.empty()
                     with box:
                         st.html(loader.html(th_key, [tr("读取你的画像", "Leyendo tu perfil"), tr("分析本周搭配", "Analizando el plan"),
-                                                     tr("对照你的需求", "Comparando con tus necesidades"), tr("写讲解", "Escribiendo")],admin=admin))
+                                                     tr("对照你的需求", "Comparando con tus necesidades"), tr("写讲解", "Escribiendo")],admin=admin,profile=profile))
                     try:
                         ai["spend"]()
                         week = W.week_stats(days)

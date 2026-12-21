@@ -14,9 +14,10 @@ MOTION = {
 
 
 
-def html(th_key, steps, step_seconds=1.6, admin=False):
+def html(th_key, steps, step_seconds=1.6, admin=False, profile=None):
     t = THEMES.get(th_key, THEMES["light"])
-    hero = companions.path(th_key,admin,eating=True)
+    avatar = companions.identity(companions.chosen(th_key,profile),admin)
+    hero = companions.path(avatar,admin,eating=True)
     n = len(steps)
     cycle = step_seconds * n
     # each step lights up in turn and then stays ticked
@@ -38,7 +39,7 @@ def html(th_key, steps, step_seconds=1.6, admin=False):
     @keyframes run {{ from {{ width: 4% }} to {{ width: 92% }} }}
     .think {{ background:#fff; border-radius:20px; padding:16px 18px; box-shadow:0 4px 20px rgba(15,23,42,.08); border:1.5px solid {t["soft"]}; }}
     .think .row {{ display:flex; align-items:center; gap:16px; }}
-    .think .hero {{ width:64px; height:64px; background:{t["soft"]}; border-radius:20px; padding:8px; animation:{MOTION.get(th_key, MOTION["light"])}; transform-origin:50% 85%; }}
+    .think .hero {{ width:64px; height:64px; background:{t["soft"]}; border-radius:20px; padding:8px; animation:{MOTION.get(avatar, MOTION["light"])}; transform-origin:50% 85%; }}
     .think ul {{ list-style:none; margin:0; padding:0; display:grid; gap:4px; font-size:.86rem; }}
     .think li {{ color:#94a3b8; opacity:.6; animation:on .3s ease forwards; animation-play-state:running; }}
     .think li b {{ display:inline-block; width:1.2em; color:{t["main"]}; opacity:0; animation:tick .2s ease forwards; }}

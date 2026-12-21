@@ -41,7 +41,7 @@ def default_kind(hour):
 def render(ctx, d):
     tr, th_key, entries, profile = ctx["tr"], ctx["th_key"], ctx["entries"], ctx["profile"]
     day, cfg, left, limit = ctx["day"], ctx["cfg"], ctx["ai_left"](), ctx["ai_limit"]
-    st.html(ui.head(tr("记一笔", "Registrar"), tr(f"记到 {day[5:].replace('-', '/')}", f"Para el {day[8:]}/{day[5:7]}"), companions.image(ctx["th_key"],ctx["me"]["role"]=="admin",tr)))
+    st.html(ui.head(tr("记一笔", "Registrar"), tr(f"记到 {day[5:].replace('-', '/')}", f"Para el {day[8:]}/{day[5:7]}"), companions.image(companions.chosen(ctx["th_key"],profile),ctx["me"]["role"]=="admin",tr)))
     kinds = {k: tr(*v) for k, v in KINDS.items()}
     if "rec_kind" in st.session_state:
         st.session_state.kind = st.session_state.pop("rec_kind")
@@ -125,7 +125,7 @@ def estimate(ctx, info, photos, ex, scope):
             ([tr("看照片", "Mirando la foto")] if photos else []) + [tr("识别食物", "Reconociendo alimentos"), tr("拆分配料和克数", "Separando ingredientes y gramos"),
                                                                tr("查 USDA 标准营养库", "Consultando la base del USDA"), tr("计算热量和营养", "Calculando energía y nutrientes")]
         with loading:
-            st.html(loader.html(th_key, steps, admin=ctx["me"]["role"]=="admin"))
+            st.html(loader.html(th_key, steps, admin=ctx["me"]["role"]=="admin", profile=profile))
         ctx["ai_spend"]()
         lang = st.session_state.get("lang", "zh")
         meta = {}

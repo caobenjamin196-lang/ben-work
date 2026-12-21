@@ -60,3 +60,30 @@ class CompanionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 backup.restore(root, {"profile":{"name":"test"}, "collections":group})
             self.assertFalse(root.mock_calls)
+
+
+class PersonalizationTests(unittest.TestCase):
+    def test_avatar_rules(self):
+        for setting in ("auto","dog","../bad",None,[]):
+            self.assertEqual(c.chosen("light",dict(avatar=setting)),"light")
+        for key in c.OPTIONS:
+            profile = dict(avatar=key)
+            self.assertEqual(c.chosen("power",profile),key)
+            self.assertIn(c.path(key),loader.html("light",["ok"],profile=profile))
+            self.assertIn("doudou_eat",loader.html("light",["ok"],profile=profile,admin=True))
+
+    def test_picker(self):
+        from streamlit.testing.v1 import AppTest
+        app=AppTest.from_string("""
+import streamlit as st
+from me_page import avatar_picker
+class Root:
+    def update(self,data):
+        st.session_state.changes=data
+avatar_picker(Root(),st.session_state.get("changes",{}),"light",lambda a,b:a)
+""").run()
+        self.assertEqual(len(app.button),6)
+        for key in ("power","auto"):
+            app.button(key="avatar_"+key).click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.session_state.changes,{"avatar":key})

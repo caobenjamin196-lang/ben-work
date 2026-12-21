@@ -67,6 +67,27 @@ def edit_name(root, profile, tr):
                     st.rerun()
 
 
+def avatar_picker(root, profile, theme, tr):
+    current = profile.get("avatar")
+    current = current if current in companions.OPTIONS else "auto"
+    with st.container(border=True,key="card_avatars"):
+        st.caption(tr("点选即保存。固定头像不会改变饮食目标和界面。","Tocá para guardar. El avatar no cambia tus metas ni tu tema."))
+        choices = ("auto", *companions.OPTIONS)
+        for start in (0,3):
+            with st.container(horizontal=True):
+                for key in choices[start:start+3]:
+                    with st.container():
+                        visual = theme if key=="auto" else key
+                        name = tr("跟随主题","Automático") if key=="auto" else tr(*companions.NAMES[key])
+                        st.html('<div style="display:grid;place-items:center">'+companions.image(visual,False,tr,68)+'</div>')
+                        if st.button(("✓ " if key==current else "")+name,key="avatar_"+key,
+                                     type="primary" if key==current else "secondary",use_container_width=True):
+                            root.update({"avatar":key})
+                            st.session_state.avatar_open=False
+                            st.session_state.avatar_saved=True
+                            st.rerun()
+
+
 def render(ctx):
     tr, T, profile, me = ctx["tr"], ctx["T"], ctx["profile"], ctx["me"]
     sub = st.session_state.get("me_sub")
@@ -77,7 +98,7 @@ def render(ctx):
     if sub:
         return SUBS[sub](ctx)
     goal = profile.get("goal", "减脂")
-    avatar = companions.image(ctx["th_key"], me["role"]=="admin", tr, 56)
+    avatar = companions.image(companions.chosen(ctx["th_key"],profile), me["role"]=="admin", tr, 56)
     badge = (f'<span style="font-size:.72rem;font-weight:600;color:{T["dark"] if not T.get("night") else T["main"]};background:{T["soft"]};border-radius:999px;padding:2px 8px">'
              f'{tr(T["zh"], T["es"])}</span>')
     w = profile.get("weight")
@@ -89,7 +110,15 @@ def render(ctx):
         <div><b class="num" style="font-size:1.05rem">{w}</b><br><small class="muted">{tr("体重 kg", "Peso kg")}</small></div>
         <div style="border-left:1px solid var(--line);border-right:1px solid var(--line)"><b class="num" style="font-size:1.05rem">{profile.get("target", 0):,}</b><br><small class="muted">{tr("每日预算", "Meta diaria")}</small></div>
         <div><b class="num" style="font-size:1.05rem">{(profile.get("macros") or {}).get("protein", 0)} g</b><br><small class="muted">{tr("蛋白质目标", "Proteína")}</small></div></div></div>''')
-    edit_name(ctx["root"], profile, tr)
+    with st.container(horizontal=True):
+        edit_name(ctx["root"], profile, tr)
+        if me["role"] != "admin":
+            if st.button(tr("更换头像","Cambiar avatar"),key="edit_avatar",use_container_width=True):
+                st.session_state.avatar_open = not st.session_state.get("avatar_open",False)
+    if me["role"] != "admin" and st.session_state.get("avatar_open"):
+        avatar_picker(ctx["root"],profile,ctx["th_key"],tr)
+    if st.session_state.pop("avatar_saved",False):
+        st.success(tr("头像已更新。","Avatar actualizado."))
     rows1 = [("profile", tr(f"目标与身体数据 · {tr(goal, OPT.get(goal, goal))}", f"Objetivo y datos · {OPT.get(goal, goal)}")),
              ("prefs", tr("口味与忌口", "Gustos y restricciones")),
              ("kids", tr("孩子", "Niños"))]
