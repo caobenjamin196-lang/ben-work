@@ -229,3 +229,33 @@ def greeting(tr, hour):
     if hour < 18:
         return tr("下午好", "Buenas tardes")
     return tr("晚上好", "Buenas noches")
+
+
+def refresh_control(tr):
+    import streamlit as st
+    st.button(tr("↻ 刷新数据 · 也可在顶部下拉", "↻ Actualizar · o deslizá hacia abajo al inicio"),
+              key="sync_data", type="tertiary")
+    st.html("""<style>[data-testid="stMain"]{overscroll-behavior-y:contain}</style>
+    <script>
+    (() => {
+      if (window.nutritionPull) window.nutritionPull.abort();
+      const ctrl = window.nutritionPull = new AbortController();
+      const opts = {passive:true, signal:ctrl.signal};
+      let start;
+      const top = () => window.scrollY <= 0 &&
+        (document.querySelector('[data-testid="stMain"]')?.scrollTop || 0) <= 0;
+      document.addEventListener('touchstart', e => {
+        start = top() && e.touches.length === 1 &&
+          !e.target.closest('input,textarea,select,[role="dialog"],[role="slider"],canvas')
+          ? e.touches[0] : null;
+      }, opts);
+      document.addEventListener('touchcancel', () => start=null, opts);
+      document.addEventListener('touchend', e => {
+        const from=start, to=e.changedTouches[0];
+        start=null;
+        if (!from || !to || !top() || to.clientY-from.clientY<85 ||
+            Math.abs(to.clientX-from.clientX)>50) return;
+        document.querySelector('.st-key-sync_data button:not(:disabled)')?.click();
+      }, opts);
+    })();
+    </script>""", unsafe_allow_javascript=True)

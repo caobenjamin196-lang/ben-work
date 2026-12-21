@@ -3,6 +3,7 @@ import datetime as dt
 
 import streamlit as st
 
+from hydration import GOAL_ML, water_ml, estimated
 import nutrition as N
 import ui
 from core import MEALS, FIELDS
@@ -195,9 +196,9 @@ def m_variety(ctx, d):
 def m_checks(ctx, d):
     tr, T, root, day = ctx["tr"], ctx["T"], ctx["root"], ctx["day"]
     doc = root.collection("checks").document(day)
-    saved = doc.get().to_dict() or {}
+    saved = ctx["day_checks"] if "day_checks" in ctx else (doc.get().to_dict() or {})
     items = set(saved.get("items", []))
-    water = int(saved.get("water", 0))
+    water = water_ml(saved) or 0
     protein_ok = d["p"] >= 0.8 * (ctx["macros"]["protein"] or 1)
     dairy_ok = "dairy" in items or "dairy" in d["groups"] or any(k.startswith("tofu") or k == "soy_milk" for r in d["rows"].values() for k in r.get("keys", []))
     veg_ok = "veg" in items or ("veg" in d["groups"] and "fruit" in d["groups"])
@@ -208,24 +209,17 @@ def m_checks(ctx, d):
         f'<div style="background:var(--card);border-radius:22px;padding:16px;border:2px solid {T["main"] if ok else "#E7E5E4"};display:flex;flex-direction:column;gap:8px">'
         f'<div class="{"anim-pop" if ok else ""}" style="width:34px;height:34px;border-radius:50%;{"background:" + T["main"] if ok else "border:2px dashed #A8A29E"};display:flex;align-items:center;justify-content:center;color:#fff">{ui.icon("check") if ok else ""}</div>'
         f'<b style="font-size:1.2rem">{lab}</b><span style="font-size:1rem;color:var(--muted)">{note}</span></div>' for _, lab, ok, note in tiles)
-    html += (f'<div style="background:var(--card);border-radius:22px;padding:16px;border:2px solid {T["main"] if water >= 8 else "#E7E5E4"};display:flex;flex-direction:column;gap:8px">'
-             f'<b class="num" style="font-size:1.7rem;line-height:34px">{water} / 8</b><b style="font-size:1.2rem">{tr("喝水", "Agua")}</b><span style="font-size:1rem;color:var(--muted)">{tr("杯", "vasos")}</span></div>')
-    done = protein_ok + dairy_ok + veg_ok + (water >= 8)
+    html += (f'<div style="background:var(--card);border-radius:22px;padding:16px;border:2px solid {T["main"] if water >= GOAL_ML else "#E7E5E4"};display:flex;flex-direction:column;gap:8px">'
+             f'<b class="num" style="font-size:1.7rem;line-height:34px">{water}</b><b style="font-size:1.2rem">{tr("喝水", "Agua")}</b><span style="font-size:1rem;color:var(--muted)">mL</span></div>')
+    done = protein_ok + dairy_ok + veg_ok + (water >= GOAL_ML)
     st.html(f'<div style="font-size:1.35rem;font-weight:650;margin:.2rem 0 .6rem">{tr("今天吃得很好！", "¡Hoy comiste muy bien!") if done == 4 else tr("今天吃好了吗？", "¿Comiste bien hoy?")}</div>'
             f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">{html}</div>')
-    c1, c2, c3 = st.columns(3)
-    if c1.button(tr("喝了一杯水", "Un vaso de agua"), key="water+" + day, use_container_width=True, type="primary"):
-        doc.set(dict(saved, water=min(water + 1, 12)))
-        st.rerun()
-    if c2.button(tr("少记一杯", "Quitar un vaso"), key="water-" + day, use_container_width=True, disabled=water == 0):
-        doc.set(dict(saved, water=max(water - 1, 0)))
-        st.rerun()
     manual = {"dairy": tr("喝了奶/吃了豆制品", "Tomé lácteos/soja"), "veg": tr("吃了蔬菜水果", "Comí frutas y verduras")}
-    with c3.popover(tr("手动打勾", "Marcar"), use_container_width=True):
+    with st.popover(tr("手动打勾", "Marcar"), use_container_width=True):
         picked = st.pills(tr("没拍照记录的，可以在这里打勾", "Si no lo registraste, márcalo aquí"), list(manual), format_func=manual.get,
                           selection_mode="multi", default=[k for k in items if k in manual], key="checks" + day)
         if sorted(picked) != sorted(k for k in items if k in manual):
-            doc.set(dict(saved, items=sorted(picked)))
+            doc.set({"items": sorted(picked)}, merge=True)
             st.rerun()
 
 
@@ -376,8 +370,15 @@ MODULES = dict(ring=m_ring, protein=m_protein, permeal=m_permeal, sources=m_sour
 def render(ctx, d):
     from trends_page import quick_log
     day = ctx["day"]
-    weight = (ctx["weights"].document(day).get().to_dict() or {}).get("kg")
-    water = (ctx["root"].collection("checks").document(day).get().to_dict() or {}).get("water")
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pending = pool.submit(ctx["weights"].document(day).get)
+        checks = ctx["root"].collection("checks").document(day).get().to_dict() or {}
+        weight = (pending.result().to_dict() or {}).get("kg")
+    ctx["day_checks"] = checks
+    water = water_ml(checks)
+    if estimated(checks):
+        st.caption(ctx["tr"]("旧饮水记录按每杯 250 mL 估算，可修改总量。","Registro estimado a 250 mL por vaso. Podés editar el total."))
     quick_log(ctx, dt.date.fromisoformat(day), dict(weight=weight, water=water))
     theme,tr=ctx["th_key"],ctx["tr"]
     modules=THEMES[theme].get("home") or ["ring","meals","next"]

@@ -48,7 +48,7 @@ class TrendTests(unittest.TestCase):
         ctx["db"].batch.return_value.update.assert_not_called()
         ctx["db"].batch.return_value.commit.assert_called_once()
         save_measure(ctx,"water","2026-12-19",0)
-        ctx["root"].collection.return_value.document.return_value.set.assert_called_once_with({"water":0},merge=True)
+        ctx["root"].collection.return_value.document.return_value.set.assert_called_once_with({"water_ml":0},merge=True)
 
     def test_quick_log(self):
         from streamlit.testing.v1 import AppTest

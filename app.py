@@ -321,6 +321,7 @@ def admin_panel():
 
 # ================= 导航 =================
 page = ui.nav(tr)
+ui.refresh_control(tr)
 import zoneinfo
 hour = datetime.datetime.now(zoneinfo.ZoneInfo(zone)).hour if zone else 12
 ctx = dict(db=db, root=root, entries=entries, weights=weights, profile=profile, me=me, tr=tr, th_key=th_key, T=TH,

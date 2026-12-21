@@ -1,6 +1,7 @@
 """Trends: weight curve and entry, last 7 days of energy and protein, AI review."""
 import datetime as dt
 import json
+from hydration import water_ml, GOAL_ML, estimated
 
 import streamlit as st
 import companions
@@ -24,7 +25,7 @@ LABEL = {
     "burned": ("运动消耗", "Ejercicio", "kcal"), "protein": ("蛋白质", "Proteína", "g"),
     "carbs": ("碳水", "Carbohidratos", "g"), "fat": ("脂肪", "Grasas", "g"),
     "plate": ("餐盘覆盖", "Grupos", "/5"), "variety": ("食材种类", "Variedad", ""),
-    "water": ("饮水", "Agua", ""), "checks": ("每日打卡", "Hábitos", "/4"),
+    "water": ("饮水", "Agua", "mL"), "checks": ("每日打卡", "Hábitos", "/4"),
 }
 
 
@@ -54,13 +55,13 @@ def daily(rows, weights, checks, protein_goal):
         if keys:
             d["variety"] = len(keys)
         check = checks.get(day,{})
-        if "water" in check:
-            d["water"] = check["water"]
+        if water_ml(check) is not None:
+            d["water"] = water_ml(check)
         if check or "protein" in d:
             items = check.get("items",[])
             flags = [d.get("protein",0)>=.8*(protein_goal or 1),
                      "dairy" in items or "dairy" in groups or any(k.startswith("tofu") or k=="soy_milk" for k in keys),
-                     "veg" in items or {"veg","fruit"}<=groups, d.get("water",0)>=8]
+                     "veg" in items or {"veg","fruit"}<=groups, d.get("water",0)>=GOAL_ML]
             d["checks"] = sum(flags)
             d["flags"] = flags
     return result
@@ -76,7 +77,7 @@ def gaps(data, dates, field):
 def save_measure(ctx, field, day, value):
     root = ctx["root"]
     if field=="water":
-        root.collection("checks").document(day).set({"water":value},merge=True)
+        root.collection("checks").document(day).set({"water_ml":value},merge=True)
         return
     batch = ctx["db"].batch()
     if day == ctx["today"].isoformat():
@@ -108,7 +109,7 @@ def quick_log(ctx, day, values):
     with st.container(border=True, key="card_quick_measure"):
         st.markdown("**"+tr("快捷记录","Registro rápido")+"**　"+(tr("今天","Hoy") if day==ctx["today"] else stamp))
         with st.container(horizontal=True):
-            for field,icon,unit in (("weight","⚖️","kg"),("water","💧",tr("杯","vasos"))):
+            for field,icon,unit in (("weight","⚖️","kg"),("water","💧","mL")):
                 val = values.get(field)
                 if field=="weight":
                     title = tr("＋ 记体重","Anotar peso") if val is None else tr("改体重","Editar peso")
@@ -127,14 +128,17 @@ def quick_log(ctx, day, values):
         val = values.get(field)
         if date!=stamp:
             ref = ctx["weights"] if field=="weight" else ctx["root"].collection("checks")
-            val = (ref.document(date).get().to_dict() or {}).get("kg" if field=="weight" else "water")
+            record = ref.document(date).get().to_dict() or {}
+            val = record.get("kg") if field=="weight" else water_ml(record)
+            if field=="water" and estimated(record):
+                st.caption(tr("旧记录按每杯 250 mL 估算","Estimación de 250 mL por vaso"))
         key = f"quickval_{field}_{date}_{val}"
         with st.form("quickform_"+key):
             if field=="weight":
                 value = st.number_input(tr("体重 kg","Peso kg"),30.,300.,float(val) if val else None,step=.1,key=key)
                 st.caption(tr("今天的体重会更新预算，补填过去只更新历史曲线。","Solo el peso de hoy recalcula tu meta."))
             else:
-                value = st.number_input(tr("当天饮水总杯数","Total de vasos del día"),0,12,val,step=1,key=key)
+                value = st.number_input(tr("当天饮水总量（mL）","Agua total del día (mL)"),0,None,val,step=50,key=key)
             if st.form_submit_button(tr("保存记录","Guardar"),type="primary",use_container_width=True):
                 if value is None:
                     st.warning(tr("请先输入数值。","Ingresá un valor."))
@@ -168,6 +172,8 @@ def dashboard(ctx, pts):
     else:
         checks[dates[-1]] = ctx["root"].collection("checks").document(dates[-1]).get().to_dict() or {}
     pgoal = (ctx["profile"].get("macros") or {}).get("protein",80)
+    if any(estimated(c) for c in checks.values()):
+        st.caption(tr("旧饮水记录按每杯 250 mL 估算。","Se estiman 250 mL por vaso en registros anteriores."))
     data = daily(rows,pts,checks,pgoal)
     with quick_slot:
         quick_log(ctx,today,data.get(dates[-1],{}))
@@ -176,7 +182,7 @@ def dashboard(ctx, pts):
     def fmt(k,v):
         if v is None:
             return "—"
-        unit = tr("杯","vasos") if k=="water" else LABEL[k][2]
+        unit = "mL" if k=="water" else LABEL[k][2]
         return (f"{v:.1f}" if k in ("weight","protein","fat","carbs") else f"{v:.0f}")+" "+unit
 
     def series(k):
@@ -238,7 +244,7 @@ def dashboard(ctx, pts):
             return
         mean = sum(v for _,v in values)/len(values)
         delta = values[-1][1]-values[0][1]
-        caption = tr("记录日均值 ","Promedio registrado ")+f"{mean:.1f} "+(tr("杯","vasos") if active=="water" else LABEL[active][2])
+        caption = tr("记录日均值 ","Promedio registrado ")+f"{mean:.1f} "+("mL" if active=="water" else LABEL[active][2])
         if len(values)>1:
             caption += tr("　·　首末变化 "," · Cambio ")+("+" if delta>0 else "")+fmt(active,delta)
         st.caption(caption)

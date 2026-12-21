@@ -36,10 +36,11 @@ def explain(error):
 
 def write_cookie(value, max_age):
     """Set or clear the session cookie from the browser (Streamlit cannot set cookies server-side)."""
+    lifetime = "" if max_age is None else f"; Max-Age={int(max_age)}"
     st.html(f"""<script>
     (function() {{
       var secure = location.protocol === 'https:' ? '; Secure' : '';
-      var c = '{COOKIE}=' + {json.dumps(value)} + '; Path=/; Max-Age={int(max_age)}; SameSite=Lax' + secure;
+      var c = '{COOKIE}=' + {json.dumps(value)} + '; Path=/{lifetime}; SameSite=Lax' + secure;
       document.cookie = c;
       try {{ window.parent.document.cookie = c; }} catch (e) {{}}
     }})();
@@ -74,7 +75,7 @@ def set_vouched(db, emails):
     db.collection(VOUCH_DOC[0]).document(VOUCH_DOC[1]).set({"emails": sorted({e.lower() for e in emails})})
 
 
-def finish_login(sessions, uid, email, verified):
+def finish_login(sessions, uid, email, verified, remember=False):
     from google.api_core.exceptions import GoogleAPICallError, RetryError
     try:
         token = new_session(sessions, uid, email, email_verified=verified)
@@ -85,6 +86,7 @@ def finish_login(sessions, uid, email, verified):
     st.session_state.pop("pending_verify", None)
     st.session_state.account = dict(uid=uid, email=email, token=token)
     st.session_state.set_cookie = True
+    st.session_state.remember_device = remember
     st.rerun()
 
 
@@ -108,7 +110,7 @@ def verification_panel(key, sessions, locale):
         if check or resend:
             try:
                 if check_verified(key, pending):
-                    finish_login(sessions, pending["uid"], pending["email"], True)
+                    finish_login(sessions, pending["uid"], pending["email"], True, pending.get("remember", False))
                 elif resend:
                     resend_verification(key, pending["token"], locale)
                     pending.pop("error", None)
@@ -142,7 +144,7 @@ def gate(db, settings):
             account = dict(uid=found["uid"], email=found["email"], token=token, role=current, email_verified=found.get("email_verified") is True)
             st.session_state.account = account
             if st.session_state.pop("set_cookie", False):
-                write_cookie(token, SESSION_DAYS * 86400)
+                write_cookie(token, SESSION_DAYS * 86400 if st.session_state.pop("remember_device", False) else None)
             return account
     if prior:
         keep = lang()
@@ -165,8 +167,10 @@ def gate(db, settings):
 
     with tab_in:
         with st.form("sign_in"):
-            email = st.text_input(tr("邮箱", "Correo"), key="in_email")
-            password = st.text_input(tr("密码", "Contraseña"), type="password", key="in_pw")
+            email = st.text_input(tr("邮箱", "Correo"), key="in_email", autocomplete="username")
+            password = st.text_input(tr("密码", "Contraseña"), type="password", key="in_pw", autocomplete="current-password")
+            remember = st.checkbox(tr(f"在此设备保持登录 {SESSION_DAYS} 天", f"Mantener sesión por {SESSION_DAYS} días"), key="remember_login")
+            st.caption(tr("保存账号和密码请使用浏览器的密码管理器。共用设备请勿勾选或保存。","Para guardar correo y contraseña usá el gestor del navegador. Evitalo en equipos compartidos."))
             go = st.form_submit_button(tr("登录", "Entrar"), type="primary")
         if go:
             try:
@@ -178,16 +182,16 @@ def gate(db, settings):
                 if not verified and role(email, settings) != "admin" and email in vouched(db):
                     verified = True
                 if not verified:
-                    st.session_state.pending_verify = dict(uid=uid, email=email, token=id_token)
+                    st.session_state.pending_verify = dict(uid=uid, email=email, token=id_token, remember=remember)
                     st.rerun()
                 else:
-                    finish_login(sessions, uid, email, confirmed)
+                    finish_login(sessions, uid, email, confirmed, remember)
 
     with tab_up:
         with st.form("sign_up"):
             email = st.text_input(tr("邮箱", "Correo"), key="up_email")
-            password = st.text_input(tr(f"密码（至少 {MIN_PASSWORD} 位）", f"Contraseña (mínimo {MIN_PASSWORD})"), type="password", key="up_pw")
-            again = st.text_input(tr("再次输入密码", "Repite la contraseña"), type="password", key="up_pw2")
+            password = st.text_input(tr(f"密码（至少 {MIN_PASSWORD} 位）", f"Contraseña (mínimo {MIN_PASSWORD})"), type="password", key="up_pw", autocomplete="new-password")
+            again = st.text_input(tr("再次输入密码", "Repite la contraseña"), type="password", key="up_pw2", autocomplete="new-password")
             go = st.form_submit_button(tr("注册", "Crear cuenta"), type="primary")
         if go:
             if password != again:
