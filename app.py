@@ -666,7 +666,7 @@ if profile:
     totals=summary(rows.values(),lo,hi)
     consumed,p_sum,c_sum,f_sum=[totals.get(day,{}).get(f,0) for f in FIELDS]
     burned=sum(r.get("burned",0) for r in today.values())
-    remaining=target-consumed
+    remaining=target-consumed+burned
     target_macros = u_data.get('macros', {"protein": 80, "carbs": 150, "fat": 40})
     over = remaining < 0
     metric = TH["metric"]
@@ -683,7 +683,7 @@ if profile:
         big_lab = tr("蛋白质还差 g", "g de proteína por cubrir") if p_left > 0 else tr("蛋白质达标 ✓", "proteína cumplida ✓")
         stats = [("🎯", tr("蛋白质目标","Meta de proteína"), f"{p_goal} g"), ("🍽️", tr("热量剩余","Kcal disponibles"), f"{remaining:.0f}"), ("🏃", tr("运动","Ejercicio"), f"{burned:.0f}")]
     else:
-        pct = min(max(consumed / target, 0), 1) if target > 0 else 0
+        pct = min(max(consumed / (target + burned), 0), 1) if target + burned > 0 else 0
         ring = "#ef4444" if over else TH["main"]
         big_num = f"{abs(remaining):.0f}"
         big_lab = (tr("还能吃","disponibles") if not over else tr("已超出","excedido")) + " kcal"
