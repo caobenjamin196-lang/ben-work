@@ -41,7 +41,27 @@ def load(raw):
     data = json.loads(raw)
     if not isinstance(data, dict) or data.get("app") != "nutrition-diary" or data.get("version") != VERSION:
         raise ValueError("not a backup from this app")
+    _validate(data)
     return data
+
+
+def _validate(data):
+    def check(groups, tree):
+        if not isinstance(groups, dict) or groups.keys() - tree.keys():
+            raise ValueError("unexpected collection")
+        for name, docs in groups.items():
+            if not isinstance(docs, dict):
+                raise ValueError("invalid collection")
+            for key, item in docs.items():
+                if (not isinstance(key, str) or not key or "/" in key or key in (".", "..")
+                        or len(key.encode()) > 1500 or (key.startswith("__") and key.endswith("__"))):
+                    raise ValueError("invalid document ID")
+                if not isinstance(item, dict) or not isinstance(item.get("data"), dict):
+                    raise ValueError("invalid document")
+                check(item.get("sub", {}), tree[name])
+    if data.get("profile") is not None and not isinstance(data["profile"], dict):
+        raise ValueError("invalid profile")
+    check(data.get("collections"), TREE)
 
 
 def _restore_collection(col, docs, tree, stats, name):
@@ -60,6 +80,7 @@ def _restore_collection(col, docs, tree, stats, name):
 
 def restore(root, data):
     """Add records that are missing; existing ones are left untouched. Returns stats."""
+    _validate(data)
     stats = {"added": 0, "skipped": 0, "by": {}, "profile": False}
     if data.get("profile") and not root.get().exists:
         root.set(data["profile"])

@@ -42,7 +42,7 @@ def render(kid_id, kid, kids_col, tr, es, today):
 
     # header card
     stage_name = tr(K.STAGES[stg]["zh"], K.STAGES[stg]["es"]) if stg else tr("超出支持范围", "Fuera de rango")
-    st.html(f'''<div class="kidhead"><img src="app/static/icons/kids_logo.png" alt="">
+    st.html(f'''<div class="kidhead"><img src="app/static/companions/kids.svg" alt="">
       <div><div class="kn">{kid["name"]}</div><div class="ks">{K.age_text(birth, today, es)} · {stage_name}</div></div></div>''')
     if not stg:
         st.info(tr("孩子已超过 10 岁，可以为 TA 单独注册账号使用成人模式。", "Ya tiene más de 10 años: puede usar una cuenta propia."))

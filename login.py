@@ -78,17 +78,25 @@ def gate(db, settings):
     """Return dict(uid, email, role). Stops the script while signed out."""
     sessions = db.collection("sessions")
     key = settings["FIREBASE_WEB_API_KEY"]
-    if "account" not in st.session_state:
-        token = st.context.cookies.get(COOKIE)
-        found = resume(sessions, token) if token else None
-        if found:
-            st.session_state.account = dict(uid=found["uid"], email=found["email"], token=token)
-    account = st.session_state.get("account")
-    if account:
-        if st.session_state.pop("set_cookie", False):
-            write_cookie(account["token"], SESSION_DAYS * 86400)
-        account["role"] = role(account["email"], settings)
-        return account
+    prior = st.session_state.get("account")
+    token = prior.get("token") if prior else st.context.cookies.get(COOKIE)
+    found = resume(sessions, token) if token else None
+    if found and prior and (found["uid"], found["email"]) != (prior.get("uid"), prior.get("email")):
+        found = None
+    if found:
+        current = role(found["email"], settings)
+        if current != "admin" or found.get("email_verified") is True:
+            account = dict(uid=found["uid"], email=found["email"], token=token, role=current)
+            st.session_state.account = account
+            if st.session_state.pop("set_cookie", False):
+                write_cookie(token, SESSION_DAYS * 86400)
+            return account
+    if prior:
+        keep = lang()
+        st.session_state.clear()
+        st.session_state.lang = keep
+    if token:
+        st.session_state.cleared = True
 
     if st.session_state.pop("cleared", False):
         write_cookie("", 0)
@@ -109,13 +117,14 @@ def gate(db, settings):
             except AuthError as e:
                 explain(e)
             else:
-                if not verified and email in vouched(db):
+                confirmed = verified
+                if not verified and role(email, settings) != "admin" and email in vouched(db):
                     verified = True
                 if not verified:
                     st.session_state.unverified = id_token
                     st.info(tr("请先点击验证邮件中的链接，再回来登录。", "Primero abre el enlace del correo de verificación y vuelve a entrar."))
                 else:
-                    token = new_session(sessions, uid, email)
+                    token = new_session(sessions, uid, email, email_verified=confirmed)
                     st.session_state.account = dict(uid=uid, email=email, token=token)
                     st.session_state.set_cookie = True
                     st.rerun()

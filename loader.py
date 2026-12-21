@@ -1,5 +1,6 @@
 """Themed "working on it" animation shown while the AI is busy. Pure CSS, so it keeps moving while Python waits."""
 from themes import THEMES
+import companions
 
 # hero animation per theme
 MOTION = {
@@ -10,12 +11,12 @@ MOTION = {
     "nourish": "glow 2.2s ease-in-out infinite",
     "kids":    "hop 1s ease-in-out infinite",
 }
-HERO = {"dog": "dog_mascot_eat.png"}
 
 
-def html(th_key, steps, step_seconds=1.6):
+
+def html(th_key, steps, step_seconds=1.6, admin=False):
     t = THEMES.get(th_key, THEMES["light"])
-    hero = HERO.get(th_key, f"{th_key}_logo.png")
+    hero = companions.path(th_key,admin,eating=True)
     n = len(steps)
     cycle = step_seconds * n
     # each step lights up in turn and then stays ticked
@@ -48,7 +49,7 @@ def html(th_key, steps, step_seconds=1.6):
     @media (prefers-reduced-motion: reduce) {{ .think .hero, .think .trail img {{ animation:none !important; }} }}
     </style>
     <div class="think" role="status" aria-live="polite">
-      <div class="row"><img class="hero" src="app/static/icons/{hero}" alt=""><ul>{step_html}</ul></div>
+      <div class="row"><img class="hero" src="app/static/{hero}" alt=""><ul>{step_html}</ul></div>
       <div class="trail">{trail}</div>
       <div class="bar"><i></i></div>
     </div>"""

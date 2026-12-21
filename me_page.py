@@ -1,5 +1,6 @@
 """Me page: profile card, grouped list rows, each opening its own sub-view."""
 import streamlit as st
+import companions
 
 import ui
 from themes import THEMES, USER_THEMES, AUTO, segment
@@ -46,18 +47,20 @@ def render(ctx):
     tr, T, profile, me = ctx["tr"], ctx["T"], ctx["profile"], ctx["me"]
     sub = st.session_state.get("me_sub")
     st.html(ROW_CSS)
+    if sub=="admin" and me.get("role")!="admin":
+        st.session_state.me_sub=None
+        sub=None
     if sub:
         return SUBS[sub](ctx)
     goal = profile.get("goal", "减脂")
-    avatar = ('<img src="app/static/doudou/doudou_happy.svg" alt="" style="width:54px;height:54px">' if ctx["th_key"] == "dog"
-              else f'<span style="color:{T["dark"] if not T.get("night") else T["main"]};font-size:1.7rem">{ui.icon("user")}</span>')
+    avatar = companions.image(ctx["th_key"], me["role"]=="admin", tr, 56)
     badge = (f'<span style="font-size:.72rem;font-weight:600;color:{T["dark"] if not T.get("night") else T["main"]};background:{T["soft"]};border-radius:999px;padding:2px 8px">'
              f'{tr(T["zh"], T["es"])}</span>')
     w = profile.get("weight")
     st.html(ui.head(tr("我的", "Perfil")) + f'''<div class="hcard" style="display:flex;flex-direction:column;gap:14px">
       <div style="display:flex;gap:14px;align-items:center"><div style="width:60px;height:60px;border-radius:50%;background:var(--tsoft);display:flex;align-items:center;justify-content:center;flex:none">{avatar}</div>
-        <div style="min-width:0"><div style="display:flex;gap:8px;align-items:center"><b style="font-size:1.1rem">{me["email"].split("@")[0]}</b>{badge}</div>
-        <div style="font-size:.8rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis">{me["email"]}</div></div></div>
+        <div style="min-width:0"><div style="display:flex;gap:8px;align-items:center"><b style="font-size:1.1rem;overflow-wrap:anywhere;min-width:0">{companions.escape(me["email"].split("@")[0])}</b>{badge}</div>
+        <div style="font-size:.8rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis">{companions.escape(me["email"])}</div></div></div>
       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center">
         <div><b class="num" style="font-size:1.05rem">{w}</b><br><small class="muted">{tr("体重 kg", "Peso kg")}</small></div>
         <div style="border-left:1px solid var(--line);border-right:1px solid var(--line)"><b class="num" style="font-size:1.05rem">{profile.get("target", 0):,}</b><br><small class="muted">{tr("每日预算", "Meta diaria")}</small></div>
@@ -108,6 +111,7 @@ def s_profile(ctx):
         theme_opts = [AUTO] + [k for k in USER_THEMES if k != "dog" or is_admin]
         rec = "dog" if is_admin else segment(profile)
         cur = profile.get("theme", AUTO)
+        st.html(companions.gallery(is_admin,tr))
         e_theme = st.selectbox(tr("界面版本", "Versión de la app"), theme_opts, index=theme_opts.index(cur) if cur in theme_opts else 0,
                                format_func=lambda k: tr(f"自动（为你推荐：{THEMES[rec]['zh']}）", f"Automático ({THEMES[rec]['es']})") if k == AUTO else tr(THEMES[k]["zh"], THEMES[k]["es"]))
         if st.form_submit_button(tr("保存资料并重算预算", "Guardar y recalcular"), use_container_width=True):
@@ -200,6 +204,8 @@ def s_about(ctx):
 
 
 def s_admin(ctx):
+    if ctx["me"].get("role") != "admin":
+        return
     tr = ctx["tr"]
     back(tr, tr("管理后台", "Administración"))
     ctx["admin_panel"]()

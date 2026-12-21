@@ -4,6 +4,7 @@ Icons are files under static/ui (see tools/make_ui_icons.py), drawn with CSS mas
 and work inside st.html (which strips inline SVG).
 """
 import datetime as dt
+from html import escape
 
 import streamlit as st
 
@@ -133,10 +134,11 @@ def css(th_key):
 
     /* page head and shared pieces */
     .phead {{ display:flex; justify-content:space-between; align-items:center; gap:12px; margin:.1rem 0 .5rem; }}
+    .phead > div:first-child {{ min-width:0;overflow-wrap:anywhere; }}
     .phead .sub {{ font-size:.82rem; color:var(--muted); }}
     .phead .title {{ font-size:{'1.6rem' if big else '1.4rem'}; font-weight:650; color:var(--ink); line-height:1.25; }}
-    .phead .avatar {{ width:44px; height:44px; border-radius:999px; background:var(--tsoft); display:flex; align-items:center; justify-content:center; flex:none; }}
-    .phead .avatar img {{ width:40px; height:40px; }}
+    .phead .avatar {{ width:54px; height:54px; flex:none; border-radius:999px; background:var(--tsoft); display:flex; align-items:center; justify-content:center; flex:none; }}
+    .phead .avatar img {{ width:52px; height:52px; }}
     .hcard {{ background:var(--card); border-radius:22px; padding:16px 18px; box-shadow:0 6px 24px rgba(15,23,42,{'0' if night else '0.06'}); color:var(--ink); }}
     .hcard .ht {{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px; }}
     .hcard .ht b {{ font-size:{'1.15rem' if big else '1rem'}; font-weight:650; }}
@@ -216,7 +218,7 @@ def week_strip(today, tr, key):
 
 def head(title, sub="", avatar=""):
     av = f'<div class="avatar">{avatar}</div>' if avatar else ""
-    return f'<div class="phead"><div><div class="sub">{sub}</div><div class="title">{title}</div></div>{av}</div>'
+    return f'<div class="phead"><div><div class="sub">{escape(sub)}</div><div class="title">{escape(title)}</div></div>{av}</div>'
 
 
 def greeting(tr, hour):

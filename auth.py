@@ -87,10 +87,10 @@ def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def new_session(sessions, uid, email, now=None):
+def new_session(sessions, uid, email, now=None, *, email_verified=False):
     token = secrets.token_urlsafe(32)
     now = time.time() if now is None else now
-    sessions.document(digest(token)).set(dict(uid=uid, email=email, created=now, expires=now + SESSION_DAYS * 86400))
+    sessions.document(digest(token)).set(dict(uid=uid, email=email, email_verified=email_verified, created=now, expires=now + SESSION_DAYS * 86400))
     return token
 
 
@@ -99,7 +99,7 @@ def resume(sessions, token, now=None):
         return None
     snap = sessions.document(digest(token)).get()
     data = snap.to_dict() if snap.exists else None
-    if not data or not data.get("uid") or data.get("expires", 0) < (time.time() if now is None else now):
+    if not data or not data.get("uid") or data.get("expires", 0) <= (time.time() if now is None else now):
         return None
     return data
 

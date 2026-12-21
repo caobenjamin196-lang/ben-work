@@ -2,6 +2,7 @@
 import datetime as dt
 
 import streamlit as st
+import companions
 
 import dish_photos as P
 import loader
@@ -40,7 +41,7 @@ def _recent(entries, today):
     return summary(rows, lo, hi), eaten
 
 
-def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None):
+def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, admin=False):
     """ai: dict(cfg, ask, left, spend) or None."""
     T = THEMES[th_key]
     es = lang == "es"
@@ -55,7 +56,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None):
     if st.session_state.get("plan_dish"):
         return dish_detail(st.session_state.plan_dish, st.session_state.get("plan_factor", 1.0), st.session_state.get("plan_meal"),
                            entries, profile, th_key, tr, lang, today, photos)
-    st.html(ui.head(tr("本周计划", "Plan de la semana"), f'{start.strftime("%m/%d")} – {(start + dt.timedelta(days=6)).strftime("%m/%d")}'))
+    st.html(ui.head(tr("本周计划", "Plan de la semana"), f'{start.strftime("%m/%d")} – {(start + dt.timedelta(days=6)).strftime("%m/%d")}', companions.image(th_key,admin,tr)))
 
     # ---------- portrait ----------
     avg_k = f'{pt["avg_kcal"]:.0f}' if pt.get("avg_kcal") else "—"
@@ -122,7 +123,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None):
                 box = st.empty()
                 with box:
                     st.html(loader.html(th_key, [tr("读取你的画像", "Leyendo tu perfil"), tr("分析本周搭配", "Analizando el plan"),
-                                                 tr("对照你的需求", "Comparando con tus necesidades"), tr("写讲解", "Escribiendo")]))
+                                                 tr("对照你的需求", "Comparando con tus necesidades"), tr("写讲解", "Escribiendo")],admin=admin))
                 try:
                     ai["spend"]()
                     week = W.week_stats(days)
@@ -139,7 +140,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None):
                     st.rerun()
                 except Exception as e:
                     box.empty()
-                    print(f"AI plan explanation failed: {type(e).__name__}: {str(e)[:120]}", flush=True)
+                    print(f"AI plan explanation failed: {type(e).__name__}", flush=True)
                     st.warning(tr("AI 讲解暂时不可用，请稍后再试。", "La explicación con IA no está disponible ahora."))
         st.caption(tr("以上为一般饮食建议，营养数据来自 USDA；有疾病或特殊情况请遵医嘱。",
                       "Sugerencias generales; datos nutricionales del USDA. Ante enfermedades o situaciones especiales, sigue a tu médico."))

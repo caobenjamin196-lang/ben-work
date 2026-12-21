@@ -1,11 +1,12 @@
 import streamlit as st
+import companions
 import json
 import datetime
 from PIL import Image
 import firebase_admin
 from firebase_admin import credentials, firestore
 # ================= 页面配置 =================
-st.set_page_config(page_title="饮食日记 · Diario de comidas", page_icon="static/doudou/doudou_happy.svg", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="饮食日记 · Diario de comidas", page_icon="static/companions/balance.svg", layout="wide", initial_sidebar_state="collapsed")
 from core import local_day,month,legacy_days,summary,validate,ask,MEALS,FIELDS
 import io
 from streamlit.errors import StreamlitSecretNotFoundError
@@ -48,12 +49,12 @@ def _reload_data_modules():
     if getattr(nutrition, "_DATA_SIG", None) != sig:
         if hasattr(nutrition, "_DATA_SIG"):
             for name in ("themes", "core", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids",
-                         "loader", "ui", "kids_page", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
+                         "companions", "loader", "ui", "kids_page", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
                 if name in sys.modules:
                     try:
                         importlib.reload(sys.modules[name])
                     except Exception as e:
-                        print("reload failed", name, repr(e)[:200], file=sys.stderr)
+                        print("reload failed", name, type(e).__name__, file=sys.stderr)
             import nutrition as _n
             globals()["nutrition"] = _n
         sys.modules["nutrition"]._DATA_SIG = sig
@@ -67,7 +68,7 @@ def dish_photos_cached(db):
     if not c or now-c[0]>300:
         try: c=(now,P.sync(db))
         except Exception as e:
-            print("photo sync failed", repr(e)[:200], file=sys.stderr); c=(now,{})
+            print("photo sync failed", type(e).__name__, file=sys.stderr); c=(now,{})
         st.session_state._photos=c
     return c[1]
 
@@ -102,8 +103,8 @@ def photo_admin(db):
                     P.make(db,k,cfg); done+=1; st.session_state.pop("_photos",None)
                 except Exception as e:
                     msg=str(e)
-                    errs.append(f"{N_.DISHES_BY[k]['zh']}：{msg}")
-                    print("dish photo failed", k, repr(e)[:300], file=sys.stderr)
+                    errs.append(f"{N_.DISHES_BY[k]['zh']}：{type(e).__name__}")
+                    print("dish photo failed", k, type(e).__name__, file=sys.stderr)
                     if any(f in msg for f in FATAL):
                         errs.append(tr("这是账号或 key 的问题，已停止生成，处理好后再点继续。","Problema de cuenta o clave: se detuvo la generación."))
                         break
@@ -123,7 +124,7 @@ def photo_admin(db):
                 st.html(f'<img src="{urls[k]}" style="width:100%;border-radius:12px"><div style="font-size:.8rem;color:#64748b">{N_.DISHES_BY[k]["zh"]}</div>')
                 if cfg["key"] and st.button(tr("重新生成","Regenerar"), key="regen_"+k):
                     try: P.make(db,k,cfg); st.session_state.pop("_photos",None); st.rerun()
-                    except Exception as e: st.warning(str(e))
+                    except Exception as e: st.warning(type(e).__name__)
 
 def draw_header(th_key, menu=True):
     """Theme CSS for this run (kept under the old name; the app bar is now part of each page)."""
@@ -228,6 +229,7 @@ if profile is None:
     st.stop()
 u_data=profile
 th_key=pick(profile, is_admin)
+st.set_page_config(page_icon="static/"+companions.path(th_key,is_admin))
 TH=THEMES[th_key]
 draw_header(th_key)
 if "imported_msg" in st.session_state:
@@ -260,10 +262,17 @@ usage_doc=root.collection("usage").document(today_str)
 def ai_left():
     return max(AI_LIMIT-(usage_doc.get().to_dict() or {}).get("ai",0),0)
 def ai_spend():
-    usage_doc.set({"ai": AI_LIMIT-ai_left()+1})
+    @firestore.transactional
+    def reserve(tx):
+        used=(usage_doc.get(transaction=tx).to_dict() or {}).get("ai",0)
+        if used>=AI_LIMIT:
+            raise ValueError("daily limit")
+        tx.set(usage_doc,{"ai":used+1},merge=True)
+    reserve(db.transaction())
 
 def admin_panel():
-    from auth import clean_email, AuthError
+    if me.get("role") != "admin":
+        st.stop()
     from auth import clean_email, AuthError
     fixed = sorted({e.lower() for e in st.secrets.get("ALLOWED_EMAILS", [])} | {e.lower() for e in st.secrets.get("ADMIN_EMAILS", [])})
     st.caption(tr("Secrets 里设置的邮箱（只读）：","Correos definidos en Secrets (solo lectura): ")+(", ".join(fixed) or "—"))
@@ -296,6 +305,9 @@ def admin_panel():
         if st.form_submit_button(tr("标记已验证","Marcar verificado")):
             try:
                 em=clean_email(ve)
+                if em in {e.lower() for e in st.secrets.get("ADMIN_EMAILS", [])}:
+                    st.warning(tr("管理员须通过邮箱验证。","Los administradores deben verificar su correo."))
+                    st.stop()
                 _set_vouched(db, _v|{em})
                 if em not in invited and em not in fixed:
                     access_doc.set({"emails": sorted(invited | {em})})
@@ -344,7 +356,7 @@ ctx = dict(db=db, root=root, entries=entries, weights=weights, profile=profile, 
 if page=="plan":
     import plan_page
     plan_page.render(root, entries, profile, th_key, tr, ctx["lang"], today_date,
-                     dict(cfg=cfg, ask=ask, left=ai_left(), spend=ai_spend), photos=dish_photos_cached(db))
+                     dict(cfg=cfg, ask=ask, left=ai_left(), spend=ai_spend), photos=dish_photos_cached(db), admin=is_admin)
     st.stop()
 if page=="me":
     import me_page
@@ -357,7 +369,7 @@ day_key="daysel"
 if page in ("today","rec"):
     if page=="today":
         greet=ui.greeting(tr, hour)
-        avatar=('<img src="app/static/doudou/doudou_happy.svg" alt="">' if th_key=="dog" else "")
+        avatar=companions.image(th_key,is_admin,tr)
         wd=ui.WEEKDAYS[today_date.weekday()]
         sub=tr(f"{today_date.month}月{today_date.day}日 · 周{wd[0]}", f"{today_date.day}/{today_date.month}")
         title=(tr("今天练什么？", "¿Qué entrenas hoy?") if th_key=="power" else f"{greet}，{selected_user}" if ctx["lang"]!="es" else f"{greet}, {selected_user}")

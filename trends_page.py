@@ -3,6 +3,7 @@ import datetime as dt
 import json
 
 import streamlit as st
+import companions
 
 import loader
 import ui
@@ -13,7 +14,7 @@ def render(ctx):
     tr, T, root, profile = ctx["tr"], ctx["T"], ctx["root"], ctx["profile"]
     today = ctx["today"]
     night = bool(T.get("night"))
-    st.html(ui.head(tr("趋势", "Tendencias"), tr("看看这段时间吃得怎么样", "Cómo vienes comiendo")))
+    st.html(ui.head(tr("趋势", "Tendencias"), tr("看看这段时间吃得怎么样", "Cómo vienes comiendo"), companions.image(ctx["th_key"],ctx["me"]["role"]=="admin",tr)))
 
     # ---------- weight ----------
     pts = {doc.id: doc.to_dict().get("kg") for doc in ctx["weights"].stream()}
@@ -85,7 +86,7 @@ def render(ctx):
             if col.button(title, key="review_" + title, disabled=not data or not cfg.get("text") or left <= 0, use_container_width=True):
                 loading = st.empty()
                 with loading:
-                    st.html(loader.html(ctx["th_key"], [tr("汇总记录", "Reuniendo registros"), tr("分析趋势", "Analizando tendencias"), tr("写建议", "Escribiendo sugerencias")]))
+                    st.html(loader.html(ctx["th_key"], [tr("汇总记录", "Reuniendo registros"), tr("分析趋势", "Analizando tendencias"), tr("写建议", "Escribiendo sugerencias")], admin=ctx["me"]["role"]=="admin"))
                 try:
                     ctx["ai_spend"]()
                     report = ask(cfg, "仅按已记录的天数总结营养趋势，说明缺失和估算局限，不做诊断。请用" + tr("中文", "西班牙语") + "回答。每日千卡及蛋白质、碳水、脂肪克数：" + json.dumps(data))
