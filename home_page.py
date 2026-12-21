@@ -33,13 +33,23 @@ def day_data(rows_all, day, profile, target):
                 groups=groups, by_meal=by_meal)
 
 
-def next_meal(hour, by_meal):
-    order = ["breakfast", "lunch", "dinner", "snacks"]
-    start = 0 if hour < 10 else 1 if hour < 15 else 2 if hour < 21 else 3
-    for m in order[start:] + order[:start]:
+def next_meal(hour, by_meal, remaining=0):
+    """What to suggest next. Only looks forward from the current time: a skipped meal is never suggested later.
+    Returns (meal, tomorrow) or (None, False) when nothing makes sense."""
+    if hour < 10:
+        ahead = ["breakfast", "lunch"]
+    elif hour < 15:
+        ahead = ["lunch", "dinner"]
+    elif hour < 21:
+        ahead = ["dinner", "snacks"]
+    else:
+        ahead = ["snacks"] if remaining >= 150 and hour < 23 else []
+    for m in ahead:
         if not by_meal.get(m):
-            return m
-    return "snacks"
+            return m, False
+    if hour >= 15:              # dinner time or later and nothing sensible left today: suggest tomorrow's breakfast
+        return "breakfast", True
+    return None, False
 
 
 # ---------------------------------------------------------------- modules
@@ -313,9 +323,12 @@ def m_next(ctx, d):
     tr, T = ctx["tr"], ctx["T"]
     if ctx["day"] != ctx["today"].isoformat():
         return
-    meal = next_meal(ctx["hour"], d["by_meal"])
-    recs = N.recommend(ctx["th_key"], meal, d["remaining"],
-                       ctx["macros"]["protein"] - d["p"], dict(protein=d["p"], carbs=d["c"], fat=d["f"]), ctx["zone"], k=1)
+    meal, tomorrow = next_meal(ctx["hour"], d["by_meal"], d["remaining"])
+    if not meal:
+        return
+    budget = d["target"] if tomorrow else d["remaining"]
+    recs = N.recommend(ctx["th_key"], meal, budget,
+                       ctx["macros"]["protein"] - (0 if tomorrow else d["p"]), {} if tomorrow else dict(protein=d["p"], carbs=d["c"], fat=d["f"]), ctx["zone"], k=1)
     if not recs:
         return
     dish = recs[0]
@@ -324,11 +337,19 @@ def m_next(ctx, d):
     pic = (f'<img src="{photo}" alt="" style="width:72px;height:72px;border-radius:16px;object-fit:cover;flex:none">' if photo else
            f'<div style="width:72px;height:72px;border-radius:16px;background:var(--tsoft);flex:none;display:flex;align-items:center;justify-content:center;color:{T["dark"]};font-size:1.6rem">{ui.icon("utensils")}</div>')
     meal_name = {"breakfast": ("早餐", "Desayuno"), "lunch": ("午餐", "Almuerzo"), "dinner": ("晚餐", "Cena"), "snacks": ("加餐", "Colación")}[meal]
-    why = (tr("补足蛋白质", "suma proteína") if ctx["macros"]["protein"] - d["p"] > 30 else tr("热量刚好", "justo para tu meta"))
+    if tomorrow:
+        head_txt = tr("明早可以吃", "Para mañana en el desayuno")
+    else:
+        why = (tr("补足蛋白质", "suma proteína") if ctx["macros"]["protein"] - d["p"] > 30 else tr("热量刚好", "justo para tu meta"))
+        head_txt = tr(*meal_name) + tr("推荐", " sugerido") + " · " + why
     st.html(f'''<div class="hcard" style="display:flex;gap:12px;align-items:center;padding:12px">{pic}
-      <div style="flex:1;min-width:0"><div style="font-size:.78rem;font-weight:600;color:{T["dark"] if not T.get("night") else T["main"]}">{tr(*meal_name)}{tr("推荐", " sugerido")} · {why}</div>
+      <div style="flex:1;min-width:0"><div style="font-size:.78rem;font-weight:600;color:{T["dark"] if not T.get("night") else T["main"]}">{head_txt}</div>
       <div style="font-weight:650;font-size:1rem">{tr(dish["zh"], dish["es"])}</div>
       <div class="num" style="font-size:.8rem;color:var(--muted)">{n["kcal"]:.0f} kcal · {tr("蛋白质", "proteína")} {n["protein"]:.0f} g</div></div></div>''')
+    if tomorrow:
+        if st.button(tr("看做法", "Ver receta"), key="next_recipe", use_container_width=True):
+            ui.go("plan", plan_dish=dish["key"], plan_factor=1.0, plan_meal=meal)
+        return
     c1, c2 = st.columns(2)
     if c1.button(tr("看做法", "Ver receta"), key="next_recipe", use_container_width=True):
         ui.go("plan", plan_dish=dish["key"], plan_factor=1.0, plan_meal=meal)
