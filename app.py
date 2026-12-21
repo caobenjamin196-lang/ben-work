@@ -183,18 +183,35 @@ def photo_admin(db):
     if not cfg["key"]:
         st.info(tr("还没有设置 DASHSCOPE_API_KEY：在 Streamlit Secrets 里加上后即可生成。","Falta DASHSCOPE_API_KEY en Secrets."))
     elif missing:
-        batch=missing[:6]
-        if st.button(tr(f"生成接下来 {len(batch)} 张（还缺 {len(missing)} 张）",f"Generar {len(batch)} (faltan {len(missing)})"), key="gen_photos", type="primary"):
-            bar=st.progress(0.0); errs=[]
-            for i,k in enumerate(batch):
-                bar.progress(i/len(batch), text=tr(f"正在生成：{N_.DISHES_BY[k]['zh']}",f"Generando: {N_.DISHES_BY[k]['es']}"))
-                try: P.make(db,k,cfg); st.session_state.pop("_photos",None)
+        b1_,b2_=st.columns(2)
+        batch=None
+        if b1_.button(tr(f"先试 {min(6,len(missing))} 张",f"Probar {min(6,len(missing))}"), key="gen_photos", use_container_width=True):
+            batch=missing[:6]
+        if b2_.button(tr(f"生成全部剩余 {len(missing)} 张",f"Generar las {len(missing)} restantes"), key="gen_all_photos", type="primary", use_container_width=True):
+            batch=missing
+        if batch:
+            st.caption(tr("生成中请保持页面打开、不要锁屏；中途断了也没关系，已生成的会保存，再点一次从缺的继续。",
+                          "Mantén la página abierta; si se corta, lo generado queda guardado y puedes continuar."))
+            bar=st.progress(0.0); errs=[]; done=0
+            FATAL=("Arrearage","InvalidApiKey","AccessDenied","401","403")
+            for i_,k in enumerate(batch):
+                bar.progress(i_/len(batch), text=tr(f"正在生成第 {i_+1}/{len(batch)} 张：{N_.DISHES_BY[k]['zh']}",f"Generando {i_+1}/{len(batch)}: {N_.DISHES_BY[k]['es']}"))
+                try:
+                    P.make(db,k,cfg); done+=1; st.session_state.pop("_photos",None)
                 except Exception as e:
-                    errs.append(f"{N_.DISHES_BY[k]['zh']}：{e}")
+                    msg=str(e)
+                    errs.append(f"{N_.DISHES_BY[k]['zh']}：{msg}")
                     print("dish photo failed", k, repr(e)[:300], file=sys.stderr)
+                    if any(f in msg for f in FATAL):
+                        errs.append(tr("这是账号或 key 的问题，已停止生成，处理好后再点继续。","Problema de cuenta o clave: se detuvo la generación."))
+                        break
             bar.progress(1.0)
-            if errs: st.session_state.photo_errs=errs
+            st.session_state.photo_errs=errs
+            st.session_state.photo_done=done
             st.rerun()
+    if "photo_done" in st.session_state:
+        n_=st.session_state.pop("photo_done")
+        if n_: st.success(tr(f"本次生成 {n_} 张。",f"Se generaron {n_}."))
     for e in st.session_state.pop("photo_errs",[]):
         st.warning(tr("生成失败：","Error: ")+e)
     if urls:
