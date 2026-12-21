@@ -59,6 +59,21 @@ def language_picker(compact=False):
         document.cookie=c; try{{window.parent.document.cookie=c;}}catch(e){{}}}})();</script>""", unsafe_allow_javascript=True)
 
 
+VOUCH_DOC = ("config", "verified")
+
+
+def vouched(db):
+    """Emails an admin marked as verified by hand (for people whose verification mail never arrives)."""
+    try:
+        return {e.lower() for e in (db.collection(VOUCH_DOC[0]).document(VOUCH_DOC[1]).get().to_dict() or {}).get("emails", [])}
+    except Exception:
+        return set()
+
+
+def set_vouched(db, emails):
+    db.collection(VOUCH_DOC[0]).document(VOUCH_DOC[1]).set({"emails": sorted({e.lower() for e in emails})})
+
+
 def gate(db, settings):
     """Return dict(uid, email, role). Stops the script while signed out."""
     sessions = db.collection("sessions")
@@ -94,6 +109,8 @@ def gate(db, settings):
             except AuthError as e:
                 explain(e)
             else:
+                if not verified and email in vouched(db):
+                    verified = True
                 if not verified:
                     st.session_state.unverified = id_token
                     st.info(tr("请先点击验证邮件中的链接，再回来登录。", "Primero abre el enlace del correo de verificación y vuelve a entrar."))

@@ -487,6 +487,27 @@ if page=="me":
                         st.rerun()
                     except AuthError:
                         st.warning(tr("邮箱格式不正确。","El correo no es válido."))
+            st.markdown(tr("**✉️ 收不到验证邮件**","**✉️ No llega el correo de verificación**"))
+            st.caption(tr("对方注册后收不到验证邮件时，确认邮箱确实是本人的，再在这里标记为已验证，对方就能直接登录。",
+                          "Si alguien no recibe el correo de verificación, confirma que el correo es suyo y márcalo aquí para que pueda entrar."))
+            from login import vouched as _vouched, set_vouched as _set_vouched
+            _v=_vouched(db)
+            for e in sorted(_v):
+                v1_,v2_=st.columns([4,1])
+                v1_.write("✅ "+e)
+                if v2_.button(tr("撤销","Quitar"), key="unvouch_"+e):
+                    _set_vouched(db, _v-{e}); st.rerun()
+            with st.form("vouch", clear_on_submit=True):
+                ve=st.text_input(tr("标记为已验证的邮箱","Correo a marcar como verificado"))
+                if st.form_submit_button(tr("标记已验证","Marcar verificado")):
+                    try:
+                        em=clean_email(ve)
+                        _set_vouched(db, _v|{em})
+                        if em not in invited and em not in fixed:
+                            access_doc.set({"emails": sorted(invited | {em})})
+                        st.rerun()
+                    except AuthError:
+                        st.warning(tr("邮箱格式不正确。","El correo no es válido."))
             photo_admin(db)
             st.markdown(tr("**旧档案关联**","**Vincular perfiles anteriores**"))
             st.caption(tr("把旧版（salud app）里的档案关联到登录邮箱，对方登录后可一键导入。只读取，不改动旧数据。",
@@ -516,6 +537,36 @@ if page=="me":
                             st.rerun()
                         except AuthError:
                             st.warning(tr("邮箱格式不正确。","El correo no es válido."))
+    with st.expander(tr("💾 数据备份与恢复","💾 Copia de seguridad")):
+        import backup
+        st.caption(tr("把你的资料、饮食和体重记录、孩子的记录、每周方案下载成一个文件，换手机或出问题时可以恢复。",
+                      "Descarga tu perfil y todos tus registros en un archivo para restaurarlos si cambias de teléfono o algo falla."))
+        if st.button(tr("准备备份文件","Preparar copia"), key="prep_backup", use_container_width=True):
+            st.session_state.backup_raw=backup.export(root, me["email"])
+        if st.session_state.get("backup_raw"):
+            st.download_button(tr("⬇️ 下载备份","⬇️ Descargar copia"), st.session_state.backup_raw,
+                               file_name=f"diet-backup-{today_date.isoformat()}.json", mime="application/json",
+                               key="dl_backup", use_container_width=True, type="primary")
+        st.divider()
+        up=st.file_uploader(tr("从备份恢复（只补回缺少的记录，不会覆盖现有记录）","Restaurar (solo agrega lo que falta, no sobrescribe)"),
+                            type=["json"], key="backup_up")
+        if up is not None:
+            try:
+                bdata=backup.load(up.getvalue().decode("utf-8"))
+            except Exception:
+                st.warning(tr("这个文件不是本 App 的备份文件。","Este archivo no es una copia de esta app."))
+            else:
+                names={"entries":tr("饮食记录","comidas"),"weights":tr("体重","peso"),"checks":tr("打卡","controles"),
+                       "plans":tr("每周方案","planes"),"kids":tr("孩子档案","niños")}
+                cnt=backup.summary(bdata)
+                st.write(tr(f"备份时间：{bdata.get('exported_at','')[:16].replace('T',' ')}",f"Fecha: {bdata.get('exported_at','')[:16].replace('T',' ')}")
+                         + " · " + "、".join(f"{names.get(k,k)} {v}" for k,v in cnt.items()))
+                if bdata.get("email") and bdata["email"]!=me["email"]:
+                    st.info(tr(f"注意：这是 {bdata['email']} 的备份，会恢复到当前账号。",f"Ojo: es la copia de {bdata['email']}; se restaurará en esta cuenta."))
+                if st.button(tr("确认恢复","Restaurar"), key="do_restore", type="primary", use_container_width=True):
+                    r_=backup.restore(root, bdata)
+                    st.success(tr(f"恢复完成：补回 {r_['added']} 条，已存在跳过 {r_['skipped']} 条。",
+                                  f"Listo: {r_['added']} agregados, {r_['skipped']} ya existían."))
     with st.container(border=True, key="card_prefs"):
         st.markdown(tr("**语言**","**Idioma**"))
         language_picker(compact=True)
