@@ -12,6 +12,8 @@ import hashlib
 import io
 import json
 import pathlib
+import threading
+import sys
 import time
 
 import requests
@@ -101,9 +103,24 @@ _CACHE = {"t": 0.0, "urls": None}
 
 
 def sync(db, ttl=600):
-    """Make sure every stored photo exists under static/dishes; return {key: url} (cached per process)."""
-    if _CACHE["urls"] is not None and time.time() - _CACHE["t"] < ttl:
-        return dict(_CACHE["urls"])
+    """Make sure every stored photo exists under static/dishes; return {key: url} (cached per process).
+    Only the first visitor after a restart waits; later refreshes run in the background."""
+    if _CACHE["urls"] is None:
+        return _load(db)
+    if time.time() - _CACHE["t"] >= ttl:
+        _CACHE["t"] = time.time()
+        threading.Thread(target=_refresh, args=(db,), daemon=True).start()
+    return dict(_CACHE["urls"])
+
+
+def _refresh(db):
+    try:
+        _load(db)
+    except Exception as e:
+        print("photo refresh failed", type(e).__name__, file=sys.stderr)
+
+
+def _load(db):
     urls = {}
     try:
         STATIC.mkdir(parents=True, exist_ok=True)

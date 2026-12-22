@@ -1,4 +1,5 @@
 """Atomic short-window deduplication, scoped to one user's Firestore path."""
+import ahead
 import hashlib
 import json
 import time
@@ -72,15 +73,24 @@ def save_entry(ctx, item):
     st.session_state["just_saved"] = {k: item[k] for k in ("food","kind","date","calories","burned") if k in item}
 
 
-def read_entries(entries, today, chosen, page, theme):
-    """Query the display window plus a single historical date, never all intervening days."""
+def between(entries, low, high):
+    """Entries from day low to day high as (key, query), for ahead.want and ahead.rows."""
+    return (entries.path, low, high), entries.where("date",">=",low).where("date","<=",high)
+
+
+def window(today, page, theme):
+    """First day a page needs."""
     import datetime as dt
     days = 61 if page=="rec" else 60 if page=="today" and theme=="dog" else 7
     if page=="trend":
         days = max(30,today.day)
-    low = today-dt.timedelta(days=days-1)
-    query = entries.where("date",">=",low.isoformat()).where("date","<=",today.isoformat())
-    rows = {doc.id:doc.to_dict() for doc in query.stream()}
+    return today-dt.timedelta(days=days-1)
+
+
+def read_entries(entries, today, chosen, page, theme):
+    """Query the display window plus a single historical date, never all intervening days."""
+    low = window(today, page, theme)
+    rows = {doc.id:doc.to_dict() for doc in ahead.rows(*between(entries, low.isoformat(), today.isoformat()))}
     if chosen < low:
         extra = entries.where("date","==",chosen.isoformat())
         rows.update({doc.id:doc.to_dict() for doc in extra.stream()})

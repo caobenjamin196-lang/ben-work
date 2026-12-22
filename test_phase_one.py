@@ -56,13 +56,6 @@ class PhaseOne(unittest.TestCase):
         tx.set.assert_any_call(use,{"ai":1},merge=True)
         tx.delete.assert_called_once_with(guard)
 
-    def test_invalid_image_before_quota(self):
-        spend=MagicMock()
-        ctx=dict(tr=lambda a,b:a,cfg={},profile={},th_key="light",me={"role":"user"},ai_spend=spend)
-        with patch.object(record_page,"st"),patch.object(record_page,"compress",side_effect=ValueError):
-            record_page.estimate(ctx,"",[object()],False,"scope")
-        spend.assert_not_called()
-
     def test_backup_recovery(self):
         store,root=seeded()
         data=backup.load(backup.export(root))

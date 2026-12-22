@@ -34,6 +34,14 @@ def mix(color, base, share):
     return "#" + "".join(f"{round(x * share + y * (1 - share)):02X}" for x, y in zip(a, b))
 
 
+def photo_look(th_key):
+    """Colors for the photo buttons, which live outside the page's own styles."""
+    T, p, night = THEMES[th_key], palette(th_key), bool(THEMES[th_key].get("night"))
+    solid = T["main"] if night else T["dark"]
+    return {"--solid": solid, "--edge": mix("#000000", solid, .28), "--card": p["card"], "--ink": p["ink"], "--line": p["line"], "--r": WORLDS[th_key]["btn"],
+            "--bad": "#FFB4B4" if night else "#B42318"}
+
+
 def take_saved(day):
     """The entry saved in the previous run, once. None when there is nothing to celebrate."""
     item = st.session_state.pop("just_saved", None)
@@ -140,8 +148,8 @@ def css(th_key):
         f'.st-key-bottomnav [role="radiogroup"] button:nth-of-type({i + 1})::before{{-webkit-mask-image:url(app/static/ui/{n}.svg);mask-image:url(app/static/ui/{n}.svg)}}'
         for i, n in enumerate(("home", "calendar", "plus", "trend", "user")))
     es = st.session_state.get("lang") == "es"
-    pick_txt = "Tomar o elegir foto" if es else "拍照或选照片"
-    limit_txt = "Hasta 3 fotos · 10 MB cada una" if es else "最多 3 张 · 每张 10 MB"
+    pick_txt = "Elegir archivo" if es else "选择备份文件"
+    limit_txt = "Archivo .json" if es else "之前下载的 .json 文件"
     solid = T['main'] if night else T['dark']
     nav_icons += "".join(
         f'.st-key-bottomnav [role="radiogroup"] button[aria-checked="true"]:nth-of-type({i})::before{{-webkit-mask-image:url(app/static/ui/{n}_fill.svg)!important;mask-image:url(app/static/ui/{n}_fill.svg)!important}}'
@@ -332,14 +340,13 @@ def css(th_key):
     [class*="st-key-card"] [data-testid="stExpander"] > details {{ background: var(--soft) !important; box-shadow: none; }}
     [data-testid="stElementToolbar"] {{ display: none !important; }}
     [data-testid="stFileUploaderDropzone"] {{ justify-content: center; flex-direction: column; align-items: center; gap: 8px; padding: 18px !important; }}
-    [data-testid="stFileUploaderDropzone"] > div, [data-testid="stFileUploaderDropzone"] small,
-    [data-testid="stFileUploaderDropzoneInstructions"] {{ display: none !important; }}
+    [data-testid="stFileUploaderDropzone"] small, [data-testid="stFileUploaderDropzoneInstructions"] {{ display: none !important; }}
     [data-testid="stFileUploaderDropzone"]::after {{ content: "{limit_txt}"; font-size: .8rem; color: var(--muted); }}
     [data-testid="stFileUploaderDropzone"] button {{ background: {solid} !important; border: none !important; border-radius: 14px !important; min-height: 48px; padding: 0 22px !important;
         font-size: 0 !important; display: inline-flex; align-items: center; gap: 8px; }}
     [data-testid="stFileUploaderDropzone"] button * {{ display: none !important; }}
     [data-testid="stFileUploaderDropzone"] button::before {{ content: ""; width: 20px; height: 20px; background: #fff;
-        -webkit-mask: url(app/static/ui/camera.svg) center / contain no-repeat; mask: url(app/static/ui/camera.svg) center / contain no-repeat; }}
+        -webkit-mask: url(app/static/ui/history.svg) center / contain no-repeat; mask: url(app/static/ui/history.svg) center / contain no-repeat; }}
     [data-testid="stFileUploaderDropzone"] button::after {{ content: "{pick_txt}"; font-size: .95rem; font-weight: 600; color: #fff; }}
     /* refresh: pull down on phones; on a computer the button sits at the end of the page */
     :is(.st-key-topsync, .st-key-mesync), [data-testid="stLayoutWrapper"]:has(> :is(.st-key-topsync, .st-key-mesync)) {{ order: 99; align-items: center; }}
@@ -528,6 +535,19 @@ def css(th_key):
     @keyframes moment {{ 0% {{ opacity: 0; }} 8%, 88% {{ opacity: 1; visibility: visible; }} 100% {{ opacity: 0; visibility: hidden; }} }} @keyframes spin {{ to {{ transform: rotate(360deg); }} }}
     .kidname {{ left: 14px; top: 0; }} .kidname b {{ display: block; font-size: 1.5rem; font-weight: 800; color: {T['dark']}; }} .kidname span {{ font-size: .88rem; font-weight: 600; color: {T['dark']}; }}
     .st-key-kid_back {{ position: relative; z-index: 3; }}
+    /* the next meal's button: always in view, then docks under its dish */
+    [data-testid="stLayoutWrapper"]:has(> .st-key-nextlog) {{ position: sticky; bottom: 10px; z-index: 30; }}
+    .st-key-nextlog button {{ box-shadow: inset 0 -5px 0 {mix('#000000', solid, .28)}, 0 8px 22px rgba(15, 23, 42, .22) !important; min-height: 54px !important; }}
+    .st-key-nextlog button :is(div, span, p) {{ min-width: 0; max-width: 100%; }} .st-key-nextlog button p {{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+    /* photos and the estimate */
+    .shot {{ display: block; width: 100%; height: 150px; object-fit: cover; border-radius: 18px; }}
+    .st-key-shots_n2, .st-key-shots_n3 {{ flex-direction: row !important; gap: 8px !important; }} :is(.st-key-shots_n2, .st-key-shots_n3) > * {{ flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }}
+    :is(.st-key-shots_n2, .st-key-shots_n3) .shot {{ height: 120px; }} [class*="st-key-shot_"] {{ position: relative; }}
+    [class*="st-key-unshot_"] {{ position: absolute !important; top: 8px; right: 8px; width: auto !important; }}
+    [class*="st-key-unshot_"] button {{ min-height: 40px !important; padding: 0 14px !important; border: 0 !important; border-radius: 999px !important; background: rgba(255, 255, 255, .94) !important; box-shadow: none !important; }}
+    [class*="st-key-unshot_"] button p {{ color: #0F172A !important; font-size: .88rem !important; font-weight: 700 !important; }}
+    .est {{ display: flex; gap: 14px; align-items: center; color: var(--ink); }} .est img {{ width: 92px; height: 92px; object-fit: cover; border-radius: 18px; flex: none; }}
+    .est > div {{ display: flex; flex-direction: column; }} .est b {{ font-size: 2.3rem; line-height: 1.1; color: {T['dark']}; }} .est span {{ font-size: .88rem; font-weight: 600; color: var(--muted); }}
     /* sticker buttons on a child's page */
     .st-key-stickers [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap !important; gap: 6px; }} .st-key-stickers [data-testid="stColumn"] {{ min-width: 0 !important; flex: 1 1 0 !important; }}
     .st-key-stickers .stButton button {{ width: 100%; min-height: 128px; flex-direction: column; justify-content: flex-start; padding: 6px 2px !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }}

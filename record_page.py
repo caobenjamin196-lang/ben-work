@@ -1,9 +1,11 @@
 """Record page: pick a meal, estimate with AI (text or photos) or fill by hand, reuse recents, manage the day's entries."""
+import base64
 import datetime as dt
 import io
 import sys
 
 import streamlit as st
+import browser
 import evidence
 import companions
 import reliability
@@ -21,18 +23,56 @@ KINDS = {"breakfast": ("早餐", "Desayuno"), "lunch": ("午餐", "Almuerzo"), "
          "snacks": ("加餐", "Colación"), "exercise": ("运动", "Ejercicio")}
 
 
-def compress(upload):
+def compress(raw, side=1440):
+    """Re-encode a photo from the phone (already shrunk there), which also drops its location data."""
     from PIL import ImageOps
-    if upload.size > 10 * 1024 ** 2:
+    if len(raw) > 5 * 1024 ** 2:
         raise ValueError
-    with Image.open(upload) as im:
+    with Image.open(io.BytesIO(raw)) as im:
         if im.width * im.height > 25000000:
             raise ValueError
-        im.thumbnail((1440, 1440))
+        im.thumbnail((side, side))
         image = ImageOps.exif_transpose(im).convert("RGB")
         buf = io.BytesIO()
         image.save(buf, "JPEG", quality=85)
         return buf.getvalue()
+
+
+MAX_PHOTOS = 3
+
+
+def photo_shots(ctx, key):
+    """Show the photos waiting to be estimated. Returns their JPEGs."""
+    tr, ss = ctx["tr"], st.session_state
+    shots = ss.setdefault("shots_" + key, [])
+    if ss.pop("shot_bad", False):
+        st.warning(tr("有照片打不开，请换一张。", "No se pudo abrir una de las fotos. Probá con otra."))
+    if shots:
+        with st.container(key=f"shots_n{len(shots)}"):
+            for i, (jpg, small) in enumerate(shots):
+                with st.container(key=f"shot_{i}"):
+                    st.html(f'<img class="shot" src="{small}" alt="{tr("餐食照片", "Foto de la comida")} {i + 1}">')
+                    if st.button(tr("移除", "Quitar"), key=f"unshot_{i}_{key}"):
+                        shots.pop(i)
+                        st.rerun()
+    return [jpg for jpg, _ in shots]
+
+
+def photo_pick(ctx, key):
+    """Camera and album buttons. A new pick is stored and the page runs again."""
+    tr, ss = ctx["tr"], st.session_state
+    shots = ss.setdefault("shots_" + key, [])
+    if len(shots) < MAX_PHOTOS:
+        picked = browser.photo_picker(tr, ui.photo_look(ctx["th_key"]), len(shots), MAX_PHOTOS, ss.get("shot_got"), "picker_" + key)
+        if picked:
+            ss.shot_got = picked["id"]
+            for raw in picked["list"][:MAX_PHOTOS - len(shots)]:
+                try:
+                    jpg = compress(raw)
+                    shots.append((jpg, "data:image/jpeg;base64," + base64.b64encode(compress(jpg, 480)).decode()))
+                except Exception:
+                    ss.shot_bad = True
+            st.rerun()
 
 
 def now_iso():
@@ -109,6 +149,8 @@ def render(ctx, d):
             tr(f"今天还能吃 {d['remaining']:,.0f} kcal", f"Hoy te quedan {d['remaining']:,.0f} kcal") if d["remaining"] >= 0 else tr("下一餐正常吃就好", "Seguí normal en la próxima comida"))
         ui.saved_card(saved, companions.pose(who, ctx["me"]["role"] == "admin", "train" if saved["kind"] == "exercise" else "eat"), tr, rest)
 
+    if st.session_state.pop("look_up", False):
+        ui.show_top()
     mode = "text"
     if not ex:
         ai_on = left > 0
@@ -130,6 +172,7 @@ def render(ctx, d):
     if mode == "again":
         meal_reuse.render(ctx,kind,kinds[kind],inline=True)
     with st.container(border=mode != "again", key="card_log" if mode != "again" else "log_again"):
+        result_slot = st.container()        # an estimate shows up here, above the inputs, with its confirm button in view
         if mode == "again":
             pass
         elif not ex or not exercise_picker(ctx, d, scope, left > 0 and bool(cfg.get("text"))):
@@ -139,12 +182,16 @@ def render(ctx, d):
             if use_ai:
                 photos = []
                 if mode == "photo" and not ex:
-                    photos = st.file_uploader(tr("餐食照片", "Fotos de la comida"), type=["jpg", "jpeg", "png", "webp"],
-                                              accept_multiple_files=True, key="photo" + field_key, label_visibility="collapsed")
+                    photos = photo_shots(ctx, field_key)
+                    if not photos:
+                        photo_pick(ctx, field_key)
                 info = st.text_input(tr("做了什么运动、多久", "Qué ejercicio y cuánto tiempo") if ex else
                                      tr("补充说明（可不填）", "Detalles (opcional)") if mode == "photo" else tr("吃了什么、大概多少", "Qué comiste y cuánto"),
                                      key="desc" + field_key, max_chars=400,
                                      placeholder="" if ex else tr("例：番茄炒蛋一盘，米饭一碗", "Ej.: milanesa con puré, un plato"))
+                action = st.container()     # the estimate button; filled in below, once every input is known
+                if photos:
+                    photo_pick(ctx, field_key)
                 if not ex:
                     with st.expander(tr("补充生熟重与去骨重量","Peso crudo, cocido o con hueso")):
                         st.caption(tr("合餐只填个人份量。骨头等不可食部分会自动扣除。","Indicá tu porción. Se descuenta la parte no comestible."))
@@ -162,13 +209,15 @@ def render(ctx, d):
                 reference = None if ex else meal_reuse.yesterday_context(info,ctx["rows_all"].values(),day,kind)
                 allow = True
                 if reference:
-                    st.text(tr("前一天同餐 · ","Comida del día anterior · ")+" · ".join(reference))
-                    allow = st.checkbox(tr("估算时附上以上食物名称和份量","Incluir estos alimentos y porciones en la estimación"),
+                    action.text(tr("前一天同餐 · ","Comida del día anterior · ")+" · ".join(reference))
+                    allow = action.checkbox(tr("估算时附上以上食物名称和份量","Incluir estos alimentos y porciones en la estimación"),
                                         key="send_"+reliability.fingerprint(scope,reference))
                 elif reference==[]:
-                    st.info(tr("前一天没有这餐的记录，请直接描述食物。","No hay registro de esa comida el día anterior. Describí lo que comiste."))
+                    action.info(tr("前一天没有这餐的记录，请直接描述食物。","No hay registro de esa comida el día anterior. Describí lo que comiste."))
                     allow=False
-                if st.button(tr("AI 估算", "Estimar con IA"), type="primary", disabled=not allow or not cfg.get(channel) or left <= 0 or not (info.strip() or photos), use_container_width=True):
+                again = st.session_state.get("draft", ("",))[0] == scope
+                label = tr("重新估算", "Estimar de nuevo") if again else tr("估算这份饭菜", "Estimar esta comida") if photos else tr("AI 估算", "Estimar con IA")
+                if action.button(label, key="estimate_"+scope, type="secondary" if again else "primary", disabled=not allow or not cfg.get(channel) or left <= 0 or not (info.strip() or photos), use_container_width=True):
                     if not ex and (gross or waste) and gross<=waste:
                         st.warning(tr("总重必须大于不可食部分。","El peso total debe superar la parte no comestible."))
                     else:
@@ -186,17 +235,27 @@ def render(ctx, d):
             note = st.session_state.get("std_note")
             draft_key, draft = st.session_state.get("draft", ("", {}))
             if draft_key==scope and ex:
-                preview_credit(ctx, d, draft["burned"], ai=True)
+                with result_slot:
+                    preview_credit(ctx, d, draft["burned"], ai=True)
             elif draft_key==scope:
                 parts = note[3] if note and len(note)==4 and note[0]==scope else []
-                st.caption(evidence.food_note(tr, parts))
+                with result_slot:
+                    small = "".join(f'<img src="{s}" alt="">' for _, s in st.session_state.get("shots_" + field_key, [])[:1])
+                    st.html(f'''<div class="est">{small}<div><span>{tr("AI 估算 · 还没计入今天", "Estimación IA · Todavía sin registrar")}</span>
+                      <b class="fig">{draft["calories"]:,.0f}<small> kcal</small></b>
+                      <span>{tr("蛋白质", "Proteína")} {draft["protein"]:.0f} g · {tr("碳水", "Carbos")} {draft["carbs"]:.0f} g · {tr("脂肪", "Grasas")} {draft["fat"]:.0f} g</span></div></div>''')
             editor_key = "new" + scope + str(st.session_state.get("version", 0))
             if use_ai and draft_key != scope:
                 if ex:
                     with st.expander(tr("手动填写热量", "Registrar a mano")):
                         editor(ctx, editor_key, {"food":info}, kind)
+            elif draft_key == scope:
+                with result_slot:
+                    editor(ctx, editor_key, draft, kind, fold=not ex)
+                    if not ex:
+                        st.caption(evidence.food_note(tr, parts))
             else:
-                editor(ctx, editor_key, draft if draft_key == scope else {"food": info}, kind)
+                editor(ctx, editor_key, {"food": info}, kind)
 
     if not ex and day == ctx["today"].isoformat():
         with st.expander(tr("不知道吃什么？看看推荐", "¿No sabes qué comer? Sugerencias")):
@@ -267,12 +326,7 @@ def estimate(ctx, info, photos, ex, scope):
                                                                tr("查 USDA 标准营养库", "Consultando la base del USDA"), tr("计算热量和营养", "Calculando energía y nutrientes")]
         with loading:
             st.html(loader.html(th_key, steps, admin=ctx["me"]["role"]=="admin", profile=profile))
-        try:
-            images = [compress(p) for p in photos]
-        except Exception:
-            loading.empty()
-            st.warning(tr("照片无法读取或过大，请换图或手填。未扣次数。","Foto inválida o demasiado grande. No se descontó ningún uso."))
-            return
+        images = list(photos)
         request = reliability.fingerprint("estimate",scope,info.strip(),[hashlib.sha256(b).hexdigest() for b in images])
         lang = st.session_state.get("lang", "zh")
         meta = {}
@@ -307,6 +361,7 @@ def estimate(ctx, info, photos, ex, scope):
         st.session_state.draft = (scope, result)
         st.session_state.draft_meta = (scope, meta)
         st.session_state.version = st.session_state.get("version", 0) + 1
+        st.session_state.look_up = True
         st.rerun()
     except Exception as e:
         if type(e).__name__ in ("RerunException", "StopException"):
@@ -329,17 +384,20 @@ def estimate(ctx, info, photos, ex, scope):
         st.warning(msg + tr(" 已有记录未变。", " Tus registros no cambiaron."))
 
 
-def editor(ctx, key, r, kind, doc=None):
+def editor(ctx, key, r, kind, doc=None, fold=False):
+    """fold: an AI estimate. The confirm button comes first and the numbers sit in a closed panel under it."""
     tr, entries = ctx["tr"], ctx["entries"]
     exercise = kind == "exercise"
     with st.form(key):
         values = {"food": st.text_input((tr("运动及时长","Ejercicio y duración") if exercise else tr("食物及份量","Alimento y porción")), value=r.get("food", ""), max_chars=400, key=key + "food")}
         labels = {"burned": tr("消耗 kcal", "Gasto kcal")} if exercise else dict(zip(FIELDS, [tr("热量 kcal", "Energía kcal"), tr("蛋白质 g", "Proteína g"),
                                                                                               tr("碳水 g", "Carbohidratos g"), tr("脂肪 g", "Grasas g")]))
-        cols = st.columns(len(labels))
+        confirm = st.container() if fold else None
+        with st.expander(tr("数值不对？在这里改", "¿No coincide? Corregilo acá")) if fold else st.container():
+            cols = st.columns(len(labels))
         for col, (f, label) in zip(cols, labels.items()):
             values[f] = col.number_input(label, 0., 50000., float(r.get(f, 0)), key=key + f)
-        save = st.form_submit_button(tr("保存修改", "Guardar cambios") if doc else tr("确认记下", "Guardar"), use_container_width=True)
+        save = (confirm or st).form_submit_button(tr("保存修改", "Guardar cambios") if doc else tr("确认记下", "Guardar"), use_container_width=True)
         if save:
             try:
                 item = validate(values, exercise)
@@ -367,4 +425,6 @@ def editor(ctx, key, r, kind, doc=None):
                 st.session_state.pop("draft_meta", None)
                 st.session_state.version = st.session_state.get("version", 0) + 1
                 st.session_state.saves = st.session_state.get("saves", 0) + 1
+                for k in [k for k in st.session_state if str(k).startswith("shots_")]:
+                    del st.session_state[k]
             st.rerun()

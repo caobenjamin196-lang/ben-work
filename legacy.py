@@ -3,6 +3,7 @@
 The test service account only has the "Cloud Datastore Viewer" role there, so
 nothing in the old project can be changed from here.
 """
+import ahead
 from core import legacy_days
 
 DEFAULT_PROJECT = "benyagnesclaw"
@@ -43,7 +44,7 @@ def copy_entries(db, entries, rows):
 def bindings(db, secrets):
     """email -> old profile name, from Secrets [bindings] plus the admin panel (config/bindings)."""
     out = {k.lower(): v for k, v in dict(secrets.get("bindings", {})).items()}
-    for item in (db.collection("config").document("bindings").get().to_dict() or {}).get("items", []):
+    for item in (ahead.get(db.collection("config").document("bindings")).to_dict() or {}).get("items", []):
         out[item["email"]] = item["name"]
     return out
 

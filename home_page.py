@@ -6,6 +6,7 @@ from html import escape
 import streamlit as st
 
 import companions
+import ahead
 import evidence
 import world
 
@@ -293,7 +294,7 @@ def m_diary(ctx, d):
 
 def m_weight(ctx, d):
     tr, T = ctx["tr"], ctx["T"]
-    pts = sorted((doc.id, doc.to_dict().get("kg")) for doc in ctx["weights"].stream())
+    pts = sorted((doc.id, doc.to_dict().get("kg")) for doc in ahead.rows("weights", ctx["weights"]))
     pts = [(k, v) for k, v in pts if v][-7:]
     if len(pts) < 2:
         st.caption(tr("记录两次体重后可查看变化。","Registrá dos mediciones para ver el cambio."))
@@ -362,8 +363,13 @@ def m_next(ctx, d):
     st.html(f'''<div class="dishcard">{pic}<div><div class="k">{head_txt}</div>
       <div class="n">{tr(dish["zh"], dish["es"])}</div>
       <div class="d num">{tr("约", "≈")} {n["kcal"]:.0f} kcal · {tr("蛋白质", "proteína")} {n["protein"]:.0f} g · USDA SR28</div></div></div>''')
+    if not tomorrow:
+        # stays at the bottom of the screen until the page is scrolled to its place under the dish
+        with st.container(key="nextlog"):
+            log = st.button(f'{tr("记入" + meal_name[0], "Registrar " + meal_name[1].lower())} · {tr(dish["zh"], dish["es"])}',
+                            key=f"next_log_{meal}_{dish['key']}", use_container_width=True, type="primary")
     with st.container(key="meal_actions"):
-        cols = st.columns(2 if tomorrow else [1, 1, 1.35])
+        cols = st.columns(2)
     if cols[0].button(tr("看做法", "Receta"), key="next_recipe", use_container_width=True):
         ui.go("plan", plan_dish=dish["key"], plan_factor=1.0, plan_meal=meal)
     if cols[1].button(tr("换一道", "Cambiar"), key="next_swap", use_container_width=True, disabled=len(recs) < 2):
@@ -371,7 +377,7 @@ def m_next(ctx, d):
         st.rerun()
     if tomorrow:
         return
-    if cols[2].button(tr("记入" + meal_name[0], "Registrar"), key=f"next_log_{meal}_{dish['key']}", use_container_width=True, type="primary"):
+    if log:
         save_entry(ctx, dict(N.dish_entry(dish, n), food=tr(dish["zh"], dish["es"]), date=ctx["day"], kind=meal,
                              source="dish:" + dish["key"], created=dt.datetime.now(dt.timezone.utc).isoformat()))
         st.rerun()
@@ -428,11 +434,8 @@ def show_moment(ctx, d):
 def render(ctx, d):
     from trends_page import quick_log
     day = ctx["day"]
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        pending = pool.submit(ctx["weights"].document(day).get)
-        checks = ctx["root"].collection("checks").document(day).get().to_dict() or {}
-        weight = (pending.result().to_dict() or {}).get("kg")
+    checks = ahead.get(ctx["root"].collection("checks").document(day)).to_dict() or {}
+    weight = (ahead.get(ctx["weights"].document(day)).to_dict() or {}).get("kg")
     ctx["day_checks"] = checks
     water = water_ml(checks)
     theme,tr=ctx["th_key"],ctx["tr"]

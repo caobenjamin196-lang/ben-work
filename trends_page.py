@@ -4,6 +4,7 @@ import json
 from hydration import water_ml, GOAL_ML, estimated
 
 import streamlit as st
+import ahead
 import companions
 import reliability
 import budgets
@@ -177,7 +178,7 @@ def dashboard(ctx, pts):
         checks = {doc.id:doc.to_dict() for doc in col.order_by("__name__").start_at(
             [col.document(dates[0])]).end_at([col.document(dates[-1])]).stream()}
     else:
-        checks[dates[-1]] = ctx["root"].collection("checks").document(dates[-1]).get().to_dict() or {}
+        checks[dates[-1]] = ahead.get(ctx["root"].collection("checks").document(dates[-1])).to_dict() or {}
     pgoal = (ctx["profile"].get("macros") or {}).get("protein",80)
     if any(estimated(c) for c in checks.values()):
         st.caption(tr("旧饮水记录按每杯 250 mL 估算。","Se estiman 250 mL por vaso en registros anteriores."))
@@ -314,7 +315,7 @@ def render(ctx):
     st.html(ui.head(tr("趋势", "Tendencias"), tr("看看这段时间吃得怎么样", "Cómo vienes comiendo"), companions.image(companions.chosen(ctx["th_key"],profile),ctx["me"]["role"]=="admin",tr,76,"scan")))
 
     # ---------- weight ----------
-    pts = {doc.id: doc.to_dict().get("kg") for doc in ctx["weights"].stream()}
+    pts = {doc.id: doc.to_dict().get("kg") for doc in ahead.rows("weights", ctx["weights"])}
     pts = {k: v for k, v in pts.items() if v}
     dashboard(ctx, pts)
     with st.expander(tr("体重历史 · 最近 60 次","Historial de peso · Últimos 60 registros")):

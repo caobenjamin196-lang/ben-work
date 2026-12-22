@@ -43,7 +43,8 @@ st.success(a["role"])
              patch.object(login,"resend_verification") as send, \
              patch.object(login,"new_session",return_value="test") as new, \
              patch.object(login,"resume",side_effect=lambda s,t: dict(uid="u",email="demo@example.org",email_verified=True) if t=="test" else None), \
-             patch.object(login,"write_cookie"):
+             patch.object(login.browser,"keep_login"):
+            app.session_state["memory"] = {}
             app.run()
             for field in app.text_input:
                 if field.key.startswith("up_"):

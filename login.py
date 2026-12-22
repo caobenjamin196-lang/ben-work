@@ -1,10 +1,9 @@
 """Bilingual login gate. Returns the signed-in account or stops the script."""
-import json
 import streamlit as st
+import browser
 from auth import (check_verified, clean_email, AuthError, SESSION_DAYS, MIN_PASSWORD, end_session, new_session,
                   reset_password, resend_verification, resume, role, sign_in, sign_up)
 
-COOKIE = "nt_session"
 LOCALES = {"zh": "zh-CN", "es": "es-419"}
 
 MESSAGES = {
@@ -34,27 +33,14 @@ def explain(error):
     st.warning(tr(zh, es))
 
 
-def write_cookie(value, max_age):
-    """Set or clear the session cookie from the browser (Streamlit cannot set cookies server-side)."""
-    lifetime = "" if max_age is None else f"; Max-Age={int(max_age)}"
-    st.html(f"""<script>
-    (function() {{
-      var secure = location.protocol === 'https:' ? '; Secure' : '';
-      var c = '{COOKIE}=' + {json.dumps(value)} + '; Path=/{lifetime}; SameSite=Lax' + secure;
-      document.cookie = c;
-      try {{ window.parent.document.cookie = c; }} catch (e) {{}}
-    }})();
-    </script>""", unsafe_allow_javascript=True)
-
-
 def restore_language():
     if "lang" not in st.session_state:
-        st.session_state.lang = "es" if st.context.cookies.get("nt_lang") == "es" else "zh"
+        st.session_state.lang = "es" if (st.session_state.get("memory") or {}).get("lang") == "es" else "zh"
 
 
 def select_language():
     st.session_state.lang = "es" if st.session_state.lang_picker == "Español" else "zh"
-    st.session_state.lang_cookie = True
+    st.session_state.lang_changed = True
 
 
 def language_picker(compact=False):
@@ -63,10 +49,9 @@ def language_picker(compact=False):
                       index=1 if lang() == "es" else 0, key="lang_picker", on_change=select_language,
                       label_visibility="collapsed" if compact else "visible")
     picked = "es" if choice == "Español" else "zh"
-    if picked != st.session_state.lang or st.session_state.pop("lang_cookie", False):
+    if picked != st.session_state.lang or st.session_state.pop("lang_changed", False):
         st.session_state.lang = picked
-        st.html(f"""<script>(function(){{var c='nt_lang={picked}; Path=/; Max-Age=31536000; SameSite=Lax';
-        document.cookie=c; try{{window.parent.document.cookie=c;}}catch(e){{}}}})();</script>""", unsafe_allow_javascript=True)
+        browser.keep_language(picked)
 
 
 VOUCH_DOC = ("config", "verified")
@@ -94,8 +79,7 @@ def finish_login(sessions, uid, email, verified, remember=False):
         st.stop()
     st.session_state.pop("pending_verify", None)
     st.session_state.account = dict(uid=uid, email=email, token=token)
-    st.session_state.set_cookie = True
-    st.session_state.remember_device = remember
+    st.session_state.keep_login = dict(days=SESSION_DAYS if remember else None)
     st.rerun()
 
 
@@ -138,13 +122,39 @@ def verification_panel(key, sessions, locale):
     st.stop()
 
 
+def opening():
+    """Shown for a moment while the browser hands over what it remembers."""
+    st.html('''<style>.stApp{background:#C9F0E6 url(app/static/art/scene_light.svg) center bottom/auto 380px repeat-x!important}
+      [data-testid="stHeader"]{background:transparent!important}.opening{display:flex;flex-direction:column;align-items:center;padding-top:24vh;font-weight:700;color:#0B5C41}
+      .opening img{width:150px;height:150px}.st-key-skip_opening{opacity:0;animation:late .3s 5s forwards;align-items:center}@keyframes late{to{opacity:1}}</style>
+      <div class="opening"><img src="app/static/art/light_wave.svg" alt=""><span>饮食日记 · Diario de comidas</span></div>''')
+    with st.container(key="skip_opening"):
+        if st.button("直接登录 · Entrar", key="skip_opening_button"):
+            st.session_state.memory = {}
+            st.rerun()
+    st.stop()
+
+
+def forget_account():
+    """Start over in this tab, keeping only the language and the email to fill in."""
+    keep, memory = lang(), st.session_state.get("memory") or {}
+    account = st.session_state.get("account") or {}
+    st.session_state.clear()
+    st.session_state.lang = keep
+    st.session_state.memory = dict(token=None, lang=keep, email=memory.get("email") or account.get("email"))
+    st.session_state.cleared = True
+
+
 def gate(db, settings):
     """Return dict(uid, email, role). Stops the script while signed out."""
+    if "account" not in st.session_state and browser.memory() is None:
+        opening()
+    memory = st.session_state.get("memory") or {}
     restore_language()
     sessions = db.collection("sessions")
     key = settings["FIREBASE_WEB_API_KEY"]
     prior = st.session_state.get("account")
-    token = prior.get("token") if prior else st.context.cookies.get(COOKIE)
+    token = prior.get("token") if prior else memory.get("token")
     found = resume(sessions, token) if token else None
     if found and prior and (found["uid"], found["email"]) != (prior.get("uid"), prior.get("email")):
         found = None
@@ -153,18 +163,14 @@ def gate(db, settings):
         if current != "admin" or found.get("email_verified") is True:
             account = dict(uid=found["uid"], email=found["email"], token=token, role=current, email_verified=found.get("email_verified") is True)
             st.session_state.account = account
-            if st.session_state.pop("set_cookie", False):
-                write_cookie(token, SESSION_DAYS * 86400 if st.session_state.pop("remember_device", False) else None)
+            keep = st.session_state.pop("keep_login", None)
+            if keep:
+                browser.keep_login(token, found["email"], keep["days"])
             return account
-    if prior:
-        keep = lang()
-        st.session_state.clear()
-        st.session_state.lang = keep
     if token:
-        st.session_state.cleared = True
-
+        forget_account()
     if st.session_state.pop("cleared", False):
-        write_cookie("", 0)
+        browser.drop_login()
     language_picker()
     st.html('''<style>h1{font-size:1.75rem!important;padding:.4rem 0 0!important}.block-container{max-width:480px!important;padding-top:1.2rem!important}
       .brandrow{display:flex;justify-content:center;align-items:flex-end;background:#C9F0E6 url(app/static/art/scene_light.svg) center bottom/auto 230px repeat-x;border-radius:30px 30px 30px 10px;padding:34px 8px 4px;overflow:hidden}
@@ -187,10 +193,10 @@ def gate(db, settings):
 
     with tab_in:
         with st.form("sign_in"):
-            email = st.text_input(tr("邮箱", "Correo"), key="in_email", autocomplete="username")
+            email = st.text_input(tr("邮箱", "Correo"), value=memory.get("email") or "", key="in_email", autocomplete="username")
             password = st.text_input(tr("密码", "Contraseña"), type="password", key="in_pw", autocomplete="current-password")
-            remember = st.checkbox(tr(f"在此设备保持登录 {SESSION_DAYS} 天", f"Mantener sesión por {SESSION_DAYS} días"), key="remember_login")
-            st.caption(tr("保存账号和密码请使用浏览器的密码管理器。共用设备请勿勾选或保存。","Para guardar correo y contraseña usá el gestor del navegador. Evitalo en equipos compartidos."))
+            remember = st.checkbox(tr(f"在此设备保持登录 {SESSION_DAYS} 天", f"Mantener sesión por {SESSION_DAYS} días"), value=True, key="remember_login")
+            st.caption(tr("勾选后，下次打开直接进入，不用再输密码。共用的手机或电脑请取消勾选。","Si lo dejás marcado, la próxima vez entrás directo, sin contraseña. Desmarcalo en equipos compartidos."))
             go = st.form_submit_button(tr("登录", "Entrar"), type="primary", use_container_width=True)
         if go:
             try:
@@ -251,8 +257,5 @@ def gate(db, settings):
 def sign_out(db):
     account = st.session_state.get("account") or {}
     end_session(db.collection("sessions"), account.get("token"))
-    keep = lang()
-    st.session_state.clear()
-    st.session_state.lang = keep
-    st.session_state.cleared = True
+    forget_account()
     st.rerun()

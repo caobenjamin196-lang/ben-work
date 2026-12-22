@@ -43,7 +43,7 @@ def _reload_data_modules():
     sig = tuple(sorted((p.name, p.stat().st_mtime_ns) for p in files))
     if getattr(nutrition, "_DATA_SIG", None) != sig:
         if "login" in sys.modules:      # already loaded by an earlier run, possibly from older files
-            for name in ("themes", "core", "budgets", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids",
+            for name in ("ahead", "browser", "themes", "core", "budgets", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids",
                          "companions", "loader", "ui", "world", "kids_page", "meal_reuse", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
                 if name in sys.modules:
                     try:
@@ -58,8 +58,43 @@ _reload_data_modules()
 from login import gate, sign_out, tr, language_picker
 OPT = {"男":"Hombre","女":"Mujer","减脂":"Bajar grasa","营养监测/维持健康":"Mantener / control","增肌":"Ganar músculo",
        "几乎不运动":"Sedentario","轻度活动":"Actividad ligera","中度活动":"Actividad moderada"}
+import ahead
+ahead.clear()
+def look_ahead(account, today=None, theme=None):
+    """Ask for everything this run is going to read, all at once (see ahead.py)."""
+    from auth import digest
+    import reliability, ui, weekly
+    ss=st.session_state
+    root=db.collection("nutrition_v2").document(account["uid"])
+    refs=[db.collection("sessions").document(digest(account["token"])),root,db.collection("config").document("access"),
+          db.collection("config").document("bindings"),db.collection("beta_access").document(account["uid"])]
+    queries={}
+    if today:
+        page=ss.get("nav_next") or ss.get("nav") or "today"
+        day=ss.get("_day",today.isoformat()) if page=="today" else today.isoformat()
+        entries=root.collection("entries")
+        spans=[]
+        if page in ("today","rec","trend"):
+            spans=[(reliability.window(today,page,theme),today)]
+        elif page=="plan" and not ss.get("plan_dish"):
+            start=weekly.week_start(today)+datetime.timedelta(weeks=ss.get("week_offset",0))
+            spans=[(today-datetime.timedelta(days=7),today),(start,start+datetime.timedelta(days=6))]
+            refs.append(root.collection("plans").document(start.isoformat()))
+        if page in ("today","trend"):
+            refs.append(root.collection("checks").document(day))
+            queries["weights"]=root.collection("weights")
+        if page=="today": refs.append(root.collection("weights").document(day))
+        if page in ("plan","rec","trend"): refs.append(root.collection("usage").document(today.isoformat()))
+        for low,high in spans:
+            key,query=reliability.between(entries,low.isoformat(),high.isoformat()); queries[key]=query
+    ahead.want(db,refs,queries)
+known=st.session_state.get("account")
+if known:
+    look_ahead(known,*st.session_state.get("_seen",(None,None)))
 me = gate(db, settings)
 uid = me["uid"]
+if not known:
+    look_ahead(me)
 selected_user = me["email"].split("@")[0]
 from themes import THEMES, USER_THEMES, pick, segment, AUTO
 import nutrition
@@ -140,17 +175,17 @@ def draw_header(th_key, menu=True):
     if (ss.get("nav_next") or ss.get("nav")) == "me" and ss.get("me_sub") == "kids" and (ss.get("view_next") or ss.get("kid_sel")):
         th_key = "kids"      # a child's page keeps its own light look, whatever the parent's theme
     with st.container(key="globalcss"):
-        st.markdown(ui.css(th_key), unsafe_allow_html=True)
+        st.markdown("\n".join(line.strip() for line in ui.css(th_key).splitlines()), unsafe_allow_html=True)
 def inject_bg(th_key):
     pass
 is_admin = me["role"] == "admin"
 # 管理员在软件里添加的受邀邮箱
 access_doc = db.collection("config").document("access")
-invited = set((access_doc.get().to_dict() or {}).get("emails", []))
+invited = set((ahead.get(access_doc).to_dict() or {}).get("emails", []))
 import access_review
 access_review.admit(db, me, invited, tr, sign_out, draw_header)
 if st.session_state.get("owner")!=uid:
-    for k in [k for k in st.session_state if k not in ("account","lang","lang_picker","set_cookie")]:
+    for k in [k for k in st.session_state if k not in ("account","lang","lang_picker","memory")]:
         del st.session_state[k]
     st.session_state.owner=uid
 # ================= 核心计算公式 =================
@@ -166,7 +201,7 @@ import reliability
 root=db.collection("nutrition_v2").document(uid)
 entries=root.collection("entries")
 weights=root.collection("weights")
-profile=root.get().to_dict()
+profile=ahead.get(root).to_dict()
 import legacy as old
 @st.cache_resource
 def legacy_db():
@@ -246,6 +281,8 @@ business_now=qa_local.clock(zone)
 today_date=business_now.date()
 today_str=today_date.isoformat()
 u_goal = u_data.get("goal", "减脂")
+st.session_state["_seen"]=(today_date,th_key)
+look_ahead(me,today_date,th_key)      # adds only what was not asked for above
 users={selected_user:profile}
 USERS_COLLECTION="users"
 def save_user_data(name,data,collection):
@@ -260,7 +297,7 @@ if ai_settings.get("DEEPSEEK_API_KEY"):
 AI_LIMIT=int(settings.get("AI_DAILY_LIMIT",30))
 usage_doc=root.collection("usage").document(today_str)
 def ai_left():
-    return max(AI_LIMIT-(usage_doc.get().to_dict() or {}).get("ai",0),0)
+    return max(AI_LIMIT-(ahead.get(usage_doc).to_dict() or {}).get("ai",0),0)
 def ai_spend(key):
     return reliability.charge(db,usage_doc,AI_LIMIT,key)
 
@@ -380,6 +417,7 @@ else:
     chosen=today_date
 day=chosen.isoformat()
 ctx["day"]=day
+st.session_state["_day"]=day
 try:
     rows_raw=reliability.read_entries(entries,today_date,chosen,page,th_key)
 except Exception:

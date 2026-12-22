@@ -3,6 +3,7 @@ import datetime as dt
 
 from html import escape
 import streamlit as st
+import ahead
 import companions
 import reliability
 import budgets
@@ -26,7 +27,7 @@ def _recent(entries, today):
     """Last 7 days: per-day totals, plus the plan dishes that were eaten (by source or by name)."""
     lo = (today - dt.timedelta(days=7)).isoformat()
     hi = (today - dt.timedelta(days=1)).isoformat()
-    rows = [d.to_dict() for d in entries.where("date", ">=", lo).where("date", "<=", today.isoformat()).stream()]
+    rows = [d.to_dict() for d in ahead.rows(*reliability.between(entries, lo, today.isoformat()))]
     rows = [r for r in rows if not r.get("removed")]
     names = {}
     for d in W.DISH.values():
@@ -116,9 +117,9 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
     prefs = profile.get("plan_prefs", {"cuisine": "auto", "exclude": []})
     recent, eaten = _recent(entries, today)
     pt = W.portrait(profile, th_key, recent)
-    snap = plan_ref.get()
+    snap = ahead.get(plan_ref)
     saved = snap.to_dict() or {}
-    docs = entries.where("date", ">=", start.isoformat()).where("date", "<=", end.isoformat()).stream()
+    docs = ahead.rows(*reliability.between(entries, start.isoformat(), end.isoformat()))
     rows = [doc.to_dict() for doc in docs]
     all_rows = [r for r in rows if not r.get("removed")]
     rows = [r for r in all_rows if r["kind"] in W.MEALS]

@@ -1,4 +1,5 @@
 """Server-side beta admission after authentication. No client-supplied roles."""
+import ahead
 import datetime as dt
 import hashlib
 import secrets
@@ -49,7 +50,7 @@ def admit(db, me, invited, tr, sign_out, draw_header):
         return
     uid, email = me["uid"], me["email"]
     ref = db.collection("beta_access").document(uid)
-    row = ref.get().to_dict()
+    row = ahead.get(ref).to_dict()
     allowed = me["role"]=="user" or email in invited
     today = dt.datetime.now(UTC).date().isoformat()
     if not row:

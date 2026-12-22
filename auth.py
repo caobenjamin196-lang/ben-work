@@ -5,6 +5,7 @@ Sessions are random tokens kept in a cookie; only their SHA-256 digest is stored
 in Firestore, so a database leak does not expose usable session tokens.
 """
 import qa_local
+import ahead
 import hashlib
 import json
 import re
@@ -123,7 +124,7 @@ def new_session(sessions, uid, email, now=None, *, email_verified=False):
 def resume(sessions, token, now=None):
     if not isinstance(token, str) or not 20 <= len(token) <= 100:
         return None
-    snap = sessions.document(digest(token)).get()
+    snap = ahead.get(sessions.document(digest(token)))
     data = snap.to_dict() if snap.exists else None
     if not data or not data.get("uid") or data.get("expires", 0) <= (time.time() if now is None else now):
         return None
