@@ -55,6 +55,14 @@ class Feedback(unittest.TestCase):
         self.assertEqual(ui.plain("🏋️ 力量训练"), "力量训练")
         self.assertEqual(ui.plain("牛肉面"), "牛肉面")
 
+    def test_scripts_survive_the_html_filter(self):
+        """DOMPurify removes a script whose text contains '<' followed by a letter or digit, such as 'y<85'."""
+        import re
+        for name in ("ui.py", "login.py"):
+            src = (ROOT.parent / name).read_text(encoding="utf-8")
+            for body in re.findall(r"<script>(.*?)</script>", src, re.S):
+                self.assertIsNone(re.search(r"<[/\w!]", body), name)
+
     def test_modules_exist_for_open_sections(self):
         for theme, names in H.OPEN.items():
             for n in names:

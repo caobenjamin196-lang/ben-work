@@ -332,6 +332,7 @@ def css(th_key):
     @media (pointer: coarse) {{ .st-key-topsync, [data-testid="stLayoutWrapper"]:has(> .st-key-topsync) {{ display: none !important; }} }}
     [class*="st-key-globalcss"], [data-testid="stLayoutWrapper"]:has(> [class*="st-key-globalcss"]) {{ display: none !important; }}
 
+    [data-testid="stMain"] {{ overscroll-behavior-y: contain; }}
     /* option groups: whole borders, small gaps */
     [data-testid="stButtonGroup"] [role="radiogroup"], [data-testid="stButtonGroup"] [role="group"] {{ gap: 6px; }}
     [data-testid="stButtonGroup"] button {{ margin: 0 !important; border: 1px solid var(--line); }}
@@ -521,8 +522,8 @@ def refresh_control(tr):
     if st.button(tr("刷新", "Actualizar"), key="sync_data", type="tertiary",
                  help=tr("也可在页面顶部下拉刷新","También podés deslizar hacia abajo al inicio")):
         st.toast(tr("正在刷新…","Actualizando…"))
-    st.html("""<style>[data-testid="stMain"]{overscroll-behavior-y:contain}</style>
-    <script>
+    # Keep a space after every "less than" sign: Streamlit's filter drops the whole script if it looks like a tag.
+    st.html("""<script>
     (() => {
       if (window.nutritionPull) window.nutritionPull.abort();
       const ctrl = window.nutritionPull = new AbortController();
@@ -539,7 +540,7 @@ def refresh_control(tr):
       document.addEventListener('touchend', e => {
         const from=start, to=e.changedTouches[0];
         start=null;
-        if (!from || !to || !top() || to.clientY-from.clientY<85 ||
+        if (!from || !to || !top() || to.clientY-from.clientY < 85 ||
             Math.abs(to.clientX-from.clientX)>50) return;
         document.querySelector('.st-key-sync_data button:not(:disabled)')?.click();
       }, opts);
