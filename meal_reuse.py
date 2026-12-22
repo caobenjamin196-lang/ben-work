@@ -65,7 +65,7 @@ def undo(ctx, saved):
     batch.commit()
 
 
-def render(ctx,kind,label):
+def render(ctx,kind,label,inline=False):
     day,tr,ss=ctx["day"],ctx["tr"],st.session_state
     meals=history(ctx["rows_all"].values(),day,kind)
     current=meals.pop(day,[])
@@ -105,9 +105,11 @@ def render(ctx,kind,label):
         choices["save"]=current
         labels["save"]=tr("将本餐存为套餐","Guardar esta comida")
     if not choices:
+        if inline:
+            st.info(tr("还没有历史记录。先用拍照、文字或手填记一次，之后就能一键重复。","Todavía no hay historial. Registrá una comida y después podrás repetirla."))
         return
     heading = tr("和昨天一样 · 历史与套餐","Igual que ayer · Historial y menús") if yesterday in meals else tr("历史餐次与常用套餐","Historial y menús guardados")
-    with st.expander(heading):
+    with (st.container(border=True,key="card_reuse") if inline else st.expander(heading)):
         selected=st.selectbox(tr("选择来源","Origen"),list(choices),format_func=labels.get,key="src"+prefix)
         items=choices[selected]
         if selected=="single":
@@ -160,6 +162,7 @@ def render(ctx,kind,label):
                 st.warning(tr("保存结果不确定，请先刷新核对。","Actualizá antes de volver a guardar."))
                 return
             ss.last_copy=(prefix,saved)
+            ss.just_saved=dict(food=" + ".join(x["food"] for x in output),kind=kind,date=day,calories=kcal)
             st.rerun()
 
 

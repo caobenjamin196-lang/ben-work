@@ -166,6 +166,12 @@ def gate(db, settings):
     if st.session_state.pop("cleared", False):
         write_cookie("", 0)
     language_picker()
+    st.html('''<style>h1{font-size:1.75rem!important;padding:.4rem 0 0!important}.block-container{max-width:480px!important;padding-top:1.2rem!important}
+      .brandrow{display:flex;justify-content:center;align-items:flex-end;background:#DDF3E9;border-radius:26px;padding:18px 8px 6px;overflow:hidden}
+      .brandrow img{width:19%;max-width:86px;min-width:0;animation:hello 2.6s ease-in-out infinite}.brandrow img:nth-child(3){width:26%;max-width:120px;z-index:1}
+      .brandrow img:nth-child(odd){animation-delay:.5s}@keyframes hello{0%,100%{transform:none}50%{transform:translateY(-5px)}}
+      @media (prefers-reduced-motion:reduce){.brandrow img{animation:none}}</style>
+      <div class="brandrow">'''+"".join(f'<img src="app/static/companions/{k}.svg" alt="">' for k in ("power","balance","light","nourish","kids"))+"</div>")
     st.title(tr("饮食日记", "Diario de comidas"))
     st.caption(tr("登录后，你的记录只有你自己能看到。", "Tus registros solo los ves tú."))
     locale = LOCALES[lang()]
@@ -181,7 +187,7 @@ def gate(db, settings):
             password = st.text_input(tr("密码", "Contraseña"), type="password", key="in_pw", autocomplete="current-password")
             remember = st.checkbox(tr(f"在此设备保持登录 {SESSION_DAYS} 天", f"Mantener sesión por {SESSION_DAYS} días"), key="remember_login")
             st.caption(tr("保存账号和密码请使用浏览器的密码管理器。共用设备请勿勾选或保存。","Para guardar correo y contraseña usá el gestor del navegador. Evitalo en equipos compartidos."))
-            go = st.form_submit_button(tr("登录", "Entrar"), type="primary")
+            go = st.form_submit_button(tr("登录", "Entrar"), type="primary", use_container_width=True)
         if go:
             try:
                 uid, email, verified, id_token = sign_in(key, email, password)
@@ -202,7 +208,7 @@ def gate(db, settings):
             email = st.text_input(tr("邮箱", "Correo"), key="up_email")
             password = st.text_input(tr(f"密码（至少 {MIN_PASSWORD} 位）", f"Contraseña (mínimo {MIN_PASSWORD})"), type="password", key="up_pw", autocomplete="new-password")
             again = st.text_input(tr("再次输入密码", "Repite la contraseña"), type="password", key="up_pw2", autocomplete="new-password")
-            go = st.form_submit_button(tr("注册", "Crear cuenta"), type="primary")
+            go = st.form_submit_button(tr("注册", "Crear cuenta"), type="primary", use_container_width=True)
         if go:
             if password != again:
                 st.warning(tr("两次输入的密码不一致。", "Las contraseñas no coinciden."))

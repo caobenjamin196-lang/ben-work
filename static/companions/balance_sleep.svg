@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="碗碗 · Tazón">
+    <defs><linearGradient id="coat" x2="0.2" y2="1"><stop stop-color="#b6ebff"/><stop offset="1" stop-color="#54acfc"/></linearGradient></defs>
+    <ellipse cx="60" cy="106" rx="30" ry="4" fill="#214971" opacity=".13"/>
+    <g stroke="#214971" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round" fill="url(#coat)">
+    <path d="M42 79Q42 86 34 92C21 107 54 109 54 92V80M66 80V92C66 109 99 107 86 92Q78 86 78 79"/>
+
+<path d="M21 48Q17 33 33 32Q37 18 51 27Q65 10 77 28Q97 23 99 49" fill="#fffdf0"/>
+<path d="M15 48C13 113 107 113 105 48Z"/>
+<path d="M17 43H103Q115 48 103 54H17Q5 48 17 43Z" fill="#ebfaff"/>
+<path d="M18 63C2 56 6 78 26 79M102 63C118 56 114 78 94 79"/>
+<path d="M33 42Q30 23 17 24Q12 40 33 42Z" fill="#74db92"/>
+<circle cx="85" cy="34" r="9" fill="#ff8569"/><path d="M80 25L86 29L91 23" fill="none" stroke="#247551"/><g transform="translate(60 66)"><g stroke="none"><ellipse cx="-19" cy="8" rx="6" ry="3.8" fill="#ff9392"/><ellipse cx="19" cy="8" rx="6" ry="3.8" fill="#ff9392"/></g><path d="M-18 -1Q-13 5 -8 -1" fill="none" stroke="#292443" stroke-width="3.5"/><path d="M8 -1Q13 5 18 -1" fill="none" stroke="#292443" stroke-width="3.5"/><path d="M-3 9Q0 11 3 9" fill="none" stroke="#292443" stroke-width="3.5"/><g stroke="#292443" stroke-width="2.4" fill="none"><path d="M34 -32H42L34 -23H42"/><path d="M45 -45H51L45 -38H51"/></g></g>
+    </g></svg>

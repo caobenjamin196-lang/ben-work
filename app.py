@@ -188,21 +188,29 @@ if profile is None:
             run_import(True)
         st.caption(tr("也可以不导入，直接在下面新建档案。","También puedes crear un perfil nuevo abajo sin importar."))
     else:
-        st.info(tr("欢迎！请填写下面的基本信息，生成你的专属方案。","¡Bienvenido! Completa tus datos abajo para crear tu plan."))
+        st.html(f'''<div class="hero"><div class="top"><img class="anim-bob" src="app/static/{companions.mood_path("light",is_admin,"happy")}" alt="" style="width:92px;height:92px">
+          <div><div style="font-size:1.25rem;font-weight:650">{tr("先认识一下你","Queremos conocerte")}</div>
+          <div class="sub">{tr("填 7 项，马上算出你的每日预算和专属首页。以后都能改。","Siete datos para calcular tu meta y armar tu inicio. Podés cambiarlos después.")}</div></div></div></div>''')
     if True:
         with st.form("new_user_form"):
             new_name = selected_user
             users = {}
-            gender = st.selectbox(tr("性别","Sexo"), ["男", "女"], format_func=lambda v: tr(v, OPT[v]))
-            timezone = st.selectbox(tr("所在时区","Zona horaria"), ["Asia/Shanghai", "America/Montevideo", "America/New_York", "Europe/London"])
+            st.markdown(tr("**1 · 你的目标**","**1 · Tu objetivo**"))
             goal = st.selectbox(tr("主要目标","Objetivo"), ["减脂", "营养监测/维持健康", "增肌"], format_func=lambda v: tr(v, OPT[v]))
-            height = st.number_input(tr("身高 (cm)","Altura (cm)"), 100, 250, 170)
-            age = st.number_input(tr("年龄","Edad"), 18, 100, 25)
-            weight = st.number_input(tr("体重 (kg)","Peso (kg)"), 30.0, 200.0, 65.0, step=0.1)
+            st.markdown(tr("**2 · 身体数据**","**2 · Tus datos**"))
+            with st.container(key="onb_pairs"):
+                left_col, right_col = st.columns(2)
+                gender = left_col.selectbox(tr("性别","Sexo"), ["男", "女"], format_func=lambda v: tr(v, OPT[v]))
+                age = right_col.number_input(tr("年龄","Edad"), 18, 100, 25)
+                height = left_col.number_input(tr("身高 (cm)","Altura (cm)"), 100, 250, 170)
+                weight = right_col.number_input(tr("体重 (kg)","Peso (kg)"), 30.0, 200.0, 65.0, step=0.1)
+            st.markdown(tr("**3 · 日常生活**","**3 · Tu día a día**"))
             activity = st.selectbox(tr("日常活动量（不含专门运动）","Actividad diaria (sin ejercicio)"), ["几乎不运动", "轻度活动", "中度活动"], format_func=lambda v: tr(*ACT_LABEL[v]))
             act_note()
-            
-            if st.form_submit_button(tr("生成我的专属方案","Crear mi plan")) and new_name:
+            timezone = st.selectbox(tr("所在时区","Zona horaria"), ["Asia/Shanghai", "America/Montevideo", "America/New_York", "Europe/London"],
+                                    format_func={"Asia/Shanghai":tr("中国（上海）","China (Shanghái)"),"America/Montevideo":tr("乌拉圭（蒙得维的亚）","Uruguay (Montevideo)"),
+                                                 "America/New_York":tr("美国东部（纽约）","EE. UU. (Nueva York)"),"Europe/London":tr("英国（伦敦）","Reino Unido (Londres)")}.get)
+            if st.form_submit_button(tr("生成我的专属方案","Crear mi plan"), type="primary", use_container_width=True) and new_name:
                 bmr, tdee, target, macros = calculate_metrics(gender, weight, height, age, activity, goal)
                 users[new_name] = {
                     "gender": gender, "age": age, "height": height, "weight": weight, "activity": activity, 
@@ -331,7 +339,8 @@ def admin_panel():
 ui.follow_today(st.session_state, today_date.isoformat())
 page = ui.nav(tr)
 if page not in ("today","rec"):
-    ui.refresh_control(tr)
+    with st.container(key="topsync" if page!="me" else "mesync"):
+        ui.refresh_control(tr)
 import zoneinfo
 hour = business_now.hour
 ctx = dict(db=db, root=root, entries=entries, weights=weights, profile=profile, me=me, tr=tr, th_key=th_key, T=TH,
@@ -365,7 +374,7 @@ if page in ("today","rec"):
     else:
         nickname=display_name(profile,me["email"])
         title=tr(f"{ui.greeting(tr,hour)}，{nickname}",f"{ui.greeting(tr,hour)}, {nickname}")
-    heading.html(ui.head(title, sub, avatar))
+    heading.html(ui.head(title, sub, avatar if page=="rec" else ""))
 else:
     chosen=today_date
 day=chosen.isoformat()

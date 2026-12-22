@@ -19,6 +19,55 @@ DAY = dict(bg="#F6F7F9", card="#FFFFFF", ink="#0F172A", muted="#64748B", line="#
 WEEKDAYS = (("一", "L"), ("二", "M"), ("三", "X"), ("四", "J"), ("五", "V"), ("六", "S"), ("日", "D"))
 
 
+def mix(color, base, share):
+    """Solid tint: `share` of color over base (both #RRGGBB)."""
+    a, b = ([int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in (color, base))
+    return "#" + "".join(f"{round(x * share + y * (1 - share)):02X}" for x, y in zip(a, b))
+
+
+def buddy_ring(tag, pct, src, color, track, center, size=132, jump=False):
+    """Progress ring with the companion inside. Grows from the last value shown to the new one, so logging a meal is visible."""
+    pct = min(max(pct, 0), 1)
+    now, shown = round(pct * 360, 1), st.session_state.get("_ring") or ("", 0, 0)
+    if shown[0] != tag:
+        shown = (tag, now, 0)
+    elif shown[1] != now:
+        shown = (tag, now, shown[1])
+    st.session_state["_ring"] = shown
+    inner = size - 20
+    return (f'<div class="bring" style="--from:{shown[2]}deg;--p:{now}deg;width:{size}px;height:{size}px;'
+            f'background:conic-gradient({color} var(--p),{track} 0deg)"><div style="width:{inner}px;height:{inner}px;background:{center}">'
+            f'<img class="{"anim-jump" if jump else "anim-bob"}" src="app/static/{src}" alt="" style="width:{inner - 18}px;height:{inner - 18}px"></div></div>')
+
+
+def take_saved(day):
+    """The entry saved in the previous run, once. None when there is nothing to celebrate."""
+    item = st.session_state.pop("just_saved", None)
+    return item if item and item.get("date") == day else None
+
+
+def show_top():
+    """Bring the feedback into view: the save button is often far down the page."""
+    st.html("""<script>(() => { const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      document.querySelector('[data-testid="stMain"]')?.scrollTo({top: 0, behavior: calm ? 'auto' : 'smooth'}); })();</script>""",
+            unsafe_allow_javascript=True)
+
+
+def saved_text(item, tr):
+    """'已记入早餐 · +393 kcal' for a food entry, '已记下运动 · 260 kcal' for exercise."""
+    names = {"breakfast": ("早餐", "desayuno"), "lunch": ("午餐", "almuerzo"), "dinner": ("晚餐", "cena"), "snacks": ("加餐", "colación")}
+    if item["kind"] == "exercise":
+        return tr("已记下运动 · ", "Ejercicio registrado · ") + f'{item.get("burned", 0):.0f} kcal'
+    zh, es = names[item["kind"]]
+    return tr("已记入" + zh, "Registrado en " + es) + f' · +{item.get("calories", 0):.0f} kcal'
+
+
+def saved_card(item, src, tr, extra=""):
+    show_top()
+    st.html(f'''<div class="savedcard" role="status"><img class="anim-jump" src="app/static/{src}" alt="">
+      <div><b>{escape(saved_text(item, tr))}</b><div>{escape(item.get("food", "")[:40])}</div>{f"<div>{escape(extra)}</div>" if extra else ""}</div></div>''')
+
+
 def icon(name, cls=""):
     return f'<span class="ic ic-{name} {cls}" aria-hidden="true"></span>'
 
@@ -40,6 +89,10 @@ def css(th_key):
     nav_icons = "".join(
         f'.st-key-bottomnav [role="radiogroup"] button:nth-of-type({i + 1})::before{{-webkit-mask-image:url(app/static/ui/{n}.svg);mask-image:url(app/static/ui/{n}.svg)}}'
         for i, n in enumerate(("home", "calendar", "plus", "trend", "user")))
+    es = st.session_state.get("lang") == "es"
+    pick_txt = "Tomar o elegir foto" if es else "拍照或选照片"
+    limit_txt = "Hasta 3 fotos · 10 MB cada una" if es else "最多 3 张 · 每张 10 MB"
+    solid = T['main'] if night else T['dark']
     night_css = f"""
     .stApp p, .stApp li, .stApp label, .stApp span, .stApp h1, .stApp h2, .stApp h3, .stMarkdown {{ color: {p['ink']}; }}
     details[data-testid="stExpander"], [data-testid="stForm"] {{ background: {p['card']} !important; }}
@@ -50,6 +103,16 @@ def css(th_key):
     .stButton > button p {{ color: {p['ink']} !important; }}
     [data-testid="stFileUploaderDropzone"] {{ background: {p['field']} !important; border-color: {p['line']} !important; }}
     [data-testid="stButtonGroup"] button {{ background: {p['field']} !important; color: {p['ink']} !important; border-color: {p['line']} !important; }}
+    [data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"], [data-testid="stTextAreaRootElement"], [data-testid="stSelectbox"] button,
+    [data-testid="stSelectbox"] [role="combobox"], [data-testid="stSelectbox"] [data-baseweb="select"] > div, [data-testid="stDateInput"] [role="group"] {{ background: {p['field']} !important; border-color: #3B3870 !important; color: {p['ink']} !important; }}
+    [data-testid="stTextInputRootElement"] input, [data-testid="stNumberInputContainer"] input, [data-testid="stNumberInputContainer"] button {{ background: transparent !important; color: {p['ink']} !important; }}
+    input::placeholder, textarea::placeholder {{ color: {p['muted']} !important; opacity: 1; }}
+    [data-testid="stPopover"] button {{ background: {p['field']} !important; border-color: #3B3870 !important; }}
+    .st-key-farday [data-testid="stPopover"] button {{ background: transparent !important; }}
+    [data-testid="stAlertContainer"], [data-testid="stAlert"] > div {{ background: #26245A !important; color: {p['ink']} !important; }}
+    [data-testid="stPopoverBody"] {{ background: {p['card']} !important; border: 1px solid #3B3870 !important; }}
+    details[data-testid="stExpander"] summary:hover, [data-testid="stExpander"] summary:hover {{ background: transparent !important; }}
+    [data-testid="stCheckbox"] label > div:nth-of-type(1) {{ outline: 1px solid #6C69A8; }}
     """ if night else ""
     return f"""<style>
     :root {{ --brand:{T['main']}; --brand-d:{T['dark']}; --tsoft:{T['soft']}; --ink:{p['ink']}; --muted:{p['muted']};
@@ -203,6 +266,84 @@ def css(th_key):
     .kindrow span {{ font-weight:600; color:{T['dark']}; }}
     .info-box {{ background:#f0f9ff; color:#0369a1; padding:14px 16px; border-radius:16px; }}
     .period-box {{ background:#fff1f2; color:#be185d; padding:14px 16px; border-radius:16px; }}
+    /* v3: readable captions, clear selected state, companion ring, compact lists */
+    [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * {{ opacity: 1 !important; }}
+    [data-testid="stCaptionContainer"] p {{ font-size: {'.95rem' if big else '.82rem'} !important; }}
+    [class*="st-key-week-"] button:disabled, [class*="st-key-week0"] button:disabled, [class*="st-key-week1"] button:disabled,
+    .st-key-indicators .stButton button:disabled {{ opacity: 1 !important; filter: none !important; }}
+    .stButton > button[data-testid="stBaseButton-primary"]:disabled {{ filter: none !important; }}
+    .stButton > button[data-testid="stBaseButton-tertiary"] {{ border: none !important; background: transparent !important; padding: .2rem .3rem !important; min-height: 40px; }}
+    .stButton > button[data-testid="stBaseButton-tertiary"] p {{ font-size: .85rem !important; color: {solid} !important; }}
+    [data-testid="stExpander"], [data-testid="stExpander"] > details {{ border: none !important; }}
+    [data-testid="stExpander"] > details {{ background: var(--card) !important; border-radius: 16px !important; }}
+    [class*="st-key-card"] [data-testid="stExpander"] > details {{ background: var(--soft) !important; box-shadow: none; }}
+    [data-testid="stElementToolbar"] {{ display: none !important; }}
+    [data-testid="stFileUploaderDropzone"] {{ justify-content: center; flex-direction: column; align-items: center; gap: 8px; padding: 18px !important; }}
+    [data-testid="stFileUploaderDropzone"] > div, [data-testid="stFileUploaderDropzone"] small,
+    [data-testid="stFileUploaderDropzoneInstructions"] {{ display: none !important; }}
+    [data-testid="stFileUploaderDropzone"]::after {{ content: "{limit_txt}"; font-size: .8rem; color: var(--muted); }}
+    [data-testid="stFileUploaderDropzone"] button {{ background: {solid} !important; border: none !important; border-radius: 14px !important; min-height: 48px; padding: 0 22px !important;
+        font-size: 0 !important; display: inline-flex; align-items: center; gap: 8px; }}
+    [data-testid="stFileUploaderDropzone"] button * {{ display: none !important; }}
+    [data-testid="stFileUploaderDropzone"] button::before {{ content: ""; width: 20px; height: 20px; background: #fff;
+        -webkit-mask: url(app/static/ui/camera.svg) center / contain no-repeat; mask: url(app/static/ui/camera.svg) center / contain no-repeat; }}
+    [data-testid="stFileUploaderDropzone"] button::after {{ content: "{pick_txt}"; font-size: .95rem; font-weight: 600; color: #fff; }}
+    @media (pointer: coarse) {{ .st-key-topsync {{ display: none !important; }} }}
+
+    @property --p {{ syntax: "<angle>"; inherits: true; initial-value: 0deg; }}
+    @keyframes ringfill {{ from {{ --p: var(--from); }} }}
+    @keyframes jump {{ 0%,100% {{ transform: none; }} 30% {{ transform: translateY(-12px) scale(1.06); }} 55% {{ transform: translateY(0) scale(1.04,.94); }} 75% {{ transform: translateY(-5px); }} }}
+    .bring {{ border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; animation: ringfill .7s cubic-bezier(.2,.8,.2,1); }}
+    .bring > div {{ border-radius: 50%; display: flex; align-items: center; justify-content: center; }}
+    .anim-jump {{ animation: jump .6s ease-out 2; }}
+    @media (prefers-reduced-motion: reduce) {{ .bring, .anim-jump {{ animation: none !important; }} }}
+    .hero {{ background: {mix(T['main'], p['card'], .22 if night else .15)}; border-radius: 26px; padding: 16px; color: var(--ink); }}
+    .hero .top {{ display: flex; gap: 16px; align-items: center; }}
+    .hero .lab {{ font-size: .82rem; color: {p['ink'] if night else T['dark']}; font-weight: 600; }}
+    .hero .big {{ font-size: 2.6rem; font-weight: 700; line-height: 1.08; letter-spacing: -.02em; }}
+    .hero .big small {{ font-size: 1rem; font-weight: 600; letter-spacing: 0; }}
+    .hero .sub {{ font-size: .82rem; opacity: .82; }}
+    .hero .say {{ margin-top: 8px; font-size: .86rem; line-height: 1.4; font-weight: 600; }}
+    .hero .macs {{ display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; margin-top: 14px; font-size: .76rem; }}
+    .hero .macs b {{ display: block; font-size: .82rem; font-weight: 650; }}
+    .hero .macs .mb {{ height: 7px; border-radius: 9px; background: {mix('#FFFFFF', p['card'], .14) if night else '#FFFFFF'}; margin-top: 5px; overflow: hidden; }}
+    .hero .macs .mb i {{ display: block; height: 100%; border-radius: 9px; }}
+    .hero .exn {{ margin-top: 12px; font-size: .78rem; opacity: .85; }}
+    .savedcard {{ display: flex; align-items: center; gap: 12px; background: {mix(T['main'], p['card'], .22 if night else .15)}; border-radius: 20px; padding: 10px 14px; color: var(--ink); font-size: .85rem; line-height: 1.45; }}
+    .savedcard img {{ width: 62px; height: 62px; flex: none; }} .savedcard b {{ font-size: 1rem; font-weight: 650; }}
+    .dishcard {{ background: var(--card); border-radius: 22px; overflow: hidden; color: var(--ink); box-shadow: 0 6px 24px rgba(15,23,42,{'0' if night else '.06'}); }}
+    .dishcard img {{ width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }}
+    .dishcard > div {{ padding: 12px 16px 14px; }}
+    .dishcard .k {{ font-size: .8rem; font-weight: 600; color: {solid if not night else T['dark']}; }}
+    .dishcard .n {{ font-size: {'1.25rem' if big else '1.12rem'}; font-weight: 650; line-height: 1.35; }}
+    .dishcard .d {{ font-size: .82rem; color: var(--muted); }}
+    .donerow {{ display: flex; align-items: center; gap: 12px; color: var(--ink); }}
+    .donerow .t {{ width: 30px; height: 30px; border-radius: 50%; background: {T['main']}; color: #fff; display: flex; align-items: center; justify-content: center; flex: none; }}
+    .donerow .f {{ flex: 1; min-width: 0; font-size: .82rem; color: var(--muted); }} .donerow .f b {{ display: block; font-size: .98rem; color: var(--ink); font-weight: 600; }}
+    [class*="st-key-card_plan"] [class*="st-key-edit_"], [class*="st-key-card_plan"] [class*="st-key-unlog_"] {{ margin-top: -12px; margin-left: 38px; }}
+    [data-testid="stFileUploaderDropzone"] button {{ width: 100% !important; justify-content: center; }}
+    [data-testid="stFileUploaderDropzone"] > span {{ width: 100%; }}
+    .st-key-quick_add_water {{ min-width: 0; flex: 0 0 54px !important; }}
+    .st-key-card_quick_measure [data-testid="stHorizontalBlock"], .st-key-card_quick_measure .stHorizontalBlock {{ flex-wrap: nowrap !important; gap: 6px !important; }}
+    .st-key-quick_weight, .st-key-quick_water {{ min-width: 0 !important; flex: 1 1 auto !important; }}
+    .st-key-quick_weight button p, .st-key-quick_water button p {{ white-space: nowrap; }}
+    .st-key-me_edit [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap !important; gap: 8px; }}
+    .st-key-me_edit [data-testid="stColumn"] {{ min-width: 0 !important; flex: 1 1 0 !important; }}
+    @media (max-width: 380px) {{ .st-key-quick_weight button p::before, .st-key-quick_water button p::before {{ display: none !important; }} }}
+    .st-key-me_edit button {{ padding: .5rem .4rem !important; }}
+    .st-key-onb_pairs [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap !important; gap: 10px; }}
+    .st-key-onb_pairs [data-testid="stColumn"] {{ min-width: 0 !important; flex: 1 1 0 !important; }}
+    [class*="st-key-planacts_"] button {{ padding: .4rem .9rem !important; min-height: 42px; }}
+    .st-key-meal_actions .stButton button {{ padding: .5rem .3rem !important; min-height: 46px; }}
+    .st-key-meal_actions .stButton button p {{ font-size: .9rem !important; white-space: nowrap; }}
+    .st-key-quick_weight button p::before, .st-key-quick_water button p::before {{ content: ""; display: inline-block; width: 1.1em; height: 1.1em; margin-right: .35em; vertical-align: -.18em;
+        background: currentColor; -webkit-mask: url(app/static/ui/scale.svg) center / contain no-repeat; mask: url(app/static/ui/scale.svg) center / contain no-repeat; }}
+    .st-key-quick_water button p::before {{ -webkit-mask-image: url(app/static/ui/droplet.svg); mask-image: url(app/static/ui/droplet.svg); }}
+    .st-key-quick_add_water button {{ padding: .45rem .2rem !important; min-height: 44px; background: var(--tsoft) !important; border: none !important; }}
+    .st-key-quick_add_water button p {{ font-size: .85rem !important; color: {T['dark']} !important; }}
+    .st-key-recmode [role="radiogroup"] {{ display: grid !important; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: 1fr; width: 100% !important; max-width: none !important; gap: 6px; }}
+    .st-key-recmode [data-testid="stElementContainer"], .st-key-recmode [data-testid="stButtonGroup"] {{ width: 100% !important; }}
+    .st-key-recmode [role="radiogroup"] button {{ border-radius: 14px !important; min-height: 46px; min-width: 0 !important; padding: .3rem .2rem !important; }}
     {night_css}
     </style>"""
 

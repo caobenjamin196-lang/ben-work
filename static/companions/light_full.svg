@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="芽芽 · Brote">
+    <defs><linearGradient id="coat" x2="0.2" y2="1"><stop stop-color="#d6ffb5"/><stop offset="1" stop-color="#55d9a1"/></linearGradient></defs>
+    <ellipse cx="60" cy="106" rx="30" ry="4" fill="#145547" opacity=".13"/>
+    <g stroke="#145547" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round" fill="url(#coat)">
+    <path d="M42 79Q42 86 34 92C21 107 54 109 54 92V80M66 80V92C66 109 99 107 86 92Q78 86 78 79"/>
+
+<path d="M59 39Q28 40 29 13Q57 10 59 39M59 39Q59 5 91 9Q89 36 59 39" fill="#79da78"/>
+<path d="M60 31C96 28 106 54 96 77S28 103 21 74Q13 32 60 31Z"/>
+<path d="M24 65C7 53 4 71 24 79M95 62C110 44 120 61 99 73" fill="#b4f8ad"/>
+<path d="M34 48Q39 42 46 42" fill="none" stroke="#fff" stroke-width="5"/><g transform="translate(60 59)"><g stroke="none"><ellipse cx="-20" cy="8" rx="6.8" ry="3.8" fill="#ff9392"/><ellipse cx="20" cy="8" rx="6.8" ry="3.8" fill="#ff9392"/></g><path d="M-19 1Q-14 -6 -9 1" fill="none" stroke="#292443" stroke-width="3.5"/><path d="M9 1Q14 -6 19 1" fill="none" stroke="#292443" stroke-width="3.5"/><path d="M-6 6Q0 14 6 6" fill="none" stroke="#292443" stroke-width="3.5"/></g>
+    </g></svg>

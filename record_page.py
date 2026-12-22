@@ -12,6 +12,7 @@ import hashlib
 from PIL import Image
 
 import loader
+import meal_reuse
 import nutrition
 import ui
 from core import FIELDS, ask, parse_json, validate
@@ -101,18 +102,49 @@ def render(ctx, d):
     ex = kind == "exercise"
     scope = day + kind
 
+    who = companions.chosen(th_key, profile)
+    saved = ui.take_saved(day)
+    if saved:
+        rest = "" if day != ctx["today"].isoformat() else (
+            tr(f"今天还能吃 {d['remaining']:,.0f} kcal", f"Hoy te quedan {d['remaining']:,.0f} kcal") if d["remaining"] >= 0 else tr("下一餐正常吃就好", "Seguí normal en la próxima comida"))
+        ui.saved_card(saved, companions.mood_path(who, ctx["me"]["role"] == "admin", "cheer" if saved["kind"] == "exercise" else "eat"), tr, rest)
+
+    mode = "text"
     if not ex:
-        import meal_reuse
-        meal_reuse.render(ctx,kind,kinds[kind])
-    with st.container(border=True, key="card_log"):
-        if not ex or not exercise_picker(ctx, d, scope, left > 0 and bool(cfg.get("text"))):
+        ai_on = left > 0
+        modes = {}
+        if ai_on and cfg.get("vision"):
+            modes["photo"] = tr("拍照", "Foto")
+        if ai_on and cfg.get("text"):
+            modes["text"] = tr("文字", "Texto")
+        modes["again"] = tr("常吃", "Repetir")
+        modes["manual"] = tr("手填", "Manual")
+        if st.session_state.get("rec_mode") not in modes:
+            st.session_state.rec_mode = next((m for m in ("photo", "text") if m in modes), "manual")
+        with st.container(key="recmode"):
+            mode = st.segmented_control(tr("记录方式", "Cómo registrar"), list(modes), format_func=modes.get, key="rec_mode",
+                                        label_visibility="collapsed") or next(iter(modes))
+        # an estimate waiting for confirmation always stays in view
+        if mode in ("again", "manual") and st.session_state.get("draft", ("",))[0] == scope:
+            mode = "text" if "text" in modes else "photo" if "photo" in modes else mode
+    if mode == "again":
+        meal_reuse.render(ctx,kind,kinds[kind],inline=True)
+    with st.container(border=mode != "again", key="card_log" if mode != "again" else "log_again"):
+        if mode == "again":
+            pass
+        elif not ex or not exercise_picker(ctx, d, scope, left > 0 and bool(cfg.get("text"))):
             info = ""
-            use_ai = left > 0 and (cfg.get("text") or (not ex and cfg.get("vision")))
+            field_key = scope + str(st.session_state.get("saves", 0))   # a new key empties the inputs after saving
+            use_ai = mode != "manual" and left > 0 and (cfg.get("text") or (not ex and cfg.get("vision")))
             if use_ai:
-                info = st.text_input(tr("描述餐食或上传照片", "Describí la comida o subí una foto") if not ex else tr("做了什么运动、多久", "Qué ejercicio y cuánto tiempo"),
-                                     key="desc" + scope, max_chars=400)
-                photos = [] if ex else st.file_uploader(tr("上传餐食照片 · 最多 3 张，每张 10 MB", "Fotos: hasta 3, máx. 10 MB cada una"),
-                                                        type=["jpg", "jpeg", "png", "webp"], accept_multiple_files=True, key="photo" + scope)
+                photos = []
+                if mode == "photo" and not ex:
+                    photos = st.file_uploader(tr("餐食照片", "Fotos de la comida"), type=["jpg", "jpeg", "png", "webp"],
+                                              accept_multiple_files=True, key="photo" + field_key, label_visibility="collapsed")
+                info = st.text_input(tr("做了什么运动、多久", "Qué ejercicio y cuánto tiempo") if ex else
+                                     tr("补充说明（可不填）", "Detalles (opcional)") if mode == "photo" else tr("吃了什么、大概多少", "Qué comiste y cuánto"),
+                                     key="desc" + field_key, max_chars=400,
+                                     placeholder="" if ex else tr("例：番茄炒蛋一盘，米饭一碗", "Ej.: milanesa con puré, un plato"))
                 if not ex:
                     with st.expander(tr("补充生熟重与去骨重量","Peso crudo, cocido o con hueso")):
                         st.caption(tr("合餐只填个人份量。骨头等不可食部分会自动扣除。","Indicá tu porción. Se descuenta la parte no comestible."))
@@ -149,7 +181,7 @@ def render(ctx, d):
                         if reference:
                             note += " 前一天同餐内容为「"+"、".join(reference)+"」。按用户描述增删替换后，只估算修改后的整餐一次。"
                         estimate(ctx, info+note, photos, ex, scope)
-            elif cfg.get("text") or cfg.get("vision"):
+            elif left <= 0 and (cfg.get("text") or cfg.get("vision")):
                 st.caption(tr("今日 AI 次数已用完，可直接手填。", "Alcanzaste el límite de IA. Podés registrar a mano."))
             note = st.session_state.get("std_note")
             draft_key, draft = st.session_state.get("draft", ("", {}))
@@ -160,8 +192,9 @@ def render(ctx, d):
                 st.caption(evidence.food_note(tr, parts))
             editor_key = "new" + scope + str(st.session_state.get("version", 0))
             if use_ai and draft_key != scope:
-                with st.expander(tr("手动填写热量", "Registrar a mano")):
-                    editor(ctx, editor_key, {"food":info}, kind)
+                if ex:
+                    with st.expander(tr("手动填写热量", "Registrar a mano")):
+                        editor(ctx, editor_key, {"food":info}, kind)
             else:
                 editor(ctx, editor_key, draft if draft_key == scope else {"food": info}, kind)
 
@@ -333,5 +366,5 @@ def editor(ctx, key, r, kind, doc=None):
                 st.session_state.pop("draft", None)
                 st.session_state.pop("draft_meta", None)
                 st.session_state.version = st.session_state.get("version", 0) + 1
-                st.toast(tr("已记下", "Registrado"))
+                st.session_state.saves = st.session_state.get("saves", 0) + 1
             st.rerun()

@@ -24,6 +24,15 @@ def path(theme, admin=False, eating=False):
         return "doudou/doudou_eat.svg" if eating else "doudou/doudou_happy.svg"
     return f"companions/{k}.svg"
 
+MOODS=("happy","eat","full","cheer","worry","sleep")
+
+def mood_path(theme, admin=False, mood="happy"):
+    k=identity(theme,admin)
+    mood=mood if mood in MOODS else "happy"
+    if k=="dog":
+        return f"doudou/doudou_{mood}.svg"
+    return f"companions/{k}.svg" if mood=="happy" else f"companions/{k}_{mood}.svg"
+
 def image(theme, admin, tr, size=52):
     name=tr(*NAMES[identity(theme,admin)])
     return f'<img src="app/static/{path(theme,admin)}" width="{size}" height="{size}" alt="{escape(name)}" style="display:block;object-fit:contain">'

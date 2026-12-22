@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="桃桃 · Durazno">
+    <defs><linearGradient id="coat" x2="0.2" y2="1"><stop stop-color="#ffe1dd"/><stop offset="1" stop-color="#ff8bad"/></linearGradient></defs>
+    <ellipse cx="60" cy="106" rx="30" ry="4" fill="#883753" opacity=".13"/>
+    <g stroke="#883753" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round" fill="url(#coat)">
+    <path d="M42 79Q42 86 34 92C21 107 54 109 54 92V80M66 80V92C66 109 99 107 86 92Q78 86 78 79"/>
+
+<path d="M58 38Q54 4 92 12Q91 37 58 38" fill="#8dde99"/>
+<path d="M60 37Q55 24 46 19" fill="none"/>
+<path d="M60 36C25 13 0 58 29 82Q41 91 60 96C126 80 99 13 60 36Z"/>
+<path d="M60 36Q70 40 70 46" stroke="#cd5c76" fill="none"/>
+<path d="M30 49Q32 42 40 41" stroke="white" stroke-width="5"/>
+<path d="M92 13L96 23L106 27L96 31L92 41L88 31L78 27L88 23Z" fill="#ffe468" stroke-width="2.5"/><g transform="translate(60 62)"><g stroke="none"><ellipse cx="-20" cy="8" rx="6" ry="3.8" fill="#ff9392"/><ellipse cx="20" cy="8" rx="6" ry="3.8" fill="#ff9392"/></g><path d="M-19 -1Q-14 5 -9 -1" fill="none" stroke="#292443" stroke-width="3.5"/><path d="M9 -1Q14 5 19 -1" fill="none" stroke="#292443" stroke-width="3.5"/><path d="M-3 9Q0 11 3 9" fill="none" stroke="#292443" stroke-width="3.5"/><g stroke="#292443" stroke-width="2.4" fill="none"><path d="M34 -32H42L34 -23H42"/><path d="M45 -45H51L45 -38H51"/></g></g>
+    </g></svg>

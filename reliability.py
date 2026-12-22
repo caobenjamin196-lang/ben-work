@@ -69,6 +69,7 @@ def save_entry(ctx, item):
     except Exception:
         st.warning(tr("无法确认保存结果，请刷新查看后再试。","No se confirmó el guardado. Actualizá y revisá antes de reintentar."))
         st.stop()
+    st.session_state["just_saved"] = {k: item[k] for k in ("food","kind","date","calories","burned") if k in item}
 
 
 def read_entries(entries, today, chosen, page, theme):

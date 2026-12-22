@@ -108,16 +108,19 @@ def quick_log(ctx, day, values):
     state = "quick_measure"
     with st.container(border=True, key="card_quick_measure"):
         with st.container(horizontal=True):
-            for field,icon,unit in (("weight","⚖️","kg"),("water","💧","mL")):
+            for field,unit in (("weight","kg"),("water","mL")):
                 val = values.get(field)
                 if field=="weight":
                     title = tr("＋ 记体重","Anotar peso") if val is None else tr("体重","Peso")
                 else:
                     title = tr("＋ 记饮水","Anotar agua") if val is None else tr("饮水","Agua")
                 suffix = "" if val is None else f" · {val:g} {unit}"
-                if st.button(f"{icon} {title}{suffix}",key="quick_"+field,type="primary" if val is None else "secondary",use_container_width=True):
+                if st.button(f"{title}{suffix}",key="quick_"+field,type="primary" if val is None else "secondary",use_container_width=True):
                     choice = (field,stamp)
                     st.session_state[state] = None if st.session_state.get(state)==choice else choice
+            if day==ctx["today"] and st.button("+250",key="quick_add_water"):
+                save_measure(ctx,"water",stamp,(values.get("water") or 0)+250)
+                st.rerun()
         selected = st.session_state.get(state)
         if not selected or selected[1]!=stamp:
             return
@@ -261,6 +264,9 @@ def dashboard(ctx, pts):
             tooltip=[alt.Tooltip("day:O",title=tr("日期","Fecha")),alt.Tooltip("value:Q",title=name(active),format=".1f")])
         chart = (chart.mark_circle(size=110,color=color) if active=="weight" else
                  chart.mark_bar(color=color,cornerRadiusTopLeft=4,cornerRadiusTopRight=4)).add_params(selection)
+        if active=="weight":
+            chart = alt.Chart(alt.Data(values=[r for r in records if r["value"] is not None])).mark_line(color=color,strokeWidth=2.5,opacity=.45).encode(
+                x=alt.X("day:O",title=None),y=alt.Y("value:Q",title=None,scale=alt.Scale(zero=False))) + chart
         if target:
             chart += alt.Chart(alt.Data(values=[{"goal":target}])).mark_rule(color="#999999",strokeDash=[5,4]).encode(y="goal:Q")
             st.caption(tr("虚线为当前基础目标 ","Línea de meta base actual ")+fmt(active,target))
@@ -270,7 +276,10 @@ def dashboard(ctx, pts):
             picks = st.session_state[key]["selection"]["picked"]
             if picks and isinstance(picks[0], dict) and picks[0].get("day") in recorded:
                 st.session_state[key+"_day"] = picks[0]["day"]
-        st.altair_chart(chart.properties(height=190),key=key,on_select=select_day,use_container_width=True)
+        night = ctx["T"].get("night")
+        chart = chart.properties(height=190,background="transparent").configure_axis(
+            labelColor="#A5A9C9" if night else "#526070",gridColor="#2A2860" if night else "#E2E8F0",domainColor="#3B3870" if night else "#CBD5E1",tickColor="#3B3870" if night else "#CBD5E1")
+        st.altair_chart(chart,key=key,on_select=select_day,use_container_width=True)
         day = st.selectbox(tr("点图表或选日期查看明细","Tocá el gráfico o elegí una fecha"),recorded,key=key+"_day")
         d = data[day]
         if active=="calories" and ctx["profile"].get("target"):

@@ -1,6 +1,7 @@
 """Weekly meal plan page: profile portrait, preferences, 7-day plan with reasons, optional AI explanation."""
 import datetime as dt
 
+from html import escape
 import streamlit as st
 import companions
 import reliability
@@ -134,6 +135,9 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
 
     title = [tr("本周计划","Esta semana"), tr("下周计划","Próxima semana"), tr("上周计划","Semana anterior")][offset]
     st.html(ui.head(title, f"{start:%m/%d} – {end:%m/%d}", companions.image(companions.chosen(th_key,profile),admin,tr)))
+    saved_now = ui.take_saved(now)
+    if saved_now:
+        ui.saved_card(saved_now, companions.mood_path(companions.chosen(th_key,profile),admin,"eat"), tr)
     with st.container(horizontal=True):
         for k, name in [(-1,tr("上周","Anterior")), (0,tr("今天","Hoy")), (1,tr("下周","Próxima"))]:
             if st.button(name, key=f"week{k}", disabled=k==offset and (k!=0 or ss.get("plan_date",now)==now), type="primary" if offset==k else "secondary"):
@@ -167,9 +171,8 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
     date = ss.plan_date = d["date"]
     t = d["totals"]
     budget = budgets.total(profile,date,all_rows)
-    st.caption(tr(f"当日预算 {budget} kcal · 下方对比实际摄入与菜单计划",f"Meta diaria {budget} kcal · Consumo frente al menú"))
     a = actual.get(date, {})
-    st.caption(date+"  ·  "+tr("实际 / 计划   ·   ✓ 全部记录   · 部分记录","Real / Plan   ·   ✓ completo   · parcial"))
+    st.caption(tr(f"已吃 / 计划 · 当日预算 {budget} kcal",f"Consumido / Plan · Meta {budget} kcal"))
     cells = []
     for field, label, unit in [("kcal","kcal",""),("protein",tr("蛋白质","Proteína"),"g"),("carbs",tr("碳水","Carb."),"g"),("fat",tr("脂肪","Grasa"),"g")]:
         val = a.get("calories" if field=="kcal" else field, 0)
@@ -188,16 +191,12 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
         logged = [r for r in rows if r["date"] == date and r["kind"] == meal]
         if logged:
             with st.container(border=True, key=f"card_plan_{i}_{meal}"):
-                st.caption(tr(*MEAL_NAMES[meal]) + tr(" · ✓ 已记录", " · ✓ Registrado"))
-                for row in logged:
-                    st.text(row["food"])
                 totals = summary(logged, date, date)[date]
-                st.caption(
-                    f'{totals["calories"]:.0f} kcal · {tr("蛋白质","Proteína")} {totals["protein"]:.1f} g · '
-                    f'{tr("碳水","Carb.")} {totals["carbs"]:.1f} g · {tr("脂肪","Grasas")} {totals["fat"]:.1f} g'
-                )
+                st.html(f'''<div class="donerow"><div class="t">{ui.icon("check")}</div><div class="f">{tr(*MEAL_NAMES[meal])}{tr(" · 已记录", " · Registrado")}
+                  <b>{escape(" + ".join(row["food"] for row in logged))}</b>
+                  {totals["calories"]:.0f} kcal · {tr("蛋白质","Proteína")} {totals["protein"]:.0f} g · {tr("碳水","Carb.")} {totals["carbs"]:.0f} g · {tr("脂肪","Grasas")} {totals["fat"]:.0f} g</div></div>''')
                 last = ss.get("last_logged")
-                if date==now and last and last[0]==slot and st.button(tr("↶ 撤销打卡","↶ Deshacer registro"),key="unlog_"+slot):
+                if date==now and last and last[0]==slot and st.button(tr("↶ 撤销打卡","↶ Deshacer registro"),key="unlog_"+slot,type="tertiary"):
                     try:
                         entries.document("plan_"+slot).update({"removed":True},option=firestore.LastUpdateOption(last[1]))
                     except FailedPrecondition:
@@ -205,7 +204,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
                         conflict()
                     ss.pop("last_logged",None)
                     st.rerun()
-                if date==now and st.button(tr("查看或修改记录","Ver o editar"),key="edit_"+slot):
+                if date==now and st.button(tr("查看或修改","Ver o editar"),key="edit_"+slot,type="tertiary"):
                     ui.go("rec", daysel=now, far_day=None, rec_kind=meal)
                 continue
         m = d["meals"].get(meal)
@@ -228,21 +227,44 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
             key = m["key"]
             ident = f"{slot}_{key}_{m['factor']}"
             locked = m.get("locked",False)
-            with st.container(horizontal=True):
+            editable = date>=now and not m.get("skip")
+            log = partial = False
+            ratio = 1.
+            if date==now and editable:
+                log = st.button(tr("✓ 按计划吃完","✓ Comí lo planeado"),key="log_"+ident,type="primary",use_container_width=True)
+            with st.container(key="planacts_"+slot, horizontal=True):
                 if st.button(tr("做法","Receta"), key="open_"+slot):
                     ss.plan_dish, ss.plan_factor, ss.plan_meal = key, m["factor"], meal
                     st.rerun()
-                if st.button("♥" if key in fav else "♡", key="fav_"+slot, help=tr("收藏","Favorito")):
-                    change = firestore.ArrayRemove if key in fav else firestore.ArrayUnion
-                    root.update({"favorite_dishes":change([key])})
+                if editable and not locked and st.button(tr("换菜","Cambiar"),key="swap_"+ident):
+                    ss.swap_slot = None if ss.get("swap_slot")==ident else ident
                     st.rerun()
-                if date>=now and not m.get("skip"):
-                    if st.button(tr("🔒 解锁","🔒 Abrir") if locked else tr("锁定","Fijar"), key="lock_"+slot):
-                        m["locked"] = not locked
-                        persist(days)
-                    if not locked and st.button(tr("换菜","Cambiar"),key="swap_"+ident):
-                        ss.swap_slot = None if ss.get("swap_slot")==ident else ident
+                with st.popover(tr("更多","Más")):
+                    if st.button(tr("♥ 取消收藏","♥ Quitar favorito") if key in fav else tr("♡ 收藏","♡ Favorito"), key="fav_"+slot, use_container_width=True):
+                        change = firestore.ArrayRemove if key in fav else firestore.ArrayUnion
+                        root.update({"favorite_dishes":change([key])})
                         st.rerun()
+                    if editable:
+                        if st.button(tr("解锁这道菜","Desbloquear plato") if locked else tr("锁定这道菜","Fijar plato"), key="lock_"+slot, use_container_width=True,
+                                     help=tr("锁定后重新安排计划时不会被换掉","No cambia al reorganizar el plan")):
+                            m["locked"] = not locked
+                            persist(days)
+                        if not locked:
+                            f = st.number_input(tr("计划份数","Porciones"),0.1,5.,float(m["factor"]),0.1,key="portion_"+ident)
+                            preview = W.portion(key,f)
+                            st.caption(f'{preview["n"]["kcal"]:.0f} kcal · {tr("当日合计","Total diario")} {t["kcal"]-n["kcal"]+preview["n"]["kcal"]:.0f} kcal')
+                            if st.button(tr("应用份数","Aplicar porciones"),key="apply_"+ident,disabled=abs(f-m["factor"])<1e-6,use_container_width=True):
+                                d["meals"][meal] = preview
+                                persist(days)
+                    if date==now and editable:
+                        st.markdown(tr("**实际吃得不同**","**Comí algo distinto**"))
+                        ratio = st.number_input(tr("吃了计划的 %","% consumido"),1,300,50,5,key="pct_"+ident)/100
+                        partial = st.button(tr("按比例记录","Guardar porcentaje"),key="partial_"+ident,use_container_width=True)
+                        if st.button(tr("吃了其他食物","Comí otra cosa"),key="other_"+slot,use_container_width=True):
+                            ui.go("rec",daysel=now,far_day=None,rec_kind=meal)
+                        if st.button(tr("跳过本餐","Omitir"),key="skip_"+slot,use_container_width=True):
+                            m["skip"] = True
+                            persist(days)
             if date < now:
                 continue
             if m.get("skip"):
@@ -264,26 +286,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
                         d["meals"][meal] = alt
                         ss.pop("swap_slot",None)
                         persist(days)
-            if not locked:
-                with st.popover(tr("调整计划份量","Ajustar porción")):
-                    f = st.number_input(tr("计划份数","Porciones"),0.1,5.,float(m["factor"]),0.1,key="portion_"+ident)
-                    preview = W.portion(key,f)
-                    st.caption(f'{preview["n"]["kcal"]:.0f} kcal · {tr("当日合计","Total diario")} {t["kcal"]-n["kcal"]+preview["n"]["kcal"]:.0f} kcal')
-                    if st.button(tr("应用","Aplicar"),key="apply_"+ident,disabled=abs(f-m["factor"])<1e-6):
-                        d["meals"][meal] = preview
-                        persist(days)
             if date==now:
-                with st.container(horizontal=True):
-                    log = st.button(tr("✓ 按计划吃完","✓ Registrar"),key="log_"+ident,type="primary")
-                    ratio = 1.
-                    with st.popover(tr("实际吃得不同","Comí algo distinto")):
-                        ratio = st.number_input(tr("吃了计划的 %","% consumido"),1,300,50,5,key="pct_"+ident)/100
-                        partial = st.button(tr("按比例记录","Guardar porcentaje"),key="partial_"+ident)
-                        if st.button(tr("吃了其他食物","Comí otra cosa"),key="other_"+slot):
-                            ui.go("rec",daysel=now,far_day=None,rec_kind=meal)
-                        if st.button(tr("跳过本餐","Omitir"),key="skip_"+slot):
-                            m["skip"] = True
-                            persist(days)
                 if log or partial:
                     f = round(m["factor"]*(1 if log else ratio),4)
                     item = dict(N.dish_entry(dish,W._scaled(dish,f)),food=tr(dish["zh"],dish["es"])+f" ×{f:g}",
@@ -291,6 +294,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
                     try:
                         result = record_once(entries.document("plan_"+slot),item,now)
                         ss.last_logged = (slot, result.update_time)
+                        ss.just_saved = {k:item[k] for k in ("food","kind","date","calories")}
                     except (AlreadyExists, FailedPrecondition):
                         conflict()
                     st.rerun()

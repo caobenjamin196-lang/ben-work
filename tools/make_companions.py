@@ -2,21 +2,42 @@
 from pathlib import Path
 out=Path(__file__).resolve().parents[1]/'static'/'companions'
 out.mkdir(exist_ok=True)
-def face(x,y,dist=13):
+MOODS=("happy","eat","full","cheer","worry","sleep")
+def face(x,y,dist=13,mood="happy"):
+    if mood!="happy":
+        return moody(x,y,dist,mood)
     return f'''<g transform="translate({x} {y})"><g stroke="none">
     <ellipse cx="-{dist+6}" cy="8" rx="6" ry="3.8" fill="#ff9392"/>
     <ellipse cx="{dist+6}" cy="8" rx="6" ry="3.8" fill="#ff9392"/>
     {''.join(f'<ellipse cx="{i}" rx="4.3" ry="5.5" fill="#292443"/><circle cx="{i-1}" cy="-2" r="1.55" fill="white"/>' for i in (-dist,dist))}
     </g><path d="M-5 6Q0 13 5 6" fill="none" stroke="#292443" stroke-width="3.5"/></g>'''
+def moody(x,y,dist,mood):
+    ink='#292443'
+    blush=''.join(f'<ellipse cx="{i}" cy="8" rx="{6.8 if mood in ("full","cheer") else 6}" ry="3.8" fill="#ff9392"/>' for i in (-dist-6,dist+6))
+    def line(d,w=3.5): return f'<path d="{d}" fill="none" stroke="{ink}" stroke-width="{w}"/>'
+    dots=''.join(f'<ellipse cx="{i}" rx="4.3" ry="5.5" fill="{ink}"/><circle cx="{i-1}" cy="-2" r="1.55" fill="white"/>' for i in (-dist,dist))
+    smile=''.join(line(f'M{i-5} 1Q{i} -6 {i+5} 1') for i in (-dist,dist))
+    shut=''.join(line(f'M{i-5} -1Q{i} 5 {i+5} -1') for i in (-dist,dist))
+    eyes={'eat':f'<g stroke="none">{dots}</g>','worry':f'<g stroke="none">{dots}</g>'+line(f'M{-dist-5} -8L{-dist+4} -10.5M{dist+5} -8L{dist-4} -10.5',2.6),
+          'full':smile,'cheer':smile,'sleep':shut}[mood]
+    mouth={'eat':f'<ellipse cx="0" cy="10" rx="6" ry="5.5" fill="#e8636b" stroke="{ink}" stroke-width="2.8"/>',
+           'cheer':f'<path d="M-7 5H7Q6 16 0 16T-7 5Z" fill="#e8636b" stroke="{ink}" stroke-width="2.8"/>',
+           'full':line('M-6 6Q0 14 6 6'),'worry':line('M-4 11Q0 7 4 11'),'sleep':line('M-3 9Q0 11 3 9')}[mood]
+    extra={'sleep':f'<g stroke="{ink}" stroke-width="2.4" fill="none"><path d="M34 -32H42L34 -23H42"/><path d="M45 -45H51L45 -38H51"/></g>',
+           'cheer':'<g stroke="#ffc53d" stroke-width="3.4"><path d="M-48 -34V-24M-53 -29H-43M48 -36V-26M43 -31H53"/></g>'}.get(mood,'')
+    return f'<g transform="translate({x} {y})"><g stroke="none">{blush}</g>{eyes}{mouth}{extra}</g>'
 def draw(key,name,ink,a,b,body,eyes):
+    for mood in MOODS:
+        one(key,name,ink,a,b,body,eyes,mood)
+def one(key,name,ink,a,b,body,eyes,mood):
     content=f'''<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="{name}">
     <defs><linearGradient id="coat" x2="0.2" y2="1"><stop stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient></defs>
     <ellipse cx="60" cy="106" rx="30" ry="4" fill="{ink}" opacity=".13"/>
     <g stroke="{ink}" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round" fill="url(#coat)">
     <path d="M42 79Q42 86 34 92C21 107 54 109 54 92V80M66 80V92C66 109 99 107 86 92Q78 86 78 79"/>
-    {body}{face(*eyes)}
+    {body}{face(*eyes,mood)}
     </g></svg>'''
-    (out/(key+'.svg')).write_text(content.replace(chr(10)+'    '+chr(10), chr(10)*2), encoding='utf8')
+    (out/(key+('' if mood=='happy' else '_'+mood)+'.svg')).write_text(content.replace(chr(10)+'    '+chr(10), chr(10)*2), encoding='utf8')
 draw('power','力力 · Pesa','#35285f','#c9c1ff','#8476f9','''
 <g transform="rotate(-8 60 57)">
 <rect x="5" y="38" width="110" height="40" rx="13" fill="#7964df"/>

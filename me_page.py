@@ -111,10 +111,12 @@ def render(ctx):
         <div><b class="num" style="font-size:1.05rem">{w}</b><br><small class="muted">{tr("体重 kg", "Peso kg")}</small></div>
         <div style="border-left:1px solid var(--line);border-right:1px solid var(--line)"><b class="num" style="font-size:1.05rem">{profile.get("target", 0):,}</b><br><small class="muted">{tr("每日预算", "Meta diaria")}</small></div>
         <div><b class="num" style="font-size:1.05rem">{(profile.get("macros") or {}).get("protein", 0)} g</b><br><small class="muted">{tr("蛋白质目标", "Proteína")}</small></div></div></div>''')
-    with st.container(horizontal=True):
-        edit_name(ctx["root"], profile, tr)
+    with st.container(key="me_edit"):
+        cells = st.columns(2) if me["role"] != "admin" else [st.container()]
+        with cells[0]:
+            edit_name(ctx["root"], profile, tr)
         if me["role"] != "admin":
-            if st.button(tr("更换头像","Cambiar avatar"),key="edit_avatar",use_container_width=True):
+            if cells[1].button(tr("更换头像","Cambiar avatar"),key="edit_avatar",use_container_width=True):
                 st.session_state.avatar_open = not st.session_state.get("avatar_open",False)
     if me["role"] != "admin" and st.session_state.get("avatar_open"):
         avatar_picker(ctx["root"],profile,ctx["th_key"],tr)

@@ -1,0 +1,40 @@
+"""Companion moods, save feedback and ring growth."""
+import pathlib
+import unittest
+
+import companions as C
+import home_page as H
+import ui
+
+ROOT = pathlib.Path(__file__).parent / "static"
+ZH = lambda zh, es: zh
+
+
+class Feedback(unittest.TestCase):
+    def test_every_mood_has_art(self):
+        for theme in ("light", "power", "balance", "nourish", "kids"):
+            for mood in C.MOODS:
+                self.assertTrue((ROOT / C.mood_path(theme, False, mood)).exists(), (theme, mood))
+        for mood in C.MOODS:
+            self.assertTrue((ROOT / C.mood_path("light", True, mood)).exists(), mood)
+        self.assertEqual(C.mood_path("light", False, "../x"), "companions/light.svg")
+
+    def test_members_never_get_doudou(self):
+        self.assertNotIn("doudou", C.mood_path("dog", False, "eat"))
+
+    def test_saved_text(self):
+        self.assertEqual(ui.saved_text(dict(kind="dinner", calories=539), ZH), "已记入晚餐 · +539 kcal")
+        self.assertEqual(ui.saved_text(dict(kind="exercise", burned=260), ZH), "已记下运动 · 260 kcal")
+
+    def test_tint_is_solid_hex(self):
+        self.assertEqual(ui.mix("#000000", "#FFFFFF", .5), "#808080")
+
+    def test_modules_exist_for_open_sections(self):
+        for theme, names in H.OPEN.items():
+            for n in names:
+                self.assertIn(n, H.MODULES)
+                self.assertIn(n, H.THEMES[theme]["home"])
+
+
+if __name__ == "__main__":
+    unittest.main()
