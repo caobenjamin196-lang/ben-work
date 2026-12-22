@@ -163,9 +163,9 @@ def render(ctx, d):
             st.caption(tr("按食谱份量估算 · USDA SR28", "Estimación por porción · USDA SR28"))
             for dish in recs:
                 n = dish["n"]
-                c1, c2 = st.columns([4, 1.4], vertical_alignment="center")
+                c1, c2 = st.columns([3, 2], vertical_alignment="center")
                 c1.markdown(f'**{tr(dish["zh"], dish["es"])}**  \n{n["kcal"]:.0f} kcal · {tr("蛋白质", "Proteína")} {n["protein"]:.0f} g')
-                if c2.button(tr("就吃这个", "Elegir"), key=f"rec_{scope}_{dish['key']}"):
+                if c2.button(tr("记入"+kinds[kind], "Registrar "+kinds[kind].lower()), key=f"rec_{scope}_{dish['key']}"):
                     reliability.save_entry(ctx,dict(nutrition.dish_entry(dish, n), food=tr(dish["zh"], dish["es"]), date=day, kind=kind,
                                                    source="dish:" + dish["key"], created=now_iso()))
                     st.rerun()
@@ -179,7 +179,7 @@ def render(ctx, d):
             with st.expander(tr("重复最近运动", "Repetir ejercicio")):
                 pick_food = st.selectbox(tr("最近记录", "Recientes"), list(recent), key="recent" + scope,
                                          format_func=lambda f: f'{f} · {recent[f].get("calories", recent[f].get("burned", 0)):.0f} kcal')
-                if st.button(tr("添加运动", "Añadir"), key="addrecent" + scope):
+                if st.button(tr("再记一次", "Registrar de nuevo"), key="addrecent" + scope):
                     src = recent[pick_food]
                     keep = {k: src[k] for k in (("food", "burned") if ex else ("food", "groups", "keys") + FIELDS) if k in src}
                     reliability.save_entry(ctx,dict(keep, origin="copy", date=day, kind=kind, created=now_iso()))

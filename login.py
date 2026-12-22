@@ -47,11 +47,20 @@ def write_cookie(value, max_age):
     </script>""", unsafe_allow_javascript=True)
 
 
-def language_picker(compact=False):
+def restore_language():
     if "lang" not in st.session_state:
         st.session_state.lang = "es" if st.context.cookies.get("nt_lang") == "es" else "zh"
+
+
+def select_language():
+    st.session_state.lang = "es" if st.session_state.lang_picker == "Español" else "zh"
+    st.session_state.lang_cookie = True
+
+
+def language_picker(compact=False):
+    restore_language()
     choice = st.radio("语言 · Idioma", ["中文", "Español"], horizontal=True,
-                      index=1 if lang() == "es" else 0, key="lang_picker",
+                      index=1 if lang() == "es" else 0, key="lang_picker", on_change=select_language,
                       label_visibility="collapsed" if compact else "visible")
     picked = "es" if choice == "Español" else "zh"
     if picked != st.session_state.lang or st.session_state.pop("lang_cookie", False):
@@ -131,6 +140,7 @@ def verification_panel(key, sessions, locale):
 
 def gate(db, settings):
     """Return dict(uid, email, role). Stops the script while signed out."""
+    restore_language()
     sessions = db.collection("sessions")
     key = settings["FIREBASE_WEB_API_KEY"]
     prior = st.session_state.get("account")

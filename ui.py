@@ -61,7 +61,18 @@ def css(th_key):
     .material-symbols-rounded, [data-testid="stIconMaterial"] {{ font-family: 'Material Symbols Rounded' !important; }}
     .stApp {{ background: linear-gradient(180deg, {top} 0px, {p['bg']} 260px) !important; color: var(--ink); }}
     header[data-testid="stHeader"], #MainMenu, footer {{ display: none !important; }}
-    .block-container {{ max-width: 560px !important; padding: 0.9rem 1rem 11rem !important; }}
+    /* Keep the scrolling viewport above the fixed controls, including the Cloud badge. */
+    [data-testid="stMain"]:has(.st-key-bottomnav) {{
+        height: calc(100dvh - 138px - env(safe-area-inset-bottom)) !important;
+        flex: 0 0 auto !important; min-height: 0 !important; scroll-padding-block: 12px;
+    }}
+    .block-container {{ max-width: 560px !important; padding: .75rem 1rem 1.5rem !important; }}
+    @media (max-height: 480px) {{
+        [data-testid="stMain"]:has(.st-key-bottomnav) {{ height: calc(100dvh - 76px - env(safe-area-inset-bottom)) !important; }}
+        .st-key-bottomnav {{ bottom: calc(4px + env(safe-area-inset-bottom)) !important; right: 62px !important; }}
+    }}
+    .st-key-meal_actions [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap !important; gap: 8px; }}
+    .st-key-meal_actions [data-testid="stColumn"] {{ min-width: 0 !important; flex: 1 1 0 !important; }}
     .stApp p, .stApp li, .stApp label, .stMarkdown {{ font-size: {base_size}; line-height: 1.55; font-weight: 400; }}
     h1 {{ font-size: 1.5rem !important; font-weight: 650 !important; letter-spacing: 0 !important; }}
     h2, h3 {{ font-size: 1.08rem !important; font-weight: 650 !important; letter-spacing: 0 !important; margin: .2rem 0 .4rem !important; }}
@@ -104,7 +115,7 @@ def css(th_key):
         border: 1px solid var(--line); border-radius: 24px; padding: 6px 8px !important; box-shadow: 0 10px 30px rgba(15,23,42,.16); }}
     .st-key-bottomnav [data-testid="stElementContainer"], .st-key-bottomnav [data-testid="stButtonGroup"] {{ width: 100% !important; margin: 0 auto; }}
     .st-key-bottomnav [role="radiogroup"] {{ display: flex !important; width: 100% !important; max-width: none !important; gap: 2px; flex-wrap: nowrap !important; }}
-    .st-key-bottomnav [role="radiogroup"] button {{ flex: 1 1 0 !important; display: flex !important; flex-direction: column !important; align-items: center !important;
+    .st-key-bottomnav [role="radiogroup"] button {{ flex: 1 1 0 !important; min-width: 0 !important; display: flex !important; flex-direction: column !important; align-items: center !important;
         gap: 2px; border: none !important; border-radius: 16px !important; padding: .35rem .1rem !important; background: transparent !important; min-height: 52px; }}
     .st-key-bottomnav [role="radiogroup"] button::before {{ content: ""; width: 22px; height: 22px; background: var(--muted);
         -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; }}
@@ -112,10 +123,14 @@ def css(th_key):
     .st-key-bottomnav [role="radiogroup"] button[aria-checked="true"] {{ background: transparent !important; }}
     .st-key-bottomnav [role="radiogroup"] button[aria-checked="true"]::before {{ background: {T['main'] if night else T['dark']}; }}
     .st-key-bottomnav [role="radiogroup"] button[aria-checked="true"] p {{ color: {T['main'] if night else T['dark']} !important; font-weight: 650 !important; }}
-    .st-key-bottomnav [role="radiogroup"] button:nth-of-type(3) {{ flex: 0 0 62px !important; min-height: 58px; margin-top: -22px; border-radius: 999px !important;
+    .st-key-bottomnav [role="radiogroup"] button:nth-of-type(3) {{ flex: 0 0 62px !important; min-height: 54px; margin-top: -4px; border-radius: 999px !important;
         background: {T['main']} !important; box-shadow: 0 8px 20px {T['main']}55; justify-content: center !important; }}
     .st-key-bottomnav [role="radiogroup"] button:nth-of-type(3)::before {{ background: #fff !important; width: 26px; height: 26px; }}
-    .st-key-bottomnav [role="radiogroup"] button:nth-of-type(3) p {{ display: none; }}
+    .st-key-bottomnav [role="radiogroup"] button:nth-of-type(3) p {{ display: block; color: white !important; font-size: .7rem !important; }}
+    @media (max-width: 460px) {{
+        .st-key-bottomnav [role="radiogroup"] button:nth-of-type(4) {{ flex-grow: 1.35 !important; }}
+        .st-key-bottomnav [role="radiogroup"] button:nth-of-type(5) {{ flex-grow: .85 !important; }}
+    }}
     {nav_icons}
 
     /* week strip */
@@ -243,8 +258,9 @@ def greeting(tr, hour):
 
 def refresh_control(tr):
     import streamlit as st
-    st.button(tr("↻ 刷新数据 · 也可在顶部下拉", "↻ Actualizar · o deslizá hacia abajo al inicio"),
-              key="sync_data", type="tertiary")
+    if st.button(tr("↻ 刷新", "↻ Actualizar"), key="sync_data", type="tertiary",
+                 help=tr("也可在页面顶部下拉刷新","También podés deslizar hacia abajo al inicio")):
+        st.toast(tr("正在刷新…","Actualizando…"))
     st.html("""<style>[data-testid="stMain"]{overscroll-behavior-y:contain}</style>
     <script>
     (() => {

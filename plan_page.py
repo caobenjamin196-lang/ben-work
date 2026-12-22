@@ -276,7 +276,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
                 with st.container(horizontal=True):
                     log = st.button(tr("✓ 按计划吃完","✓ Registrar"),key="log_"+ident,type="primary")
                     ratio = 1.
-                    with st.popover(tr("实际有变化","Otros")):
+                    with st.popover(tr("实际吃得不同","Comí algo distinto")):
                         ratio = st.number_input(tr("吃了计划的 %","% consumido"),1,300,50,5,key="pct_"+ident)/100
                         partial = st.button(tr("按比例记录","Guardar porcentaje"),key="partial_"+ident)
                         if st.button(tr("吃了其他食物","Comí otra cosa"),key="other_"+slot):

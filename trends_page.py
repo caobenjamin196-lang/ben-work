@@ -212,12 +212,13 @@ def dashboard(ctx, pts):
                 if len(pins)!=3:
                     st.warning(tr("请选择三项。","Elegí tres."))
                 else:
-                    ctx["root"].update({"pins_"+theme:pins})
+                    if pins != list(primary):
+                        ctx["root"].update({"pins_"+theme:pins})
                     st.session_state[state]=pins[0]
                     st.rerun()
         st.caption(tr("临时查看","Ver sin fijar"))
         for k in extra:
-            if st.button(name(k),key="extra_"+k):
+            if st.button(name(k),key="extra_"+k,disabled=k==active):
                 st.session_state[state] = k
                 st.rerun()
 

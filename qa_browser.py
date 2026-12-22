@@ -12,11 +12,12 @@ from run_qa import configure
 URL = "http://127.0.0.1:8512/"
 
 
-def sweep(pg):
+def sweep(pg, es=False):
     nav = pg.locator(".st-key-bottomnav")
-    for label, target in (("计划", '[class*="st-key-card_plan_"]'), ("记录", ".st-key-card_log"),
-                          ("趋势", ".st-key-card_review"), ("我的", ".st-key-me_logout"),
-                          ("今日", ".st-key-quick_water")):
+    names = ("Plan","Registrar","Tendencias","Perfil","Hoy") if es else ("计划","记录","趋势","我的","今日")
+    for label, target in zip(names, ( '[class*="st-key-card_plan_"]', ".st-key-card_log",
+                          ".st-key-card_review", ".st-key-me_logout",
+                          ".st-key-quick_water")):
         before = time.monotonic()
         nav.locator("button").filter(has=pg.get_by_text(label, exact=True)).click()
         pg.locator(target).first.wait_for(state="visible")
@@ -24,6 +25,10 @@ def sweep(pg):
 
 
 def main():
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--es", action="store_true")
+    es = parser.parse_args().es
     configure()
     from playwright.sync_api import sync_playwright
     from tempfile import TemporaryDirectory
@@ -43,16 +48,18 @@ def main():
                 pg.goto(URL, wait_until="domcontentloaded")
                 pg.get_by_text("本地模拟测试", exact=False).first.wait_for()
                 if stage == "login":
+                    if es:
+                        pg.get_by_text("Español", exact=True).click()
                     pg.locator(".st-key-in_email input").fill(email)
                     pg.locator(".st-key-in_pw input").fill(password)
                     pg.locator(".st-key-remember_login label").first.click()
-                    pg.get_by_role("button", name="登录", exact=True).click()
-                    pg.get_by_role("button", name="生成我的专属方案").click()
+                    pg.get_by_role("button", name="Entrar" if es else "登录", exact=True).click()
+                    pg.get_by_role("button", name="Crear mi plan" if es else "生成我的专属方案", exact=True).click()
                     pg.locator(".st-key-quick_water").wait_for()
-                    sweep(pg)
+                    sweep(pg, es)
                 elif stage == "reopen":
                     pg.locator(".st-key-quick_water").wait_for()
-                    pg.locator(".st-key-bottomnav").get_by_text("我的", exact=True).click()
+                    pg.locator(".st-key-bottomnav").get_by_text("Perfil" if es else "我的", exact=True).click()
                     pg.locator(".st-key-me_logout button").click()
                     pg.locator(".st-key-in_email input").wait_for()
                 else:

@@ -267,7 +267,7 @@ def admin_panel():
             st.rerun()
     with st.form("invite", clear_on_submit=True):
         new_email = st.text_input(tr("新增受邀邮箱","Invitar correo"))
-        if st.form_submit_button(tr("添加","Añadir")):
+        if st.form_submit_button(tr("添加受邀邮箱","Añadir correo invitado")):
             try:
                 access_doc.set({"emails": sorted(invited | {clean_email(new_email)})})
                 st.rerun()

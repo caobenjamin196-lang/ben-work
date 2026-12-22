@@ -354,10 +354,11 @@ def m_next(ctx, d):
         if st.button(tr("看做法", "Ver receta"), key="next_recipe", use_container_width=True):
             ui.go("plan", plan_dish=dish["key"], plan_factor=1.0, plan_meal=meal)
         return
-    c1, c2 = st.columns(2)
+    with st.container(key="meal_actions"):
+        c1, c2 = st.columns(2)
     if c1.button(tr("看做法", "Ver receta"), key="next_recipe", use_container_width=True):
         ui.go("plan", plan_dish=dish["key"], plan_factor=1.0, plan_meal=meal)
-    if c2.button(tr("就吃这个", "Elegir"), key=f"next_log_{meal}_{dish['key']}", use_container_width=True, type="primary"):
+    if c2.button(tr("记入"+meal_name[0], "Registrar "+meal_name[1].lower()), key=f"next_log_{meal}_{dish['key']}", use_container_width=True, type="primary"):
         save_entry(ctx,dict(N.dish_entry(dish, n), food=tr(dish["zh"], dish["es"]), date=ctx["day"], kind=meal,
                                               source="dish:" + dish["key"], created=dt.datetime.now(dt.timezone.utc).isoformat()))
         st.toast(tr("已记下", "Registrado"))
@@ -389,17 +390,20 @@ def render(ctx, d):
            "weight":("体重变化","Peso"),"diary":("记录天数","Constancia"),"variety":("食材种类","Variedad")}
     visible=ctx["profile"].get("home_"+theme, list(options))
     MODULES[modules[0]](ctx,d)
-    for name in options:
-        if name in visible:
-            if name in ("meals","next"):
+    ordered = list(dict.fromkeys(k for k in visible if k in options))
+    for name in ordered:
+        if name in ("meals","next"):
+            MODULES[name](ctx,d)
+        else:
+            with st.expander(tr(*names[name])):
                 MODULES[name](ctx,d)
-            else:
-                with st.expander(tr(*names[name])):
-                    MODULES[name](ctx,d)
     with st.expander(tr("自定义首页","Personalizar inicio")):
         with st.form("home_settings_"+theme):
-            selected=st.multiselect(tr("显示模块","Secciones"),options,default=[k for k in options if k in visible],
+            selected=st.multiselect(tr("按显示顺序选择模块","Elegí las secciones en orden"),options,default=ordered,
                                     format_func={k:tr(*names[k]) for k in options}.get)
             if st.form_submit_button(tr("保存布局","Guardar diseño")):
+                if selected == ordered:
+                    st.caption(tr("布局未变","Sin cambios"))
+                    return
                 ctx["root"].update({"home_"+theme:selected})
                 st.rerun()

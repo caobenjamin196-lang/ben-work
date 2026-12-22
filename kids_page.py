@@ -20,7 +20,7 @@ def add_form(kids_col, tr, today):
             birth = st.date_input(tr("出生日期", "Fecha de nacimiento"), value=today - dt.timedelta(days=365),
                                   min_value=today - dt.timedelta(days=11 * 366), max_value=today)
             sex = st.selectbox(tr("性别", "Sexo"), ["男", "女"], format_func=lambda v: tr(v, {"男": "Niño", "女": "Niña"}[v]))
-            if st.form_submit_button(tr("添加", "Añadir")):
+            if st.form_submit_button(tr("保存孩子档案", "Guardar perfil infantil")):
                 if not name.strip():
                     st.warning(tr("请填写小名。", "Escribe un nombre."))
                 elif K.stage(birth, today) is None:
