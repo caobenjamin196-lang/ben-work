@@ -6,6 +6,7 @@ import streamlit as st
 
 import kids as K
 import ui
+import world
 
 
 def _now():
@@ -43,8 +44,16 @@ def render(kid_id, kid, kids_col, tr, es, today):
 
     # header card
     stage_name = tr(K.STAGES[stg]["zh"], K.STAGES[stg]["es"]) if stg else tr("超出支持范围", "Fuera de rango")
-    st.html(f'''<div class="kidhead"><img src="app/static/companions/kids.svg" alt="">
-      <div><div class="kn">{kid["name"]}</div><div class="ks">{K.age_text(birth, today, es)} · {stage_name}</div></div></div>''')
+    options = {k: tr(zh, es_) for k, zh, es_ in K.CHECKS.get(stg, [])}
+    saved = [k for k in day_data.get("checks", []) if k in options]
+    glad = st.session_state.pop("kid_glad", None) == kid_id
+    if glad:
+        st.session_state.play = st.session_state.get("play", 0) + 1
+    said = (tr("贴满啦，太厉害了！", "¡Página completa, genial!") if options and len(saved) == len(options) else tr(f"今天贴了 {len(saved)} 张，好厉害！", f"¡{len(saved)} figuritas hoy, genial!") if saved
+            else tr("今天想先贴哪一张？", "¿Cuál pegamos primero?"))
+    act = "cheer" if glad else "train" if saved else "wave"
+    st.html(world.scene("kids", 206, f'<div class="kidname"><b>{ui.escape(tr(kid["name"] + "的贴纸本", "Álbum de " + kid["name"]))}</b><span>{K.age_text(birth, today, es)} · {stage_name}</span></div>'
+                        + world.bubble(said, "left:14px;top:74px;max-width:50%") + f'<div class="who" style="right:-4px;bottom:-12px">{world.actor(f"art/kids_{act}.svg", 206, fresh=st.session_state.get("play", ""))}</div>'))
     if not stg:
         st.info(tr("孩子已超过 10 岁，可以为 TA 单独注册账号使用成人模式。", "Ya tiene más de 10 años: puede usar una cuenta propia."))
         return
@@ -75,14 +84,18 @@ def render(kid_id, kid, kids_col, tr, es, today):
                     st.rerun()
     # daily check-in
     with st.container(border=True, key="card_kidcheck"):
-        options = {k: tr(zh, es_) for k, zh, es_ in K.CHECKS[stg]}
-        saved = [k for k in day_data.get("checks", []) if k in options]
-        st.markdown(tr("**今日打卡**", "**Hoy**") + f" · {len(saved)}/{len(options)}")
-        picked = st.pills(tr("点一下打勾", "Toca para marcar"), list(options), format_func=options.get,
-                          selection_mode="multi", default=saved, key=f"kidchecks_{kid_id}_{day}")
-        if sorted(picked) != sorted(saved):
-            day_ref.set(dict(day_data, checks=sorted(picked)))
-            day_data["checks"] = sorted(picked)
+        st.markdown(tr("**今天的贴纸**", "**Figuritas de hoy**") + f" · {len(saved)}/{len(options)}")
+        st.caption(tr("吃到了就点一下，贴上贴纸。再点一下可以撕下来。", "Tocá para pegar la figurita. Tocá otra vez para sacarla."))
+        with st.container(key="stickers"):
+            keys = list(options)
+            for start in range(0, len(keys), 3):
+                for col, k in zip(st.columns(3), keys[start:start + 3]):
+                    on = k in saved
+                    if col.button(options[k], key=f"{'stkon' if on else 'stkoff'}_{k}_{kid_id}", use_container_width=True):
+                        day_ref.set(dict(day_data, checks=sorted(set(saved) ^ {k})))
+                        if not on:
+                            st.session_state.kid_glad = kid_id
+                        st.rerun()
 
     # milk log (under 1 year)
     if stg in ("milk", "wean"):

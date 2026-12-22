@@ -6,7 +6,7 @@ from PIL import Image
 import firebase_admin
 from firebase_admin import credentials, firestore
 # ================= 页面配置 =================
-st.set_page_config(page_title="饮食日记 · Diario de comidas", page_icon="static/companions/balance.svg", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="饮食日记 · Diario de comidas", page_icon="static/art/balance_face.svg", layout="wide", initial_sidebar_state="collapsed")
 from core import local_day,month,legacy_days,summary,validate,ask,MEALS,FIELDS
 import io
 from streamlit.errors import StreamlitSecretNotFoundError
@@ -44,7 +44,7 @@ def _reload_data_modules():
     if getattr(nutrition, "_DATA_SIG", None) != sig:
         if "login" in sys.modules:      # already loaded by an earlier run, possibly from older files
             for name in ("themes", "core", "budgets", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids",
-                         "companions", "loader", "ui", "kids_page", "meal_reuse", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
+                         "companions", "loader", "ui", "world", "kids_page", "meal_reuse", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
                 if name in sys.modules:
                     try:
                         importlib.reload(sys.modules[name])
@@ -193,7 +193,7 @@ if profile is None:
             run_import(True)
         st.caption(tr("也可以不导入，直接在下面新建档案。","También puedes crear un perfil nuevo abajo sin importar."))
     else:
-        st.html(f'''<div class="hero"><div class="top"><img class="anim-bob" src="app/static/{companions.mood_path("light",is_admin,"happy")}" alt="" style="width:92px;height:92px">
+        st.html(f'''<div class="hero"><div class="top"><img class="anim-bob" src="app/static/{companions.pose("light",is_admin,"wave")}" alt="" style="width:112px;height:112px;margin:-10px">
           <div><div style="font-size:1.25rem;font-weight:650">{tr("先认识一下你","Queremos conocerte")}</div>
           <div class="sub">{tr("填 7 项，马上算出你的每日预算和专属首页。以后都能改。","Siete datos para calcular tu meta y armar tu inicio. Podés cambiarlos después.")}</div></div></div></div>''')
     if True:
@@ -393,6 +393,8 @@ ctx["rows_all"]=rows_all
 ctx["photos"]=dish_photos_cached(db) if page=="today" else {}
 
 is_period=False
+if page=="today":
+    ctx["hero_slot"]=st.container(key="heroslot")      # the scene stays under the page head; the period panel comes after it
 if page=="today" and u_data.get("gender")=="女":
     with st.expander(tr("生理期", "Ciclo menstrual"), expanded=bool((u_data.get("period") or {}).get("is_active"))):
         is_period = False

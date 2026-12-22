@@ -1,26 +1,75 @@
 """Companion moods, save feedback and ring growth."""
 import pathlib
+import re
 import unittest
 
 import companions as C
 import home_page as H
+import nutrition as N
+import themes
 import ui
+import world
 
 ROOT = pathlib.Path(__file__).parent / "static"
 ZH = lambda zh, es: zh
 
 
 class Feedback(unittest.TestCase):
-    def test_every_mood_has_art(self):
+    def test_every_action_has_art(self):
         for theme in ("light", "power", "balance", "nourish", "kids"):
-            for mood in C.MOODS:
-                self.assertTrue((ROOT / C.mood_path(theme, False, mood)).exists(), (theme, mood))
-        for mood in C.MOODS:
-            self.assertTrue((ROOT / C.mood_path("light", True, mood)).exists(), mood)
-        self.assertEqual(C.mood_path("light", False, "../x"), "companions/light.svg")
+            for action in (*C.ACTIONS, *C.MOODS):
+                self.assertTrue((ROOT / C.pose(theme, False, action)).exists(), (theme, action))
+            self.assertTrue((ROOT / C.path(theme)).exists())
+        for action in C.ACTIONS:
+            self.assertTrue((ROOT / C.pose("light", True, action)).exists(), action)
+        self.assertEqual(C.pose("light", False, "../x"), "art/light_wave.svg")
 
     def test_members_never_get_doudou(self):
-        self.assertNotIn("doudou", C.mood_path("dog", False, "eat"))
+        self.assertNotIn("dog", C.pose("dog", False, "eat"))
+        self.assertNotIn("dog", C.path("dog"))
+
+    def test_worlds(self):
+        """Every scene, object and sticker the pages ask for exists, and each block of HTML closes what it opens."""
+        d = dict(p=60, c=100, f=30, consumed=900, target=1500, credited=50, remaining=650)
+        blocks = [world.garden(ZH, d, dict(protein=100, carbs=150, fat=50), "", "x", s) + "</div>" for s in range(4)]
+        blocks += [world.gym(ZH, dict(d, p=p), 120, "", "<b>") + "</div>" for p in (0, 60, 200)]
+        blocks += [world.table(ZH, d, have, dict.fromkeys(N.PLATE, "x"), "", "x") for have in ([], list(N.PLATE))]
+        blocks += [world.yard(ZH, d, "", "x", n) for n in range(5)] + [world.porch("", "t", "l"), world.window("a", "b", True, "fish"), world.moment("light", "art/light_cheer.svg", "a", "b", 1)]
+        css = "".join(ui.css(k) for k in themes.WORLDS)
+        for html in blocks:
+            self.assertEqual(html.count("<div"), html.count("</div>"), html[:120])
+        for name in set(re.findall(r"app/static/(art/\w+\.svg)", "".join(blocks) + css)):
+            self.assertTrue((ROOT / name).exists(), name)
+        self.assertNotIn("<b>", blocks[4].split('class="note"')[-1].replace("&lt;b&gt;", ""))
+        self.assertEqual(blocks[4].count("disk off"), 6)
+
+    def test_every_sticker_has_a_picture(self):
+        import kids
+        for rows in kids.CHECKS.values():
+            for key, zh, es in rows:
+                self.assertIn(key, ui.STICKERS)
+                self.assertTrue((ROOT / f"art/sticker_{ui.STICKERS[key]}.svg").exists())
+                self.assertTrue((ROOT / f"art/ghost_{ui.STICKERS[key]}.svg").exists())
+
+    def test_food_pictures_are_the_right_food(self):
+        for key in N.FOODS:
+            if H.food_art(key):
+                self.assertTrue((ROOT / f"art/food_{H.food_art(key)}.svg").exists(), key)
+        self.assertEqual([H.food_art(k) for k in ("eggplant", "sweet_potato", "banana", "rice_cooked")], [None, None, None, "rice"])
+
+    def test_goal_moment_comes_once(self):
+        """The big moment comes when the goal goes from open to met, not on a fresh visit and not twice."""
+        import datetime as dt
+        from unittest.mock import patch
+        today = dt.date(2026, 12, 21)
+        row = lambda kcal: dict(date=today.isoformat(), kind="lunch", food="x", calories=kcal, protein=10, carbs=0, fat=0)
+        ctx = dict(th_key="light", day=today.isoformat(), today=today, profile={}, macros=dict(protein=90))
+        def visit(*days):
+            with patch.object(H.st, "session_state", {}):
+                return [H.just_reached(ctx, H.day_data({str(i): row(k) for i, k in enumerate(rows)}, ctx["day"], {}, 1500), {}) for rows in days]
+        self.assertEqual(visit([800], [800, 650], [800, 650], [800], [800, 650]), [False, True, False, False, False])
+        self.assertEqual(visit([800, 650], [800, 650, 20]), [False, False])      # already met when the app opened
+        self.assertEqual(visit([800], [800, 900]), [False, False])               # over the budget is not a goal
 
     def test_saved_text(self):
         self.assertEqual(ui.saved_text(dict(kind="dinner", calories=539), ZH), "已记入晚餐 · +539 kcal")
@@ -34,7 +83,7 @@ class Feedback(unittest.TestCase):
         src = (ROOT.parent / "app.py").read_text(encoding="utf-8")
         self.assertLess(src.index("\n_reload_data_modules()"), src.index("from login import"), "the sign-in page must be fresh too")
         listed = src.split("for name in (", 1)[1].split(")", 1)[0]
-        for name in ("hydration", "evidence", "meal_reuse", "companions", "ui", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
+        for name in ("hydration", "evidence", "meal_reuse", "companions", "ui", "world", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
             self.assertIn(f'"{name}"', listed)
 
     def test_plan_puts_the_coming_meal_first(self):

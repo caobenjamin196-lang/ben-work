@@ -123,6 +123,8 @@ def quick_log(ctx, day, values, water_tile=False):
                     st.session_state[state] = None if st.session_state.get(state)==choice else choice
             if day==ctx["today"] and not water_tile and st.button("+250",key="quick_add_water"):
                 save_measure(ctx,"water",stamp,(values.get("water") or 0)+250)
+                if st.session_state.get("nav")=="today":
+                    st.session_state["just_saved"]=dict(kind="water",date=stamp,ml=250,food="")
                 st.rerun()
         selected = st.session_state.get(state)
         if not selected or selected[1]!=stamp:
@@ -207,7 +209,7 @@ def dashboard(ctx, pts):
         else:
             if date==dates[-1]:
                 stamp = tr("今日同步","Hoy")
-        if col.button(f"{name(k)}  \n**{fmt(k,v)}**  \n{stamp}",type="primary" if k==active else "secondary",
+        if col.button(f"{name(k)}  \n**{fmt(k,v).strip()}**  \n{stamp}",type="primary" if k==active else "secondary",
                       key="trend_"+theme+k,disabled=k==active,use_container_width=True):
             st.session_state[state] = k
             st.rerun()
@@ -309,7 +311,7 @@ def dashboard(ctx, pts):
 def render(ctx):
     tr, T, root, profile = ctx["tr"], ctx["T"], ctx["root"], ctx["profile"]
     today = ctx["today"]
-    st.html(ui.head(tr("趋势", "Tendencias"), tr("看看这段时间吃得怎么样", "Cómo vienes comiendo"), companions.image(companions.chosen(ctx["th_key"],profile),ctx["me"]["role"]=="admin",tr)))
+    st.html(ui.head(tr("趋势", "Tendencias"), tr("看看这段时间吃得怎么样", "Cómo vienes comiendo"), companions.image(companions.chosen(ctx["th_key"],profile),ctx["me"]["role"]=="admin",tr,76,"scan")))
 
     # ---------- weight ----------
     pts = {doc.id: doc.to_dict().get("kg") for doc in ctx["weights"].stream()}

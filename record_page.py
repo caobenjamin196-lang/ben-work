@@ -107,7 +107,7 @@ def render(ctx, d):
     if saved:
         rest = "" if day != ctx["today"].isoformat() else (
             tr(f"今天还能吃 {d['remaining']:,.0f} kcal", f"Hoy te quedan {d['remaining']:,.0f} kcal") if d["remaining"] >= 0 else tr("下一餐正常吃就好", "Seguí normal en la próxima comida"))
-        ui.saved_card(saved, companions.mood_path(who, ctx["me"]["role"] == "admin", "cheer" if saved["kind"] == "exercise" else "eat"), tr, rest)
+        ui.saved_card(saved, companions.pose(who, ctx["me"]["role"] == "admin", "train" if saved["kind"] == "exercise" else "eat"), tr, rest)
 
     mode = "text"
     if not ex:

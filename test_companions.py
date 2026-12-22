@@ -21,13 +21,13 @@ class CompanionTests(unittest.TestCase):
         for key in ("light", "power", "balance", "nourish", "kids"):
             self.assertEqual(c.identity(key), key)
             self.assertEqual(c.identity(key, True), "dog")
-            self.assertIn(c.path(key), loader.html(key, ["ok"]))
-            self.assertIn("doudou_eat", loader.html(key, ["ok"], admin=True))
+            self.assertIn(c.pose(key, action="scan"), loader.html(key, ["ok"]))
+            self.assertIn("dog_scan", loader.html(key, ["ok"], admin=True))
             ElementTree.parse(Path("static") / c.path(key))
         for key in ("dog", None, "../dog", []):
             self.assertEqual(c.identity(key), "balance")
         self.assertNotEqual(themes.pick({"theme":"dog"}, False), "dog")
-        self.assertNotIn("doudou", c.gallery(False, lambda a,b:b))
+        self.assertNotIn("dog_", c.gallery(False, lambda a,b:b))
         self.assertNotIn("<script>", ui.head("<script>"))
 
     def test_admin_page(self):
@@ -69,8 +69,8 @@ class PersonalizationTests(unittest.TestCase):
         for key in c.OPTIONS:
             profile = dict(avatar=key)
             self.assertEqual(c.chosen("power",profile),key)
-            self.assertIn(c.path(key),loader.html("light",["ok"],profile=profile))
-            self.assertIn("doudou_eat",loader.html("light",["ok"],profile=profile,admin=True))
+            self.assertIn(c.pose(key,action="scan"),loader.html("light",["ok"],profile=profile))
+            self.assertIn("dog_scan",loader.html("light",["ok"],profile=profile,admin=True))
 
     def test_picker(self):
         from streamlit.testing.v1 import AppTest

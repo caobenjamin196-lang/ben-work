@@ -5,13 +5,13 @@ Age thresholds are internal only: theme names and UI never mention age.
 
 THEMES = {
     "dog": dict(zh="专属 · 豆豆", es="Exclusivo · Dodo", main="#B7791F", soft="#FBF1E1", dark="#975A16", metric="kcal",
-                home=["doudou", "meals", "next", "diary"],
+                home=["doudou", "next", "diary", "meals"],
                 tip_zh="豆豆陪你好好吃饭", tip_es="Dodo te acompaña en cada comida"),
     "light": dict(zh="轻盈", es="Ligero", main="#0E9F6E", soft="#E7F6EF", dark="#0B7A55", metric="kcal",
                   home=["ring", "meals", "next", "weight"],
                   tip_zh="稳定的小缺口，比饿肚子更有效", tip_es="Un déficit pequeño y constante funciona mejor que pasar hambre"),
     "power": dict(zh="力量", es="Fuerza", main="#6366F1", soft="#23224A", dark="#A5B4FC", metric="protein", night=True,
-                  home=["protein", "permeal", "next", "meals", "sources"],
+                  home=["protein", "next", "sets", "sources"],
                   tip_zh="蛋白质分到三餐里，吸收更好", tip_es="Reparte la proteína en las tres comidas"),
     "balance": dict(zh="均衡", es="Equilibrio", main="#1D7FD1", soft="#E3F0FB", dark="#155E9E", metric="balance",
                     home=["plate", "variety", "meals", "next"],
@@ -22,6 +22,16 @@ THEMES = {
     "kids": dict(zh="成长", es="Crecer", main="#D9487A", soft="#FCE7EF", dark="#B83266", metric="kids",
                  home=[],
                  tip_zh="多样食物，快乐吃饭", tip_es="Variedad y comidas felices"),
+}
+
+# look of each world: page and sky colors, card / button / bar corners
+WORLDS = {
+    "light": dict(page="#F1FAEF", sky="#C9F0E6", card="30px 30px 30px 10px", btn="20px 20px 20px 8px", bar="28px"),
+    "power": dict(page="#15112F", sky="#15112F", card="0px", btn="12px", bar="18px"),
+    "balance": dict(page="#EEF7FF", sky="#FFFFFF", card="28px", btn="999px", bar="999px"),
+    "nourish": dict(page="#FFF4E2", sky="#FFD9A0", card="34px 34px 16px 16px", btn="22px", bar="26px"),
+    "kids": dict(page="#FFE9EC", sky="#FFD9DF", card="26px", btn="26px", bar="28px"),
+    "dog": dict(page="#FBF3E4", sky="#CDEBF5", card="30px", btn="20px", bar="28px"),
 }
 
 AUTO = "auto"

@@ -148,11 +148,11 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
     title = [tr("本周计划","Esta semana"), tr("下周计划","Próxima semana"), tr("上周计划","Semana anterior")][offset]
     heading = st.empty()
     def draw_heading(note=""):
-        heading.html(ui.head(title, f"{start:%m/%d} – {end:%m/%d}"+note, companions.image(companions.chosen(th_key,profile),admin,tr)))
+        heading.html(ui.head(title, f"{start:%m/%d} – {end:%m/%d}"+note, companions.image(companions.chosen(th_key,profile),admin,tr,76,"wave")))
     draw_heading()
     saved_now = ui.take_saved(now)
     if saved_now:
-        ui.saved_card(saved_now, companions.mood_path(companions.chosen(th_key,profile),admin,"eat"), tr)
+        ui.saved_card(saved_now, companions.pose(companions.chosen(th_key,profile),admin,"eat"), tr)
     with st.container(horizontal=True, key="weekjump"):
         for k, name in [(-1,tr("上周","Anterior")), (0,tr("今天","Hoy")), (1,tr("下周","Próxima"))]:
             if st.button(name, key=f"week{k}", disabled=k==offset and (k!=0 or ss.get("plan_date",now)==now), type="primary" if offset==k else "secondary"):

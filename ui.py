@@ -8,7 +8,7 @@ from html import escape
 
 import streamlit as st
 
-from themes import THEMES
+from themes import THEMES, WORLDS
 
 ICON_NAMES = ("home calendar plus trend user camera pen history chevron back info check sun bowl moon apple run target globe "
               "shield download sliders utensils child scale flame dumbbell sparkle logout droplet leaf refresh milk grain fish "
@@ -34,21 +34,6 @@ def mix(color, base, share):
     return "#" + "".join(f"{round(x * share + y * (1 - share)):02X}" for x, y in zip(a, b))
 
 
-def buddy_ring(tag, pct, src, color, track, center, size=132, jump=False):
-    """Progress ring with the companion inside. Grows from the last value shown to the new one, so logging a meal is visible."""
-    pct = min(max(pct, 0), 1)
-    now, shown = round(pct * 360, 1), st.session_state.get("_ring") or ("", 0, 0)
-    if shown[0] != tag:
-        shown = (tag, now, 0)
-    elif shown[1] != now:
-        shown = (tag, now, shown[1])
-    st.session_state["_ring"] = shown
-    inner = size - 20
-    return (f'<div class="bring" style="--from:{shown[2]}deg;--p:{now}deg;width:{size}px;height:{size}px;'
-            f'background:conic-gradient({color} var(--p),{track} 0deg)"><div style="width:{inner}px;height:{inner}px;background:{center}">'
-            f'<img class="{"anim-jump" if jump else "anim-bob"}" src="app/static/{src}" alt="" style="width:{inner - 18}px;height:{inner - 18}px"></div></div>')
-
-
 def take_saved(day):
     """The entry saved in the previous run, once. None when there is nothing to celebrate."""
     item = st.session_state.pop("just_saved", None)
@@ -65,6 +50,8 @@ def show_top():
 def saved_text(item, tr):
     """'已记入早餐 · +393 kcal' for a food entry, '已记下运动 · 260 kcal' for exercise."""
     names = {"breakfast": ("早餐", "desayuno"), "lunch": ("午餐", "almuerzo"), "dinner": ("晚餐", "cena"), "snacks": ("加餐", "colación")}
+    if item["kind"] == "water":
+        return tr("加了一杯水 · +", "Un vaso más · +") + f'{item.get("ml", 250)} mL'
     if item["kind"] == "exercise":
         return tr("已记下运动 · ", "Ejercicio registrado · ") + f'{item.get("burned", 0):.0f} kcal'
     zh, es = names[item["kind"]]
@@ -73,7 +60,8 @@ def saved_text(item, tr):
 
 def saved_card(item, src, tr, extra=""):
     show_top()
-    st.html(f'''<div class="savedcard" role="status"><img class="anim-jump" src="app/static/{src}" alt="">
+    st.session_state["play"] = st.session_state.get("play", 0) + 1
+    st.html(f'''<div class="savedcard" role="status"><img src="app/static/{src}?t={st.session_state.setdefault("play", 0)}" alt="">
       <div><b>{escape(saved_text(item, tr))}</b><div>{escape(plain(item.get("food", ""))[:40])}</div>{f"<div>{escape(extra)}</div>" if extra else ""}</div></div>''')
 
 
@@ -91,6 +79,31 @@ def _hue(color):
 
 def _mask(name):
     return f"-webkit-mask:url(app/static/ui/{name}.svg) center/contain no-repeat;mask:url(app/static/ui/{name}.svg) center/contain no-repeat"
+
+
+FIELDS = """:is([data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"], [data-testid="stTextAreaRootElement"], [data-testid="stSelectbox"] button, [data-testid="stSelectbox"] [role="combobox"], [data-testid="stSelectbox"] [role="group"]) { background-color: var(--soft) !important; }
+[data-testid="stForm"] :is([data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"], [data-testid="stTextAreaRootElement"], [data-testid="stSelectbox"] button, [data-testid="stSelectbox"] [role="combobox"], [data-testid="stSelectbox"] [role="group"]) { background-color: var(--card) !important; }"""
+
+
+def worlds_page(th_key):
+    """Page background below the scene."""
+    page = WORLDS[th_key]["page"]
+    if th_key == "balance":
+        return ("linear-gradient(90deg, rgba(191,224,251,.5) 50%, transparent 50%) 0 0/40px 40px, "
+                f"linear-gradient(rgba(191,224,251,.5) 50%, transparent 50%) 0 0/40px 40px, #F3FAFF")
+    if th_key == "kids":
+        return "radial-gradient(#FFD3DA 4.5px, transparent 5px) 0 0/40px 40px, #FFE9EC"
+    return page
+
+
+STICKERS = dict(vitd="sun", iron="chicken", vegfruit="carrot", milk_ok="milk", no_salt="star", grain="rice", veg="broccoli", fruit="apple",
+                protein="egg", dairy="milk", water="water", no_sugar="star", breakfast="bread", outdoor="ball")
+
+
+def sticker_css():
+    return "".join(f'[class*="st-key-stkon_{k}_"] button::before{{background-image:url(app/static/art/sticker_{a}.svg)!important}}'
+                   f'[class*="st-key-stkoff_{k}_"] button::before{{background:url(app/static/art/ghost_{a}.svg) center/52% no-repeat!important;border:3px dashed #C98A97;border-radius:26px;opacity:.55}}'
+                   for k, a in STICKERS.items())
 
 
 def button_icons():
@@ -116,7 +129,8 @@ def palette(th_key):
 def css(th_key):
     """All app CSS for one theme. Sent once per run."""
     T = THEMES[th_key]
-    p = palette(th_key)
+    p, w = palette(th_key), WORLDS[th_key]
+    p["bg"] = w["page"]
     night = bool(T.get("night"))
     big = bool(T.get("big"))
     icons = "".join(f".ic-{n}{{--m:url(app/static/ui/{n}.svg)}}" for n in ICON_NAMES)
@@ -155,7 +169,7 @@ def css(th_key):
     """ if night else ""
     return f"""<style>
     :root {{ --brand:{T['main']}; --brand-d:{T['dark']}; --tsoft:{T['soft']}; --ink:{p['ink']}; --muted:{p['muted']};
-             --line:{p['line']}; --card:{p['card']}; --soft:{'#1C1B3D' if night else '#F1F5F9'}; }}
+             --line:{p['line']}; --card:{p['card']}; --soft:{'#1C1B3D' if night else w['page']}; }}
     html, body, .stApp, button, input, textarea, select, [class*="st-"] {{
         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
                      "Segoe UI", Roboto, "Noto Sans SC", "Helvetica Neue", Arial, sans-serif !important;
@@ -433,6 +447,94 @@ def css(th_key):
     .st-key-recmode [role="radiogroup"] {{ display: grid !important; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: 1fr; width: 100% !important; max-width: none !important; gap: 6px; }}
     .st-key-recmode [data-testid="stElementContainer"], .st-key-recmode [data-testid="stButtonGroup"] {{ width: 100% !important; }}
     .st-key-recmode [role="radiogroup"] button {{ border-radius: 14px !important; min-height: 46px; min-width: 0 !important; padding: .3rem .2rem !important; }}
+    /* ---- worlds ---- */
+    @font-face {{ font-family: "Baloo 2"; src: url(app/static/fonts/baloo2-800.woff2) format("woff2"); font-weight: 800; font-display: swap; }}
+    .fig {{ font-family: "Baloo 2", "PingFang SC", sans-serif !important; font-weight: 800 !important; font-variant-numeric: tabular-nums; }}
+    .stApp {{ background: {worlds_page(th_key)} !important; }}
+    [data-testid="stMain"] {{ overflow-x: clip !important; }}
+    [data-testid="stMain"]:not(:has(.world))::before {{ content: ""; position: absolute; left: 0; right: 0; top: 0; height: 190px; pointer-events: none;
+        background: linear-gradient(180deg, {w['sky']} 0, {w['page'] if th_key != 'balance' else 'rgba(255,255,255,0)'} 190px); }}
+    .block-container {{ position: relative; }}
+    .st-key-dayhead, .st-key-back_today, .st-key-heroslot ~ *, [data-testid="stLayoutWrapper"]:has(> .st-key-dayhead) {{ position: relative; z-index: 2; }}
+    .hcard, .dishcard, .portrait, [class*="st-key-card"], [data-testid="stExpander"] > details, .sets, .board {{ border-radius: {w['card']} !important; box-shadow: none !important; {'border: 3px solid #4DA6F7 !important;' if th_key == 'balance' else ''} }}
+    [data-testid="stExpander"] > details {{ border-radius: {min(int(w['card'].split('px')[0]), 20)}px !important; {'border-width: 2px !important; border-color: #BFE0FB !important;' if th_key == 'balance' else ''} }}
+    {'.hcard, .dishcard, .portrait, [class*="st-key-card"], .sets, .board { clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); }' if th_key == 'power' else ''}
+    .stButton > button, .stFormSubmitButton > button, [data-testid="stPopover"] button, [data-testid="stFileUploaderDropzone"] button {{ border-radius: {w['btn']} !important; }}
+    .stButton > button[data-testid="stBaseButton-primary"], .stFormSubmitButton > button[data-testid="stBaseButton-primaryFormSubmit"],
+    .stFormSubmitButton > button[data-testid="stBaseButton-secondaryFormSubmit"], [data-testid="stFileUploaderDropzone"] button {{
+        border: 0 !important; min-height: 50px; padding-bottom: .75rem !important; box-shadow: inset 0 -5px 0 {mix('#000000', solid, .28)} !important; }}
+    .stButton > button[data-testid="stBaseButton-primary"] p, .stFormSubmitButton > button p {{ font-weight: 800 !important; }}
+    .st-key-weekjump .stButton button[data-testid] {{ min-height: 38px !important; padding-bottom: .2rem !important; box-shadow: none !important; }}
+    .st-key-indicators .stButton button[data-testid] {{ min-height: 90px !important; padding-bottom: .5rem !important; border-radius: 18px !important; border: 1px solid var(--line) !important; }}
+    .st-key-indicators .stButton button[data-testid="stBaseButton-primary"] {{ border-color: transparent !important; }}
+    {FIELDS if not night else ''}
+    .stMain [data-testid="stPills"] button:not([aria-checked="true"], [aria-pressed="true"]) {{ background: var(--card) !important; }}
+    .st-key-bottomnav {{ border-radius: {w['bar']} !important; }}
+    .st-key-bottomnav [role="radiogroup"] button {{ border-radius: {w['btn']} !important; }}
+    .st-key-bottomnav [role="radiogroup"] button[aria-checked="true"]:not(:nth-of-type(3)) {{ background: {T['soft'] if not night else '#3A3078'} !important; }}
+    .st-key-bottomnav [role="radiogroup"] button:nth-of-type(3) {{ border-radius: {w['btn']} !important; background: {solid} !important; box-shadow: inset 0 -5px 0 {mix('#000000', solid, .28)} !important; }}
+    .phead .title {{ font-weight: 800; font-size: {'1.7rem' if big else '1.5rem'}; }}
+    .phead .avatar {{ width: 76px; height: 76px; background: none; margin: -14px -4px -18px 0; }} .phead .avatar img {{ width: 84px; height: 84px; }}
+    .savedcard {{ border-radius: {w['card']}; }} .savedcard img {{ width: 92px; height: 92px; margin: -8px -4px -6px -6px; }}
+
+    .world {{ position: relative; isolation: isolate; margin: -112px -1rem 0; padding-top: 112px; box-sizing: content-box; }}
+    .world::before {{ content: ""; position: absolute; z-index: -1; top: -120px; bottom: 0; left: 50%; width: 100vw; transform: translateX(-50%);
+        background: {w['sky']} url(app/static/art/scene_{th_key}.svg) center bottom / auto 380px repeat-x; }}
+    .world > * {{ position: absolute; }} .world > .who, .world > div, .world > .bubble {{ margin-top: 112px; }}
+    .world .who {{ line-height: 0; }}
+    .bubble {{ width: fit-content; background: #fff; color: #1E1B4B; border-radius: 20px; padding: 10px 15px; font-weight: 700; font-size: {'1.05rem' if big else '.95rem'}; line-height: 1.4; }}
+    .bubble::after {{ content: ""; position: absolute; left: 24px; bottom: -11px; width: 20px; height: 13px; background: #fff; clip-path: polygon(0 0, 100% 0, 15% 100%); }}
+    .rowline {{ display: flex; justify-content: space-between; align-items: center; gap: 10px; }} .rowline > span:first-child {{ white-space: nowrap; }}
+    .hcard .lab, .board .lab {{ font-size: .85rem; font-weight: 700; color: var(--muted); }}
+    .fig.huge {{ font-size: 2.7rem; line-height: 1; color: {T['dark']}; margin: 0 .3rem 0 .4rem; }} .fig small {{ font-size: .75em; }}
+    .overlap {{ position: relative; margin-top: -22px; padding: 14px 16px; }}
+    .hcard .exn, .board .exn, .platecap .exn {{ margin-top: 10px; font-size: .78rem; color: var(--muted); }}
+    .pots {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 2px; }}
+    .pot {{ display: flex; flex-direction: column; align-items: center; }} .pot b {{ font-size: 1.1rem; line-height: 1.2; margin-top: 4px; }} .pot b small {{ color: var(--muted); font-size: .8em; }} .pot span {{ font-size: .8rem; font-weight: 700; color: var(--muted); }}
+    @keyframes grow {{ from {{ transform: scale(.6); opacity: .2; }} 60% {{ transform: scale(1.06); }} }} .grow {{ transform-origin: 50% 100%; animation: grow .6s ease-out; }}
+    .board {{ background: #0B0820; color: #F4F2FF; padding: 14px 16px; position: relative; margin-top: -10px; }} .board .lab {{ color: #FFD25E; font-size: 1rem; }} .board .fig.huge {{ color: #FFD25E; font-size: 3rem; margin: 0; }}
+    .board .note {{ font-size: .82rem; color: #B9B3E6; font-weight: 600; margin-top: 6px; }} .board .exn {{ color: #B9B3E6; }}
+    .bar {{ position: relative; height: 74px; display: flex; align-items: center; gap: 3%; padding-left: 11%; }}
+    .bar::before {{ content: ""; position: absolute; left: 0; right: 0; top: 33px; height: 9px; border-radius: 9px; background: linear-gradient(#8C88B8 55%, #6A6694 55%); }}
+    .bar::after {{ content: ""; position: absolute; left: 7%; top: 26px; width: 10px; height: 23px; border-radius: 4px; background: #C9C6E6; }}
+    .disk {{ position: relative; z-index: 1; flex: 0 0 11%; max-width: 44px; border-radius: 10px; background: linear-gradient(90deg, var(--a) 58%, var(--b) 58%); box-shadow: inset 6px 8px 0 -3px rgba(255,255,255,.28); animation: grow .5s ease-out; transform-origin: 50% 50%; }}
+    .disk.off {{ background: #1E1942; border: 3px dashed #7D74B8; box-sizing: border-box; box-shadow: none; animation: none; }}
+    .sets {{ background: transparent !important; clip-path: none !important; display: grid; gap: 8px; color: var(--ink); }} .sets .ht {{ display: flex; justify-content: space-between; align-items: baseline; }} .sets .ht span {{ font-size: .8rem; color: var(--muted); }}
+    .set {{ display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 16px; background: var(--card); clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }}
+    .set > .fig {{ font-size: 1.35rem; min-width: 1.1em; }} .set > div {{ flex: 1; min-width: 0; }} .set div b {{ display: block; font-size: .98rem; font-weight: 700; }} .set div span {{ display: block; font-size: .8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+    .set i {{ width: 28px; height: 28px; flex: none; display: flex; align-items: center; justify-content: center; }} .set.done {{ background: #2A2359; }} .set.done i {{ background: #4FD1C5; color: #0C2F2B; clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); }}
+    .plate {{ position: relative; margin-top: -26px; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 8px 10px; padding: 26px 8%; min-height: 250px; box-sizing: border-box;
+        border-radius: 50%; background: #F4F9FE; border: 6px solid #4DA6F7; outline: 8px solid #fff; outline-offset: -1px; box-shadow: 0 16px 0 2px #8FBFE6; }}
+    .stHtml:has(.plate) {{ padding: 0 8px; }}
+    .well {{ width: 27%; max-width: 104px; aspect-ratio: 1; box-sizing: border-box; border-radius: 50%; border: 4px dashed #7FB2DE; background: #EAF4FD; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #2F628F; font-weight: 700; font-size: .8rem; }}
+    .well img {{ opacity: .28; }} .well.on {{ border: 4px solid #4DA6F7; background: #fff; color: #0F3E6B; animation: grow .5s ease-out; transform-origin: 50% 50%; }} .well.on img {{ opacity: 1; }}
+    .platecap {{ text-align: center; font-size: .9rem; font-weight: 600; color: var(--ink); margin-top: 30px; }} .platecap + .platecap, .w-dog ~ .platecap {{ margin-top: 8px; }}
+    .stamps {{ display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 4px; margin-top: 12px; }} .stamp {{ display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: .74rem; color: var(--muted); min-width: 0; }}
+    .stamp span {{ max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }} .stamp i {{ width: 48px; height: 48px; border-radius: 50%; border: 2px solid {T['main']}; background: {T['soft']}; display: flex; align-items: center; justify-content: center; color: {T['dark']}; font-style: normal; box-sizing: border-box; }}
+    .track {{ height: 9px; border-radius: 9px; background: {mix(T['main'], p['card'], .16)}; overflow: hidden; }} .track i {{ display: block; height: 100%; border-radius: 9px; }}
+    .bigline {{ display: flex; flex-direction: column; padding: 14px 0 2px; color: var(--ink); }} .bigline b {{ font-size: 1.5rem; font-weight: 800; line-height: 1.3; }} .bigline span {{ font-size: 1.08rem; color: var(--muted); }}
+    .window {{ background: #EDE5DA; border: 5px solid #9B8B78; border-radius: 44px 44px 14px 14px; min-height: 142px; box-sizing: border-box; padding: 12px 14px; display: flex; flex-direction: column; justify-content: space-between; color: #3B3128; }}
+    .window.on {{ background: #FFE3A3; border-color: #C2680F; color: #4A2508; }} .window b {{ display: block; font-size: 1.28rem; font-weight: 800; line-height: 1.25; }} .window span:not(.tick):not(.ic) {{ font-size: 1.02rem; }}
+    .tick {{ width: 34px; height: 34px; border-radius: 50%; background: #A34F06; color: #fff; display: flex; align-items: center; justify-content: center; }}
+    .st-key-windows [data-testid="stHorizontalBlock"], .st-key-bigactions [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap !important; gap: 12px; align-items: stretch; }}
+    .st-key-windows [data-testid="stColumn"], .st-key-bigactions [data-testid="stColumn"] {{ min-width: 0 !important; }} .st-key-windows :is([data-testid="stVerticalBlock"], [data-testid="stElementContainer"], .stElementContainer, .stHtml, .window) {{ height: 100%; }}
+    .st-key-windows {{ gap: 12px !important; }} .st-key-bigactions button {{ min-height: 66px !important; }} .st-key-bigactions button p {{ font-size: 1.25rem !important; font-weight: 800 !important; }}
+    .st-key-quick_add_water_tile button {{ background: #fff !important; box-shadow: inset 0 -5px 0 #E6D3B5 !important; }} .st-key-quick_add_water_tile button p {{ color: #4A2508 !important; }}
+    .trio {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); text-align: center; }} .trio b {{ display: block; font-size: 1.2rem; line-height: 1.2; }} .trio span {{ font-size: .78rem; font-weight: 600; color: var(--muted); }}
+    .paws {{ display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; font-size: .78rem; font-weight: 600; color: var(--muted); }} .paw {{ display: block; width: 34px; height: 34px; margin: 0 auto 2px; -webkit-mask: url(app/static/art/paw.svg) center/contain no-repeat; mask: url(app/static/art/paw.svg) center/contain no-repeat; }}
+    .moment {{ position: fixed; inset: 0; z-index: 2000; pointer-events: none; display: flex; align-items: center; justify-content: center; overflow: hidden; background: {mix(T['main'], '#FFFFFF', .22)}; animation: moment 1.7s ease-in forwards; }}
+    .moment .rays {{ position: absolute; inset: -50%; background: repeating-conic-gradient({mix(T['main'], '#FFFFFF', .36)} 0 15deg, transparent 15deg 30deg); animation: spin 14s linear infinite; }}
+    .moment .inner {{ position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; color: #1E1B4B; padding: 0 24px; }} .moment b {{ font-size: 1.7rem; font-weight: 800; }} .moment span {{ color: #1E1B4B !important; font-size: 1.05rem; font-weight: 600; }}
+    @keyframes moment {{ 0% {{ opacity: 0; }} 8%, 88% {{ opacity: 1; visibility: visible; }} 100% {{ opacity: 0; visibility: hidden; }} }} @keyframes spin {{ to {{ transform: rotate(360deg); }} }}
+    .kidname {{ left: 14px; top: 0; }} .kidname b {{ display: block; font-size: 1.5rem; font-weight: 800; color: {T['dark']}; }} .kidname span {{ font-size: .88rem; font-weight: 600; color: {T['dark']}; }}
+    .st-key-kid_back {{ position: relative; z-index: 3; }}
+    /* sticker buttons on a child's page */
+    .st-key-stickers [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap !important; gap: 6px; }} .st-key-stickers [data-testid="stColumn"] {{ min-width: 0 !important; flex: 1 1 0 !important; }}
+    .st-key-stickers .stButton button {{ width: 100%; min-height: 128px; flex-direction: column; justify-content: flex-start; padding: 6px 2px !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }}
+    .st-key-stickers .stButton button p {{ font-size: .9rem !important; font-weight: 700 !important; line-height: 1.3; color: {T['dark']} !important; }}
+    .st-key-stickers .stButton button::before {{ content: ""; width: 84px; height: 84px; margin: 0 auto 4px; box-sizing: border-box; flex: none; background: center/contain no-repeat; }}
+    {sticker_css()}
+    @media (prefers-reduced-motion: reduce) {{ .grow, .disk, .well.on, .moment .rays {{ animation: none !important; }} }}
     {night_css}
     </style>"""
 

@@ -167,11 +167,15 @@ def gate(db, settings):
         write_cookie("", 0)
     language_picker()
     st.html('''<style>h1{font-size:1.75rem!important;padding:.4rem 0 0!important}.block-container{max-width:480px!important;padding-top:1.2rem!important}
-      .brandrow{display:flex;justify-content:center;align-items:flex-end;background:#DDF3E9;border-radius:26px;padding:18px 8px 6px;overflow:hidden}
-      .brandrow img{width:19%;max-width:86px;min-width:0;animation:hello 2.6s ease-in-out infinite}.brandrow img:nth-child(3){width:26%;max-width:120px;z-index:1}
+      .brandrow{display:flex;justify-content:center;align-items:flex-end;background:#C9F0E6 url(app/static/art/scene_light.svg) center bottom/auto 230px repeat-x;border-radius:30px 30px 30px 10px;padding:34px 8px 4px;overflow:hidden}
+      .brandrow img{width:21%;max-width:104px;min-width:0;margin:0 -1.2%;animation:hello 2.6s ease-in-out infinite}.brandrow img:nth-child(3){width:30%;max-width:146px;z-index:1}
       .brandrow img:nth-child(odd){animation-delay:.5s}@keyframes hello{0%,100%{transform:none}50%{transform:translateY(-5px)}}
+      .stApp{background:#F1FAEF}[data-testid="stHeader"]{background:transparent!important}[data-testid="stForm"]{background:#fff;border:0;border-radius:30px 30px 30px 10px}
+      [data-testid="stTextInputRootElement"]{background:#F1FAEF!important}
+      .stFormSubmitButton button[data-testid="stBaseButton-primaryFormSubmit"]{background:#0B7A55;border:0;border-radius:20px 20px 20px 8px;min-height:52px;padding-bottom:.75rem;box-shadow:inset 0 -5px 0 #08583D}
+      .stFormSubmitButton button p{font-weight:800}
       @media (prefers-reduced-motion:reduce){.brandrow img{animation:none}}</style>
-      <div class="brandrow">'''+"".join(f'<img src="app/static/companions/{k}.svg" alt="">' for k in ("power","balance","light","nourish","kids"))+"</div>")
+      <div class="brandrow">'''+"".join(f'<img src="app/static/art/{k}_wave.svg" alt="">' for k in ("power","balance","light","nourish","kids"))+"</div>")
     st.title(tr("饮食日记", "Diario de comidas"))
     st.caption(tr("登录后，你的记录只有你自己能看到。", "Tus registros solo los ves tú."))
     locale = LOCALES[lang()]

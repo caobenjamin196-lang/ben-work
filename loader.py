@@ -2,22 +2,10 @@
 from themes import THEMES
 import companions
 
-# hero animation per theme
-MOTION = {
-    "dog":     "hop 0.9s ease-in-out infinite",
-    "light":   "sway 2.4s ease-in-out infinite",
-    "power":   "lift 1.1s ease-in-out infinite",
-    "balance": "tilt 2s ease-in-out infinite",
-    "nourish": "glow 2.2s ease-in-out infinite",
-    "kids":    "hop 1s ease-in-out infinite",
-}
-
-
-
 def html(th_key, steps, step_seconds=1.6, admin=False, profile=None):
     t = THEMES.get(th_key, THEMES["light"])
     avatar = companions.identity(companions.chosen(th_key,profile),admin)
-    hero = companions.path(avatar,admin,eating=True)
+    hero = companions.pose(avatar,admin,"scan")
     n = len(steps)
     cycle = step_seconds * n
     # each step lights up in turn and then stays ticked
@@ -25,8 +13,8 @@ def html(th_key, steps, step_seconds=1.6, admin=False, profile=None):
         f'<li style="animation-delay:{i * step_seconds:.1f}s"><b style="animation-delay:{(i + 1) * step_seconds:.1f}s">✓</b>{s}</li>'
         for i, s in enumerate(steps))
     trail = "".join(
-        f'<img src="app/static/icons/{th_key}_{k}.png" style="animation-delay:{i * 0.35:.2f}s" alt="">'
-        for i, k in enumerate(("breakfast", "lunch", "dinner", "snacks")))
+        f'<img src="app/static/art/food_{k}.svg" style="animation-delay:{i * 0.35:.2f}s" alt="">'
+        for i, k in enumerate(("tomato", "egg", "broccoli", "fish", "rice")))
     return f"""<style>
     @keyframes hop {{ 0%,100% {{ transform: translateY(0) }} 40% {{ transform: translateY(-14px) rotate(-4deg) }} 60% {{ transform: translateY(-14px) rotate(4deg) }} }}
     @keyframes sway {{ 0%,100% {{ transform: rotate(-12deg) translateY(0) }} 50% {{ transform: rotate(12deg) translateY(-8px) }} }}
@@ -37,9 +25,9 @@ def html(th_key, steps, step_seconds=1.6, admin=False, profile=None):
     @keyframes on {{ to {{ color:{t["dark"]}; opacity:1 }} }}
     @keyframes tick {{ to {{ opacity:1 }} }}
     @keyframes run {{ from {{ width: 4% }} to {{ width: 92% }} }}
-    .think {{ background:#fff; border-radius:20px; padding:16px 18px; box-shadow:0 4px 20px rgba(15,23,42,.08); border:1.5px solid {t["soft"]}; }}
+    .think {{ background:var(--card,#fff); color:var(--ink); border-radius:20px; padding:16px 18px; box-shadow:0 4px 20px rgba(15,23,42,.08); border:1.5px solid {t["soft"]}; }}
     .think .row {{ display:flex; align-items:center; gap:16px; }}
-    .think .hero {{ width:64px; height:64px; background:{t["soft"]}; border-radius:20px; padding:8px; animation:{MOTION.get(avatar, MOTION["light"])}; transform-origin:50% 85%; }}
+    .think .hero {{ width:112px; height:112px; margin:-8px; padding:0; background:none; border-radius:0; }}
     .think ul {{ list-style:none; margin:0; padding:0; display:grid; gap:4px; font-size:.86rem; }}
     .think li {{ color:#94a3b8; opacity:.6; animation:on .3s ease forwards; animation-play-state:running; }}
     .think li b {{ display:inline-block; width:1.2em; color:{t["main"]}; opacity:0; animation:tick .2s ease forwards; }}

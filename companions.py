@@ -18,24 +18,24 @@ def identity(theme, admin=False):
         return "dog"
     return theme if isinstance(theme,str) and theme in NAMES and theme != "dog" else "balance"
 
-def path(theme, admin=False, eating=False):
-    k=identity(theme,admin)
-    if k=="dog":
-        return "doudou/doudou_eat.svg" if eating else "doudou/doudou_happy.svg"
-    return f"companions/{k}.svg"
+# what the app feels -> which of the eight drawn actions to play (static/art/<key>_<action>.svg)
+ACTIONS = ("wave", "eat", "cheer", "train", "scan", "drink", "hug", "sleep")
+MOODS = dict(happy="wave", eat="train", full="cheer", cheer="train", worry="hug", sleep="sleep")
 
-MOODS=("happy","eat","full","cheer","worry","sleep")
 
-def mood_path(theme, admin=False, mood="happy"):
-    k=identity(theme,admin)
-    mood=mood if mood in MOODS else "happy"
-    if k=="dog":
-        return f"doudou/doudou_{mood}.svg"
-    return f"companions/{k}.svg" if mood=="happy" else f"companions/{k}_{mood}.svg"
+def pose(theme, admin=False, action="wave"):
+    action = MOODS.get(action, action)
+    return f"art/{identity(theme, admin)}_{action if action in ACTIONS else 'wave'}.svg"
 
-def image(theme, admin, tr, size=52):
+
+def path(theme, admin=False):
+    """Head and shoulders, standing still: avatars and the browser tab icon."""
+    return f"art/{identity(theme, admin)}_face.svg"
+
+
+def image(theme, admin, tr, size=52, action=None):
     name=tr(*NAMES[identity(theme,admin)])
-    return f'<img src="app/static/{path(theme,admin)}" width="{size}" height="{size}" alt="{escape(name)}" style="display:block;object-fit:contain">'
+    return f'<img src="app/static/{pose(theme,admin,action) if action else path(theme,admin)}" width="{size}" height="{size}" alt="{escape(name)}" style="display:block;object-fit:contain">'
 
 def gallery(admin,tr):
     from themes import THEMES

@@ -7,14 +7,16 @@ import streamlit as st
 
 import companions
 import evidence
+import world
 
-from hydration import GOAL_ML, water_ml, estimated
+from hydration import CUP_ML, GOAL_ML, water_ml, estimated
 import nutrition as N
 import ui
 from core import MEALS, FIELDS
 from themes import THEMES, macro_balance
 
 MEAL_ICON = {"breakfast": "cup", "lunch": "bowl", "dinner": "utensils", "snacks": "apple", "exercise": "run"}
+MEAL_NAME = {"breakfast": ("早餐", "Desayuno"), "lunch": ("午餐", "Almuerzo"), "dinner": ("晚餐", "Cena"), "snacks": ("加餐", "Colación")}
 PLATE_LABEL = {"grain": ("谷物主食", "Cereales"), "protein": ("优质蛋白", "Proteína"), "veg": ("蔬菜", "Verduras"),
                "fruit": ("水果", "Fruta"), "dairy": ("奶和奶制品", "Lácteos")}
 
@@ -57,25 +59,27 @@ def next_meal(hour, by_meal, remaining=0):
 
 
 # ---------------------------------------------------------------- modules
-def buddy(ctx, d):
-    """Which companion to show, its mood, one short line, and whether it should jump for an entry just saved."""
+def buddy(ctx, d, size, line=None, done=False, **extra):
+    """The companion playing the action that fits right now, and its line. line: what to say on an ordinary day."""
     tr, saved = ctx["tr"], ctx.get("saved")
     past = ctx["day"] != ctx["today"].isoformat()
     mood = doudou_mood(d, 12 if past else ctx["hour"])
+    if done and mood not in ("worry", "sleep"):
+        mood = "full"
     if saved:
-        mood = "cheer" if saved["kind"] == "exercise" else "eat"
+        mood = {"exercise": "train", "water": "drink"}.get(saved["kind"], "eat")
         line = ui.saved_text(saved, tr)
     elif past:
         line = tr("这天吃了这些", "Esto comiste ese día") if d["consumed"] else tr("这天还没有记录", "Sin registros ese día")
-    else:
+    elif mood in ("sleep", "worry") or not line:
         line = {"sleep": tr("早点休息，明天见", "A descansar, hasta mañana"),
-                "worry": tr("今天多了一些，没关系，下一餐正常吃", "Hoy fue un poco más. No pasa nada, seguí normal"),
+                "worry": tr("今天多了一些，没关系，下一餐照常吃", "Hoy fue un poco más. No pasa nada, seguí normal"),
                 "cheer": tr("动起来了，真棒！", "¡Muy bien ese ejercicio!"),
-                "full": tr("今天吃得差不多了", "Ya casi completaste el día"),
+                "full": tr("今天吃得刚刚好", "Hoy comiste justo lo necesario"),
                 "eat": tr("吃得不错，继续保持", "Vas bien, seguí así"),
                 "happy": tr("今天第一顿吃什么？", "¿Qué comemos primero hoy?")}[mood]
-    src = companions.mood_path(companions.chosen(ctx["th_key"], ctx["profile"]), ctx["me"]["role"] == "admin", mood)
-    return src, line, bool(saved)
+    src = companions.pose(companions.chosen(ctx["th_key"], ctx["profile"]), ctx["me"]["role"] == "admin", mood)
+    return world.actor(src, size, fresh=ctx.get("fresh", "")), line
 
 
 def exercise_line(tr, d):
@@ -87,27 +91,16 @@ def exercise_line(tr, d):
 
 
 def m_ring(ctx, d):
-    tr, T = ctx["tr"], ctx["T"]
-    over = d["remaining"] < 0
-    total = d["target"] + d["credited"]
-    src, line, jump = buddy(ctx, d)
-    ring = ui.buddy_ring("ring" + ctx["day"], d["consumed"] / max(total, 1), src, "#C2410C" if over else T["dark"], ui.mix(T["main"], "#FFFFFF", .3), "#FFFFFF", jump=jump)
-    mac = ctx["macros"]
-    bars = "".join(
-        f'<div>{tr(*lab)}<b class="num">{v:.0f} / {g} g</b><div class="mb"><i style="width:{min(v / max(g, 1) * 100, 100):.0f}%;background:{c}"></i></div></div>'
-        for lab, v, g, c in ((("蛋白质", "Proteína"), d["p"], mac["protein"], "#C77412"),
-                             (("碳水", "Carbos"), d["c"], mac["carbs"], "#2F6FD0"),
-                             (("脂肪", "Grasas"), d["f"], mac["fat"], "#7A52CF")))
-    st.html(f'''<div class="hero"><div class="top">{ring}
-      <div style="min-width:0"><div class="lab">{tr("已超出", "Excedido") if over else tr("还能吃", "Disponibles")}</div>
-        <div class="big num">{abs(d["remaining"]):,.0f}<small> kcal</small></div>
-        <div class="sub num">{tr("已吃", "Comido")} {d["consumed"]:,.0f} / {total:,.0f}</div>
-        <div class="say">{escape(line)}</div></div></div>
-      <div class="macs">{bars}</div>{exercise_line(tr, d)}</div>''')
+    tr = ctx["tr"]
+    meals = sum(bool(d["by_meal"][m]) for m in ("breakfast", "lunch", "dinner"))
+    grow = (tr("记一餐，种子就发芽", "Registrá una comida y brota"), tr("发芽啦，再记一餐会长高", "¡Brotó! Otra comida y crece"),
+            tr("长出花苞了", "Ya tiene un pimpollo"), tr("小花开了！", "¡Floreció!"))[meals]
+    who, line = buddy(ctx, d, 212, grow)
+    st.html(world.garden(tr, d, ctx["macros"], who, line, meals) + exercise_line(tr, d) + "</div>")
 
 
-def m_protein(ctx, d):
-    tr, T, root = ctx["tr"], ctx["T"], ctx["root"]
+def training_toggle(ctx):
+    tr, root = ctx["tr"], ctx["root"]
     day = ctx["day"]
     training = ctx["profile"].get("training_days")
     if training is None:
@@ -123,16 +116,35 @@ def m_protein(ctx, d):
             change = sorted(set(training+[day]) if new else set(training)-{day})
         root.update({"training_days":change})
         st.rerun()
+
+
+def m_protein(ctx, d):
+    tr = ctx["tr"]
     goal = ctx["macros"]["protein"] or 1
     left = goal - d["p"]
-    pct = min(max(d["p"] / goal, 0), 1)
-    src, line, jump = buddy(ctx, d)
-    ring = ui.buddy_ring("protein" + day, pct, src, T["main"], "#35326B", "#EEF0FF", jump=jump)
-    st.html(f'''<div class="hero"><div class="top">{ring}
-      <div style="min-width:0"><div class="lab">{tr("蛋白质还差", "Proteína por cubrir") if left > 0 else tr("蛋白质达标", "Proteína cumplida")}</div>
-        <div class="big num">{max(left, 0):.0f}<small> g</small></div>
-        <div class="sub num">{d["p"]:.0f} / {goal} g · {d["consumed"]:,.0f} / {d["target"] + d["credited"]:,.0f} kcal</div>
-        <div class="say">{escape(line)}</div></div></div>{exercise_line(tr, d)}</div>''')
+    who, line = buddy(ctx, d, 262, done=left <= 0)
+    st.html(world.gym(tr, d, goal, who, line) + exercise_line(tr, d) + "</div>")
+    training_toggle(ctx)
+
+
+def m_sets(ctx, d):
+    """Meals as training sets: what was eaten and how much protein each one brought."""
+    tr = ctx["tr"]
+    from weekly import SPLIT
+    goal, rows, n = ctx["macros"]["protein"] or 1, "", 0
+    for m, ratio in SPLIT.items():
+        items = d["by_meal"][m]
+        if m == "snacks" and not items:
+            continue
+        n += 1
+        got = sum(r.get("protein", 0) for r in items)
+        what = " + ".join(ui.escape(ui.plain(r["food"])[:18]) for r in items) if items else tr(f"建议约 {goal * ratio:.0f} g", f"Sugerido: {goal * ratio:.0f} g")
+        rows += (f'<div class="set{" done" if items else ""}"><b class="fig">{n}</b><div><b>{tr(*MEAL_NAME[m])}</b><span>{what}</span></div>'
+                 f'<b class="fig">{f"{got:.0f} g" if items else "—"}</b><i>{ui.icon("check") if items else ""}</i></div>')
+    for r in d["by_meal"]["exercise"]:
+        rows += (f'<div class="set done"><b class="fig">{ui.icon("run")}</b><div><b>{tr("运动", "Ejercicio")}</b><span>{ui.escape(ui.plain(r["food"])[:24])}</span></div>'
+                 f'<b class="fig">{r.get("burned", 0):.0f}<small> kcal</small></b><i>{ui.icon("check")}</i></div>')
+    st.html(f'<div class="sets"><div class="ht"><b>{tr("今天的组数", "Series de hoy")}</b><span>{tr("每餐的蛋白质", "Proteína por comida")}</span></div>{rows}</div>')
 
 
 def m_permeal(ctx, d):
@@ -163,29 +175,14 @@ def m_sources(ctx, d):
 
 
 def m_plate(ctx, d):
-    tr, T = ctx["tr"], ctx["T"]
+    tr = ctx["tr"]
     have = [g for g in N.PLATE if g in d["groups"]]
-    shades = ["#1D7FD1", "#2C8FE0", "#4DA3EA", "#6FB5EE", "#93C7F2"]
-    segs, a = [], 0
-    for i, g in enumerate(N.PLATE):
-        col = shades[i] if g in have else "#C9DCEE"
-        segs.append(f"{col} {a + 1}deg {a + 71}deg, #fff {a + 71}deg {a + 72}deg")
-        a += 72
     missing = [tr(*PLATE_LABEL[g]) for g in N.PLATE if g not in have]
-    title = tr("餐盘已集齐", "Plato completo") if not missing else tr(f"还差：{'、'.join(missing[:2])}", f"Te falta: {', '.join(missing[:2])}")
-    legend = "".join(f'<div style="display:flex;gap:8px;align-items:center;{"" if g in have else "color:var(--muted)"}">'
-                     f'<span style="width:10px;height:10px;border-radius:3px;{"background:" + shades[i] if g in have else "border:1.5px solid #94A3B8"}"></span>{tr(*PLATE_LABEL[g])}</div>'
-                     for i, g in enumerate(N.PLATE))
-    src, line, jump = buddy(ctx, d)
-    st.html(f'''<div class="hero"><div class="top" style="gap:18px">
-        <div class="anim-ring" style="width:148px;height:148px;flex:none;border-radius:50%;background:conic-gradient({", ".join(segs)});display:flex;align-items:center;justify-content:center">
-          <div style="width:106px;height:106px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center">
-            <img class="{"anim-jump" if jump else "anim-bob"}" src="app/static/{src}" alt="" style="width:92px;height:92px"></div></div>
-        <div style="min-width:0"><div class="lab">{tr("今日餐盘", "Plato de hoy")} {len(have)}/5</div>
-          <div style="font-size:1.12rem;font-weight:650;line-height:1.35;margin:2px 0 8px">{title}</div>
-          <div style="display:grid;gap:4px;font-size:.84rem">{legend}</div></div></div>
-      <div class="say">{escape(line)}</div>
-      <div class="sub num" style="margin-top:4px">{tr("已吃", "Comido")} {d["consumed"]:,.0f} / {d["target"] + d["credited"]:,.0f} kcal</div></div>''')
+    said = (tr("五格都满了，真漂亮！", "¡Plato completo, qué lindo!") if not missing else tr("今天想先放哪一格？", "¿Qué ponemos primero?") if not have
+            else tr(f"还差{'和'.join(missing[:2])}", f"Falta: {' y '.join(m.lower() for m in missing[:2])}"))
+    who, line = buddy(ctx, d, 208, said, done=not missing)
+    short = {"grain": tr("主食", "Cereal"), "protein": tr("蛋白质", "Proteína"), "dairy": tr("奶", "Lácteos"), "veg": tr("蔬菜", "Verdura"), "fruit": tr("水果", "Fruta")}
+    st.html(world.table(tr, d, have, short, who, line) + (f'<div class="platecap">{exercise_line(tr, d)}</div>' if d["burned"] else ""))
 
 
 def m_variety(ctx, d):
@@ -195,12 +192,25 @@ def m_variety(ctx, d):
     for r in ctx["rows_all"].values():
         if r["date"] >= lo:
             keys.update(r.get("keys", []))
-    names = [N.FOODS[k]["es" if ctx["lang"] == "es" else "zh"].split("（")[0] for k in sorted(keys) if k in N.FOODS]
+    known = sorted((k for k in keys if k in N.FOODS), key=lambda k: (food_art(k) is None, k))
+    stamps = ""
+    for k in known[:9]:
+        name, art = N.FOODS[k]["es" if ctx["lang"] == "es" else "zh"].split("（")[0].split("/")[0], food_art(k)
+        mark = world.img("food_" + art, 30, "display:block") if art else f"<b>{ui.escape(name[:1].upper())}</b>"
+        stamps += f'<div class="stamp"><i>{mark}</i><span>{ui.escape(name)}</span></div>'
     pct = min(len(keys) / 25, 1)
-    chips = "".join(f'<span class="chip">{n}</span>' for n in names[:8]) + (f'<span class="chip">+{len(names) - 8}</span>' if len(names) > 8 else "")
-    st.html(f'''<div class="hcard"><div class="ht"><b>{tr(f"近 7 天吃了 {len(keys)} 种食物", f"{len(keys)} alimentos en 7 días")}</b><span>{tr("建议每周 25 种以上", "Ideal: 25+ por semana")}</span></div>
-      <div style="height:8px;border-radius:9px;background:#EEF3F8;overflow:hidden"><div style="width:{pct * 100:.0f}%;height:8px;border-radius:9px;background:{T["main"]}"></div></div>
-      <div style="margin-top:10px">{chips or '<span class="muted" style="font-size:.85rem">' + tr("用 AI 识别或推荐菜记几餐，这里会自动统计。", "Registra comidas con la IA o las sugerencias para ver la variedad.") + "</span>"}</div></div>''')
+    more = f'<div class="stamp"><i><b class="fig">+{len(known) - 9}</b></i><span>{tr("更多", "más")}</span></div>' if len(known) > 9 else ""
+    st.html(f'''<div class="hcard"><div class="ht"><b>{tr("食材图鉴", "Álbum de alimentos")}</b><span>{tr("近 7 天", "7 días")} <b class="fig">{len(keys)}</b> / 25 {tr("种", "")}</span></div>
+      <div class="track"><i style="width:{pct * 100:.0f}%;background:{T["main"]}"></i></div>
+      <div class="stamps">{stamps + more or '<span class="muted" style="font-size:.85rem;grid-column:1/-1">' + tr("用 AI 识别或推荐菜记几餐，这里会自动收集。", "Registra comidas con la IA o las sugerencias para completar el álbum.") + "</span>"}</div></div>''')
+
+
+def habits(ctx, d, checks):
+    """Protein, dairy or soy, vegetables and fruit: which are covered, by logged food or ticked by hand."""
+    items = set(checks.get("items", []))
+    soy = any(k.startswith("tofu") or k == "soy_milk" for r in d["rows"].values() for k in r.get("keys", []))
+    return (d["p"] >= .8 * (ctx["macros"]["protein"] or 1), "dairy" in items or "dairy" in d["groups"] or soy,
+            "veg" in items or {"veg", "fruit"} <= d["groups"])
 
 
 def m_checks(ctx, d):
@@ -209,34 +219,34 @@ def m_checks(ctx, d):
     saved = ctx["day_checks"] if "day_checks" in ctx else (doc.get().to_dict() or {})
     items = set(saved.get("items", []))
     water = water_ml(saved) or 0
-    protein_ok = d["p"] >= 0.8 * (ctx["macros"]["protein"] or 1)
-    dairy_ok = "dairy" in items or "dairy" in d["groups"] or any(k.startswith("tofu") or k == "soy_milk" for r in d["rows"].values() for k in r.get("keys", []))
-    veg_ok = "veg" in items or ("veg" in d["groups"] and "fruit" in d["groups"])
+    protein_ok, dairy_ok, veg_ok = habits(ctx, d, saved)
     tiles = [("protein", tr("蛋白质", "Proteína"), protein_ok, tr("已吃够", "Suficiente") if protein_ok else tr("下一餐加个蛋或鱼", "Suma huevo o pescado")),
              ("dairy", tr("钙（奶或豆制品）", "Calcio (lácteos o soja)"), dairy_ok, tr("已吃够", "Suficiente") if dairy_ok else tr("还差一杯奶", "Falta un vaso de leche")),
              ("veg", tr("蔬菜水果", "Frutas y verduras"), veg_ok, tr("已吃够", "Suficiente") if veg_ok else tr("加一份蔬菜或水果", "Suma fruta o verdura"))]
-    def tile(lab, ok, note):
-        return (f'<div style="background:var(--card);border-radius:22px;padding:16px;border:2px solid {T["main"] if ok else "#E7E5E4"};display:flex;flex-direction:column;gap:8px;height:100%;box-sizing:border-box">'
-                f'<div class="{"anim-pop" if ok else ""}" style="width:34px;height:34px;border-radius:50%;box-sizing:border-box;{"background:" + T["main"] if ok else "border:2px dashed #A8A29E"};display:flex;align-items:center;justify-content:center;color:#fff">{ui.icon("check") if ok else ""}</div>'
-                f'<b style="font-size:1.2rem">{lab}</b><span style="font-size:1rem;color:var(--muted)">{note}</span></div>')
     done = protein_ok + dairy_ok + veg_ok + (water >= GOAL_ML)
-    src, line, jump = buddy(ctx, d)
-    st.html(f'<div class="hero" style="margin-bottom:12px"><div class="top"><img class="{"anim-jump" if jump else "anim-bob"}" src="app/static/{src}" alt="" style="width:96px;height:96px;flex:none">'
-            f'<div><div style="font-size:1.4rem;font-weight:650">{tr("四项已完成", "Cuatro hábitos completos") if done == 4 else tr(f"饮食打卡 {done}/4", f"Hábitos del día {done}/4")}</div>'
-            f'<div style="font-size:1.05rem;margin-top:4px">{escape(line)}</div></div></div></div>'
-            f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">{"".join(tile(*t[1:]) for t in tiles[:2])}</div>')
-    with st.container(key="checkrow"):
-        left, right = st.columns(2)
-        left.html(tile(*tiles[2][1:]))
-        with right, st.container(key="watertile"):
-            full = water >= GOAL_ML
-            st.html(f'<div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:1.5rem;color:{T["main"]};line-height:1">{ui.icon("droplet")}</span>'
-                    f'<b style="font-size:1.2rem">{tr("喝水", "Agua")}</b><span class="num" style="font-size:1rem;color:var(--muted)">{water} / {GOAL_ML} mL{" · " + tr("已喝够", "Listo") if full else ""}</span></div>')
-            if day == ctx["today"].isoformat() and st.button("+250 mL", key="quick_add_water_tile", use_container_width=True):
-                doc.set({"water_ml": water + 250}, merge=True)
-                st.rerun()
+    title = tr("四扇窗都亮了！", "¡Las cuatro ventanas encendidas!") if done == 4 else tr(f"今天亮了 {done} 扇窗", f"Ventanas encendidas: {done} de 4")
+    who, line = buddy(ctx, d, 226, tr("慢慢来，吃好每一餐", "Con calma, una comida a la vez"), done=done == 4)
+    st.html(world.porch(who, title, line))
+    today = day == ctx["today"].isoformat()
+    with st.container(key="windows"):
+        cells = st.columns(2)
+        cells[0].html(world.window(tiles[0][1], tiles[0][3], tiles[0][2], "fish"))
+        cells[1].html(world.window(tr("奶和豆制品", "Lácteos o soja"), tiles[1][3], tiles[1][2], "milk"))
+        cells = st.columns(2)
+        cells[0].html(world.window(tiles[2][1], tiles[2][3], tiles[2][2], "apple"))
+        cups = max(-(-(GOAL_ML - water) // CUP_ML), 0)
+        cells[1].html(world.window(tr("喝水", "Agua"), tr("喝够了", "Listo") if not cups else tr(f"还差 {cups} 杯", f"Faltan {cups} vasos"), water >= GOAL_ML, "water"))
+    if today:
+        with st.container(key="bigactions"):
+            left, right = st.columns([1.7, 1])
+        if left.button(tr("我吃好了", "Ya comí"), key="nourish_log", type="primary", use_container_width=True):
+            ui.go("rec")
+        if right.button(tr("一杯水", "Un vaso"), key="quick_add_water_tile", use_container_width=True):
+            doc.set({"water_ml": water + CUP_ML}, merge=True)
+            st.session_state["just_saved"] = dict(kind="water", date=day, ml=CUP_ML, food="")
+            st.rerun()
     manual = {"dairy": tr("喝了奶/吃了豆制品", "Tomé lácteos/soja"), "veg": tr("吃了蔬菜水果", "Comí frutas y verduras")}
-    with st.popover(tr("手动打勾", "Marcar"), use_container_width=True):
+    with st.popover(tr("没记录的，手动点亮", "Encender a mano"), use_container_width=True):
         picked = st.pills(tr("没拍照记录的，可以在这里打勾", "Si no lo registraste, márcalo aquí"), list(manual), format_func=manual.get,
                           selection_mode="multi", default=[k for k in items if k in manual], key="checks" + day)
         if sorted(picked) != sorted(k for k in items if k in manual):
@@ -259,36 +269,11 @@ def doudou_mood(d, hour):
 
 
 def m_doudou(ctx, d):
-    tr, T = ctx["tr"], ctx["T"]
-    mood = doudou_mood(d, ctx["hour"])
-    rem = d["remaining"]
-    said = {"sleep": tr("呼……明天也要好好吃饭哦。", "Zzz… mañana también comemos bien."),
-            "worry": tr(f"汪……今天多吃了 {abs(rem):.0f} kcal，明天我们一起调整。", f"Guau… hoy te pasaste {abs(rem):.0f} kcal. Mañana lo ajustamos juntos."),
-            "cheer": tr(f"汪！运动真棒，今天还能吃 {rem:.0f} kcal。", f"¡Guau! Bien el ejercicio. Te quedan {rem:.0f} kcal."),
-            "full": tr("吃饱啦，今天刚刚好！", "¡Panza llena, justo lo necesario!"),
-            "eat": tr(f"汪！还给你留了 {rem:.0f} kcal。", f"¡Guau! Te quedan {rem:.0f} kcal."),
-            "happy": tr("汪！今天第一顿吃什么？", "¡Guau! ¿Qué comemos primero hoy?")}[mood]
-    pct = min(max(d["consumed"] / max(d["target"] + d["credited"], 1), 0), 1)
-    if ctx["day"] != ctx["today"].isoformat():
-        said = tr(f"这天记录了 {d['consumed']:.0f} kcal。", f"Registraste {d['consumed']:.0f} kcal ese día.") if d["rows"] else tr("这天还没有记录。","Sin registros ese día.")
-    saved = ctx.get("saved")
-    if saved:
-        mood, said = ("cheer" if saved["kind"] == "exercise" else "eat"), tr("汪！", "¡Guau! ") + ui.saved_text(saved, tr)
-    img = "doudou_" + mood
-    st.html(f'''<div style="display:flex;align-items:center;gap:6px;min-height:220px">
-      <div style="width:min(40vw,180px);flex:none;display:flex;flex-direction:column;align-items:center">
-        <img class="{"anim-jump" if saved else "anim-bob"}" src="app/static/doudou/{img}.svg" alt="" style="width:100%;height:auto;aspect-ratio:1">
-        <div style="width:110px;height:12px;border-radius:999px;background:#C9A57A;opacity:.28;margin-top:-10px"></div></div>
-      <div style="flex:1;display:flex;flex-direction:column;gap:12px">
-        <div style="background:var(--card);border-radius:18px 18px 18px 4px;padding:12px 14px;font-size:.98rem;line-height:1.5;font-weight:600">{said}</div>
-        <div style="display:flex;gap:10px;align-items:center">
-          <div class="anim-ring" style="width:56px;height:56px;border-radius:50%;background:conic-gradient({T["main"]} {pct * 360:.0f}deg,#EFE2CE 0deg);display:flex;align-items:center;justify-content:center">
-            <div class="num" style="width:42px;height:42px;border-radius:50%;background:#FBF7F1;display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:700">{pct * 100:.0f}%</div></div>
-          <div style="font-size:.8rem;color:var(--muted)">{(tr("已超出","Exceso") if rem < 0 else tr("剩余额度","Disponibles"))}<br><b class="num" style="font-size:1.15rem;color:var(--ink)">{abs(rem):,.0f} kcal</b></div></div></div></div>
-    <div class="hcard" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;padding:12px">
-      <div><b class="num">{d["target"]:,.0f}</b><br><small class="muted">{tr("预算", "Meta")}</small></div>
-      <div><b class="num">{d["consumed"]:,.0f}</b><br><small class="muted">{tr("已吃", "Comido")}</small></div>
-      <div><b class="num">+{d["credited"]:.0f}</b><br><small class="muted">{tr("运动计入", "Ejercicio")}</small></div></div>''')
+    tr, rem = ctx["tr"], d["remaining"]
+    said = tr("汪！今天第一顿吃什么？", "¡Guau! ¿Qué comemos primero?") if not d["consumed"] else tr(f"汪！碗里还有 {max(rem, 0):.0f} kcal", f"¡Guau! Quedan {max(rem, 0):.0f} kcal")
+    who, line = buddy(ctx, d, 232, said)
+    level = 0 if rem <= 0 else max(1, min(4, round(rem / max(d["target"] + d["credited"], 1) * 4)))
+    st.html(world.yard(tr, d, who, line, level) + (f'<div class="platecap">{exercise_line(tr, d)}</div>' if d["burned"] else ""))
 
 
 def m_diary(ctx, d):
@@ -302,16 +287,8 @@ def m_diary(ctx, d):
         elif i:
             break
     wd = ui.WEEKDAYS
-    dots = "".join(f'<div style="display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.7rem;color:var(--muted)">'
-                   f'<span style="width:28px;height:28px;border-radius:50%;background:{T["main"] if x.isoformat() in logged else "#F6E3C3"}"></span>{wd[x.weekday()][0]}</div>'
-                   for x in days)
-    line = (tr("今天早餐吃得很好，豆豆也想要一口。", "Buen desayuno hoy; Dodo también quiere un poquito.") if d["by_meal"]["breakfast"]
-            else tr("豆豆在等你的第一顿饭。", "Dodo espera tu primera comida."))
-    if ctx["day"] != ctx["today"].isoformat():
-        line = tr("圆点标出近七天有记录的日期。","Los puntos indican los días con registros de la última semana.")
-    st.html(f'''<div class="hcard"><div class="ht"><b>{tr("豆豆心情日记", "Diario de Dodo")}</b><span>{tr(f"连续 {streak} 天", f"{streak} días seguidos")}</span></div>
-      <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px">{dots}</div>
-      <div style="margin-top:10px;font-size:.9rem;color:var(--ink)">“{line}”</div></div>''')
+    paws = "".join(f'<div><i class="paw" style="background:{T["main"] if x.isoformat() in logged else "#E3CFAF"}"></i>{tr(*wd[x.weekday()])}</div>' for x in days)
+    st.html(f'''<div class="hcard"><div class="ht"><b>{tr("这周的小脚印", "Huellitas de la semana")}</b><span>{tr(f"连续 {streak} 天", f"{streak} días seguidos")}</span></div><div class="paws">{paws}</div></div>''')
 
 
 def m_weight(ctx, d):
@@ -401,9 +378,51 @@ def m_next(ctx, d):
 
 
 # modules shown in full for a theme; the rest fold away
-OPEN = {"power": ("permeal",), "balance": ("variety",)}
-MODULES = dict(ring=m_ring, protein=m_protein, permeal=m_permeal, sources=m_sources, plate=m_plate, variety=m_variety,
+OPEN = {"power": ("sets",), "balance": ("variety",), "dog": ("diary",)}
+MODULES = dict(ring=m_ring, protein=m_protein, sets=m_sets, permeal=m_permeal, sources=m_sources, plate=m_plate, variety=m_variety,
                checks=m_checks, doudou=m_doudou, diary=m_diary, weight=m_weight, meals=m_meals, next=m_next)
+
+
+def food_art(key):
+    """Picture for a database food, or None. A near miss (an apple for a banana) would be wrong, so those get a letter."""
+    words = set(key.split("_"))
+    if words & {"salmon", "tuna", "hake"}:
+        return "fish"
+    return next((n for n in ("rice", "bread", "egg", "chicken", "broccoli", "carrot", "apple", "milk", "tomato", "potato") if n in words and not words & {"sweet", "soy", "coconut", "powder", "noodles", "flour", "chips", "crumbs", "glutinous"}), None)
+
+
+def reached(ctx, d, checks):
+    """Has this day met what its world is about?"""
+    theme = ctx["th_key"]
+    if theme == "power":
+        return d["p"] >= (ctx["macros"]["protein"] or 1)
+    if theme == "balance":
+        return all(g in d["groups"] for g in N.PLATE)
+    if theme == "nourish":
+        return all(habits(ctx, d, checks)) and (water_ml(checks) or 0) >= GOAL_ML
+    total = d["target"] + d["credited"]
+    return d["remaining"] >= 0 and d["consumed"] >= .9 * total
+
+
+def just_reached(ctx, d, checks):
+    """True when today's goal was open the last time home was shown and is met now. At most once a day, wherever the entry was made."""
+    if ctx["day"] != ctx["today"].isoformat():
+        return False
+    key, now = f"goal_{ctx['day']}_{ctx['th_key']}", reached(ctx, d, checks)
+    before = st.session_state.get(key)
+    if before != "done":
+        st.session_state[key] = "done" if now else "open"
+    return now and before == "open"
+
+
+def show_moment(ctx, d):
+    tr, theme = ctx["tr"], ctx["th_key"]
+    title, sub = {"power": (tr("今天的组数完成！", "¡Series completas!"), tr(f"蛋白质 {d['p']:.0f} g 达标", f"Proteína: {d['p']:.0f} g")),
+                  "balance": (tr("餐盘集齐了！", "¡Plato completo!"), tr("主食、蛋白质、奶、蔬菜、水果都有了", "Hoy comiste de los cinco grupos")),
+                  "nourish": (tr("四扇窗都亮了！", "¡Cuatro ventanas encendidas!"), tr("今天吃得真好", "Hoy comiste muy bien"))}.get(
+        theme, (tr("今天刚刚好！", "¡Justo lo necesario!"), tr(f"吃了 {d['consumed']:,.0f} kcal，正合适", f"{d['consumed']:,.0f} kcal, ideal")))
+    src = companions.pose(companions.chosen(theme, ctx["profile"]), ctx["me"]["role"] == "admin", "cheer")
+    st.html(world.moment(theme, src, title, sub, ctx["day"]))
 
 
 def render(ctx, d):
@@ -416,8 +435,6 @@ def render(ctx, d):
         weight = (pending.result().to_dict() or {}).get("kg")
     ctx["day_checks"] = checks
     water = water_ml(checks)
-    if estimated(checks):
-        st.caption(ctx["tr"]("旧饮水记录按每杯 250 mL 估算，可修改总量。","Registro estimado a 250 mL por vaso. Podés editar el total."))
     theme,tr=ctx["th_key"],ctx["tr"]
     modules=THEMES[theme].get("home") or ["ring","meals","next"]
     options=("next",*(m for m in modules[1:] if m!="next"))
@@ -425,11 +442,19 @@ def render(ctx, d):
     ctx["saved"]=ui.take_saved(day)
     if ctx["saved"]:
         ui.show_top()
+        ctx["fresh"]=st.session_state["play"]=st.session_state.get("play",0)+1    # lets one-time actions play again
     names={"next":("下一餐","Próxima comida"),"meals":("今日明细","Registros"),
-           "permeal":("分餐蛋白质","Proteína por comida"),"sources":("蛋白质来源","Fuentes de proteína"),
+           "sets":("今天的组数","Series de hoy"),"permeal":("分餐蛋白质","Proteína por comida"),"sources":("蛋白质来源","Fuentes de proteína"),
            "weight":("体重变化","Peso"),"diary":("记录天数","Constancia"),"variety":("食材种类","Variedad")}
     visible=ctx["profile"].get("home_"+theme, list(options))
-    MODULES[modules[0]](ctx,d)
+    if theme=="power" and "permeal" in visible and "sets" not in visible:      # layouts saved before the gym
+        visible=["sets" if k=="permeal" else k for k in visible if k!="meals"]
+    with ctx.get("hero_slot") or st.container():
+        MODULES[modules[0]](ctx,d)
+        if just_reached(ctx,d,checks):
+            show_moment(ctx,d)
+    if estimated(checks):
+        st.caption(tr("旧饮水记录按每杯 250 mL 估算，可修改总量。","Registro estimado a 250 mL por vaso. Podés editar el total."))
     def shortcuts():
         quick_log(ctx, dt.date.fromisoformat(day), dict(weight=weight, water=water), water_tile=theme=="nourish")
     ordered = list(dict.fromkeys(k for k in visible if k in options))
