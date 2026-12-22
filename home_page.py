@@ -344,13 +344,12 @@ def m_next(ctx, d):
     if tomorrow:
         head_txt = tr("明早可以吃", "Para mañana en el desayuno")
     else:
-        why = (tr("补足蛋白质", "suma proteína") if ctx["macros"]["protein"] - d["p"] > 30 else tr("热量刚好", "justo para tu meta"))
+        why = evidence.meal_fit(tr, budget, n["kcal"], ctx["macros"]["protein"] - d["p"], n["protein"])
         head_txt = tr(*meal_name) + tr("推荐", " sugerido") + " · " + why
     st.html(f'''<div class="hcard" style="display:flex;gap:12px;align-items:center;padding:12px">{pic}
       <div style="flex:1;min-width:0"><div style="font-size:.78rem;font-weight:600;color:{T["dark"] if not T.get("night") else T["main"]}">{head_txt}</div>
       <div style="font-weight:650;font-size:1rem">{tr(dish["zh"], dish["es"])}</div>
-      <div class="num" style="font-size:.8rem;color:var(--muted)">{n["kcal"]:.0f} kcal · {tr("蛋白质", "proteína")} {n["protein"]:.0f} g</div></div></div>''')
-    evidence.recipe(tr, dish)
+      <div class="num" style="font-size:.8rem;color:var(--muted)">{tr("约", "≈")} {n["kcal"]:.0f} kcal · {tr("蛋白质", "proteína")} {n["protein"]:.0f} g <small style="color:var(--muted)">· USDA SR28</small></div></div></div>''')
     if tomorrow:
         if st.button(tr("看做法", "Ver receta"), key="next_recipe", use_container_width=True):
             ui.go("plan", plan_dish=dish["key"], plan_factor=1.0, plan_meal=meal)

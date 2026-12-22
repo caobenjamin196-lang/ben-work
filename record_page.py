@@ -44,16 +44,11 @@ def default_kind(hour):
 
 def exercise_picker(ctx, d, scope):
     tr, profile = ctx["tr"], ctx["profile"]
-    goal = profile.get("goal")
     labels = {k: tr(zh, es) for k, (zh, es, _) in budgets.ACTIVITIES.items()}
     labels["other"] = tr("其他 / AI 估算", "Otro / IA")
-    st.caption(tr(f"{ctx['day']} · 运动消耗全额记录，App 按当天总量的 {d['share']:.0%} 增加饮食预算。",
-                  f"{ctx['day']} · Regla de la app · Se registra todo el gasto. El {d['share']:.0%} del total diario se suma al presupuesto."))
     if d["burned"]:
-        st.info(tr(f"已记录 {d['burned']:g} kcal · 预算 +{d['credited']} kcal",
-                   f"Gasto registrado {d['burned']:g} kcal · Presupuesto +{d['credited']} kcal"))
-        st.caption(tr(f"剩余 {d['remaining']:.0f} = 原预算 {d['target']} − 已吃 {d['consumed']:.0f} + 运动计入 {d['credited']} kcal",
-                      f"Disponible {d['remaining']:.0f} = base {d['target']} − consumo {d['consumed']:.0f} + ejercicio {d['credited']} kcal"))
+        st.info(tr(f"已消耗 {d['burned']:g} kcal · 预算 +{d['credited']} kcal（计入 {d['share']:.0%}）",
+                   f"Gasto {d['burned']:g} kcal · Presupuesto +{d['credited']} kcal ({d['share']:.0%})"))
     version = str(st.session_state.get("version", 0))
     key = scope + version
     activity = st.pills(tr("选运动", "Actividad"), list(labels), format_func=labels.get, key="activity_"+key)
@@ -67,19 +62,12 @@ def exercise_picker(ctx, d, scope):
     kg = float(profile["weight"])
     estimate = budgets.active_kcal(activity, minutes, kg)
     met = budgets.ACTIVITIES[activity][2]
-    st.caption(tr(f"成人 MET 估算 · {met:g} MET · 可改填手表的活动热量",
-                  f"Estimación MET · {met:g} MET · Podés ingresar las calorías activas de tu reloj"))
-    age = profile.get("age")
-    if age is not None and not 19 <= age <= 59:
-        st.caption(tr("年龄超出成人表的 19–59 岁范围，仅供参考。","Edad fuera del rango de 19–59 años. Valor orientativo."))
     burned = st.number_input(tr("活动消耗（kcal）", "Gasto activo (kcal)"), 0., 50000., estimate,
-                             step=1., key=f"active_{key}_{activity}_{minutes}_{kg}")
-    preview_credit(ctx, d, burned)
-    with st.expander(tr("消耗怎么算？ · 2024 成人活动汇编", "¿Cómo se estima? · Compendio 2024")):
-        evidence.met_details(tr, activity, kg, minutes, met, estimate, age)
-        if burned != estimate:
-            st.caption(tr(f"已改用手动输入的 {burned:g} kcal。", f"Se usa tu valor manual de {burned:g} kcal."))
-        evidence.budget_rule(tr, d)
+                             step=1., key=f"active_{key}_{activity}_{minutes}_{kg}",
+                             help=tr("已扣除静息消耗。也可填手表的活动热量。","Se descuenta el reposo. Podés usar las calorías activas del reloj."))
+    if burned == estimate:
+        evidence.activity_note(tr, activity, kg, met, profile.get("age"))
+    preview_credit(ctx, d, burned, manual=burned != estimate)
     if st.button(tr("确认记下", "Guardar"), key="save_activity_"+key, type="primary", disabled=burned<=0, use_container_width=True):
         item = validate(dict(food=f"{labels[activity]} · {minutes} min", burned=burned), True)
         reliability.save_entry(ctx, dict(item, date=ctx["day"], kind="exercise", created=now_iso(),
@@ -92,11 +80,13 @@ def exercise_picker(ctx, d, scope):
     return True
 
 
-def preview_credit(ctx, d, burned):
+def preview_credit(ctx, d, burned, *, manual=False, ai=False):
     tr = ctx["tr"]
     amount = budgets.added_credit(d["burned"], round(burned, 1), ctx["profile"].get("goal"))
-    st.caption(tr(f"本次 {burned:.1f} kcal → 饮食预算 +{amount} kcal（按日汇总取整）",
-                  f"Actividad {burned:.1f} kcal → presupuesto +{amount} kcal (redondeo diario)"))
+    source = tr("AI 估算", "Estimación IA") if ai else tr("手动输入", "Manual") if manual else ""
+    prefix = f"{source} {burned:g} kcal · " if source else ""
+    st.caption(prefix + tr(f"饮食预算 +{amount} kcal · App 按全天运动消耗的 {d['share']:.0%} 计入",
+                           f"Presupuesto +{amount} kcal · La app suma el {d['share']:.0%} del ejercicio diario"))
 
 
 def render(ctx, d):
@@ -159,23 +149,18 @@ def render(ctx, d):
                         note += " 前一天同餐内容为「"+"、".join(reference)+"」。按用户描述增删替换后，只估算修改后的整餐一次。"
                     estimate(ctx, info+note, photos, ex, scope)
             note = st.session_state.get("std_note")
-            if note and len(note)==4 and note[0] == scope and st.session_state.get("draft", ("",))[0] == scope:
-                with st.expander(tr(f"AI 估份量 · {note[1]}/{note[2]} 项匹配 USDA SR28", f"Porción IA · {note[1]}/{note[2]} con USDA SR28")):
-                    st.caption(tr("按原估算顺序列出，请核对份量。未匹配项由 AI 估算。","Orden de la estimación inicial. Revisá las porciones. La IA estima los ingredientes sin coincidencia."))
-                    evidence.ingredients(tr, note[3])
             draft_key, draft = st.session_state.get("draft", ("", {}))
             if draft_key==scope and ex:
-                preview_credit(ctx, d, draft["burned"])
-                evidence.budget_rule(tr, d)
-                st.caption(tr("以上按 AI 估算预览，修改后按保存值重新计算。","Vista previa de IA. Al guardar se recalcula con el valor confirmado."))
+                preview_credit(ctx, d, draft["burned"], ai=True)
             elif draft_key==scope:
-                st.caption(tr("AI 估算草稿 · 核对可食份量和营养值后再确认。","Estimación de IA · Revisá la porción comestible y los valores antes de guardar."))
+                parts = note[3] if note and len(note)==4 and note[0]==scope else []
+                st.caption(evidence.food_note(tr, parts))
             editor(ctx, "new" + scope + str(st.session_state.get("version", 0)), draft if draft_key == scope else {"food": info}, kind)
 
     if not ex and day == ctx["today"].isoformat():
         with st.expander(tr("不知道吃什么？看看推荐", "¿No sabes qué comer? Sugerencias")):
             recs = nutrition.recommend(th_key, kind, d["remaining"], ctx["macros"]["protein"] - d["p"], dict(protein=d["p"], carbs=d["c"], fat=d["f"]), ctx["zone"])
-            st.caption(tr("根据你今天还剩的额度挑选，营养按 USDA 标准数据计算。", "Según lo que te queda hoy; nutrientes con datos estándar del USDA."))
+            st.caption(tr("按食谱份量估算 · USDA SR28", "Estimación por porción · USDA SR28"))
             for dish in recs:
                 n = dish["n"]
                 c1, c2 = st.columns([4, 1.4], vertical_alignment="center")
@@ -210,10 +195,11 @@ def render(ctx, d):
                 sources = {"met":("按体重和时长估算","Estimado por peso y duración"),"manual":("手动录入或修改","Manual o editado"),"copy":("历史复制","Copia del historial"),
                            "recipe":("食谱库计算","Receta calculada"),"ai":("AI 估算 · 请核对","Estimación IA · Revisar"),
                            "ai_db":("AI 估份量，含数据库匹配 · 请核对","Porción estimada con IA y base de datos · Revisar")}
-                st.caption(tr(*sources.get(origin,("历史记录 · 来源未标注","Historial sin fuente"))))
+                if origin != "met" or not r.get("met_value"):
+                    st.caption(tr(*sources.get(origin,("历史记录 · 来源未标注","Historial sin fuente"))))
                 if origin=="met" and r.get("activity") in evidence.MET and r.get("met_value"):
-                    evidence.met_details(tr, r["activity"], r["met_weight"], r["minutes"], r["met_value"], r["met_estimate"])
-                if r["kind"] == "exercise" and r.get("ai_burned") is not None:
+                    evidence.activity_note(tr, r["activity"], r["met_weight"], r["met_value"])
+                if r["kind"] == "exercise" and r.get("ai_burned") is not None and r["ai_burned"] != r["burned"]:
                     st.caption(tr(f"AI 原估算 {r['ai_burned']:g} · 当前记录 {r['burned']:g} kcal",
                                   f"IA inicial {r['ai_burned']:g} · Registro actual {r['burned']:g} kcal"))
                 editor(ctx, "edit" + doc, r, r["kind"], doc)

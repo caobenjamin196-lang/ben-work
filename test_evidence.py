@@ -19,10 +19,10 @@ class Results(unittest.TestCase):
     @patch("evidence.st")
     def test_activity(self, st):
         self.assertEqual(set(evidence.MET),set(budgets.ACTIVITIES))
-        evidence.met_details(lambda z,e:z,"jog",65,30,7.5,211.2,65)
-        st.warning.assert_called_once()
-        self.assertIn("12020",st.markdown.call_args.args[0])
-        self.assertIn("211.2 kcal",st.write.call_args.args[0])
+        evidence.activity_note(lambda z,e:z,"jog",65,7.5,65)
+        self.assertEqual(st.caption.call_count,2)
+        self.assertIn("7.5 MET",st.caption.call_args_list[0].args[0])
+        self.assertIn("19–59",st.caption.call_args.args[0])
 
     @patch("evidence.st")
     def test_profile(self, st):
@@ -30,7 +30,15 @@ class Results(unittest.TestCase):
         b,t,target,macros=budgets.calculate_metrics(**p)
         p.update(bmr=b,tdee=t,target=target,macros=macros)
         evidence.energy(lambda z,e:e,p)
-        self.assertIn(f"-400 = {target}",st.write.call_args.args[0])
+        self.assertIn("-400 kcal",st.caption.call_args.args[0])
         st.reset_mock()
         evidence.energy(lambda z,e:e,dict(p,target=target+50))
-        st.write.assert_not_called()
+        self.assertNotIn("Mifflin",st.caption.call_args.args[0])
+
+    def test_context(self):
+        zh = lambda z,e:z
+        self.assertNotIn("USDA",evidence.food_note(zh, [(None,1,2)]))
+        self.assertIn("另 1 项", evidence.food_note(zh, [("egg",100,143),(None,1,2)]))
+        self.assertIn("超出",evidence.meal_fit(zh,200,400,30,20))
+        self.assertIn("还差 10 g",evidence.meal_fit(zh,500,400,30,20))
+        self.assertIn("补足",evidence.meal_fit(zh,500,400,20,21))
