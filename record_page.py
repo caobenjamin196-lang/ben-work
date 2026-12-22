@@ -41,6 +41,54 @@ def default_kind(hour):
     return "breakfast" if hour < 10 else "lunch" if hour < 15 else "dinner" if hour < 21 else "snacks"
 
 
+def exercise_picker(ctx, d, scope):
+    tr, profile = ctx["tr"], ctx["profile"]
+    goal = profile.get("goal")
+    labels = {k: tr(zh, es) for k, (zh, es, _) in budgets.ACTIVITIES.items()}
+    labels["other"] = tr("其他 / AI 估算", "Otro / IA")
+    st.caption(tr(f"{ctx['day']} · 运动消耗全额记录，按当天总量的 {d['share']:.0%} 增加饮食预算。",
+                  f"{ctx['day']} · Se registra todo el gasto. El {d['share']:.0%} del total diario se suma al presupuesto."))
+    if d["burned"]:
+        st.info(tr(f"已记录 {d['burned']:g} kcal · 预算 +{d['credited']} kcal",
+                   f"Gasto registrado {d['burned']:g} kcal · Presupuesto +{d['credited']} kcal"))
+        st.caption(tr(f"剩余 {d['remaining']:.0f} = 原预算 {d['target']} − 已吃 {d['consumed']:.0f} + 运动计入 {d['credited']} kcal",
+                      f"Disponible {d['remaining']:.0f} = base {d['target']} − consumo {d['consumed']:.0f} + ejercicio {d['credited']} kcal"))
+    version = str(st.session_state.get("version", 0))
+    key = scope + version
+    activity = st.pills(tr("选运动", "Actividad"), list(labels), format_func=labels.get, key="activity_"+key)
+    if activity is None:
+        if st.session_state.get("draft", ("",))[0] == scope:
+            return False
+        return True
+    if activity == "other":
+        return False
+    minutes = st.slider(tr("时长（分钟）", "Duración (min)"), 1, 180, 30, key="minutes_"+key)
+    kg = float(profile["weight"])
+    estimate = budgets.active_kcal(activity, minutes, kg)
+    st.caption(tr(f"按档案体重 {kg:g} kg 和常见强度估算活动消耗，已扣除静息消耗。可改成手表的活动热量。",
+                  f"Estimación con {kg:g} kg e intensidad típica, sin reposo. Podés usar las calorías activas del reloj."))
+    burned = st.number_input(tr("活动消耗（kcal）", "Gasto activo (kcal)"), 0., 50000., estimate,
+                             step=1., key=f"active_{key}_{activity}_{minutes}_{kg}")
+    preview_credit(ctx, d, burned)
+    if st.button(tr("确认记下", "Guardar"), key="save_activity_"+key, type="primary", disabled=burned<=0, use_container_width=True):
+        item = validate(dict(food=f"{labels[activity]} · {minutes} min", burned=burned), True)
+        reliability.save_entry(ctx, dict(item, date=ctx["day"], kind="exercise", created=now_iso(),
+                                         origin="met" if item["burned"]==estimate else "manual",
+                                         activity=activity, minutes=minutes))
+        st.session_state.pop("draft", None)
+        st.session_state.pop("draft_meta", None)
+        st.session_state.version = int(version)+1
+        st.rerun()
+    return True
+
+
+def preview_credit(ctx, d, burned):
+    tr = ctx["tr"]
+    amount = budgets.added_credit(d["burned"], round(burned, 1), ctx["profile"].get("goal"))
+    st.caption(tr(f"本次 {burned:.1f} kcal → 饮食预算 +{amount} kcal（按日汇总取整）",
+                  f"Actividad {burned:.1f} kcal → presupuesto +{amount} kcal (redondeo diario)"))
+
+
 def render(ctx, d):
     tr, th_key, entries, profile = ctx["tr"], ctx["th_key"], ctx["entries"], ctx["profile"]
     day, cfg, left, limit = ctx["day"], ctx["cfg"], ctx["ai_left"](), ctx["ai_limit"]
@@ -58,55 +106,59 @@ def render(ctx, d):
         import meal_reuse
         meal_reuse.render(ctx,kind,kinds[kind])
     with st.container(border=True, key="card_log"):
-        info = st.text_input(tr("吃了什么（中文或西语都行）", "¿Qué comiste? (español o chino)") if not ex else tr("做了什么运动、多久", "Qué ejercicio y cuánto tiempo"),
-                             key="desc" + scope, max_chars=400)
-        photos = [] if ex else st.file_uploader(tr("拍照识别：最多三张，每张不超过 10 MB", "Fotos: hasta 3, máx. 10 MB cada una"),
-                                                type=["jpg", "jpeg", "png", "webp"], accept_multiple_files=True, key="photo" + scope)
-        if not ex:
-            st.caption(tr("请注明生重或熟重。带骨食物请填去骨可食重量，合餐只填个人份量。照片和份量均需核对。",
-                          "Indicá peso crudo o cocido, solo tu porción comestible sin hueso. Revisá las estimaciones."))
-            with st.expander(tr("可选 · 单份食物称重","Opcional · Peso de una porción")):
-                state = st.radio(tr("称重状态","Estado"),["unknown","raw","cooked"],
-                                 format_func={"unknown":tr("未指定","Sin especificar"),"raw":tr("生重","Crudo"),"cooked":tr("熟重","Cocido")}.get,
-                                 key="state_"+scope,horizontal=True)
-                gross = st.number_input(tr("该份总重 g","Peso total g"),0,3000,0,key="gross_"+scope)
-                waste = st.number_input(tr("已称骨头等不可食部分 g","Parte no comestible g"),0,3000,0,key="waste_"+scope)
-                if gross>waste:
-                    st.caption(tr(f"可食部分 {gross-waste} g · 用于本次 AI 估算",f"Porción comestible {gross-waste} g · Para estimar con IA"))
-        channel = "vision" if photos else "text"
-        vendor = cfg.get(channel, {}).get("provider", tr("未配置", "sin configurar"))
-        st.caption(tr(f"估算会把描述和照片发给 {vendor}；也可以跳过 AI 直接手填。今日 AI 剩余 {left}/{limit} 次。",
-                      f"La estimación envía la descripción y las fotos a {vendor}; también puedes completar a mano. IA hoy: {left}/{limit}."))
-        reference = None if ex else meal_reuse.yesterday_context(info,ctx["rows_all"].values(),day,kind)
-        allow = True
-        if reference:
-            st.text(tr("前一天同餐 · ","Comida del día anterior · ")+" · ".join(reference))
-            allow = st.checkbox(tr("估算时附上以上食物名称和份量","Incluir estos alimentos y porciones en la estimación"),
-                                key="send_"+reliability.fingerprint(scope,reference))
-        elif reference==[]:
-            st.info(tr("前一天没有这餐的记录，请直接描述食物。","No hay registro de esa comida el día anterior. Describí lo que comiste."))
-            allow=False
-        if st.button(tr("AI 估算", "Estimar con IA"), type="primary", disabled=not allow or not cfg.get(channel) or left <= 0 or not (info.strip() or photos), use_container_width=True):
-            if not ex and (gross or waste) and gross<=waste:
-                st.warning(tr("总重必须大于不可食部分。","El peso total debe superar la parte no comestible."))
-            else:
-                note = ""
-                if not ex and (info.strip() or photos):
-                    if state!="unknown":
-                        note += " " + ("生重" if state=="raw" else "熟重")
-                    if gross:
-                        note += f" 此份已去骨可食重量 {budgets.edible(gross,waste)} g，不再扣减。"
-                if reference:
-                    note += " 前一天同餐内容为「"+"、".join(reference)+"」。按用户描述增删替换后，只估算修改后的整餐一次。"
-                estimate(ctx, info+note, photos, ex, scope)
-        note = st.session_state.get("std_note")
-        if note and note[0] == scope and st.session_state.get("draft", ("",))[0] == scope:
-            st.caption(tr(f"{note[1]}/{note[2]} 项配料按 USDA 标准营养数据计算，其余为 AI 估算。可在下方修改。",
-                          f"{note[1]}/{note[2]} ingredientes con datos estándar del USDA; el resto, estimación de la IA."))
-        draft_key, draft = st.session_state.get("draft", ("", {}))
-        if draft_key==scope:
-            st.caption(tr("估算草稿 · 核对可食份量和营养值后再确认。","Estimación · Revisá la porción comestible y los valores antes de guardar."))
-        editor(ctx, "new" + scope + str(st.session_state.get("version", 0)), draft if draft_key == scope else {"food": info}, kind)
+        if not ex or not exercise_picker(ctx, d, scope):
+            info = st.text_input(tr("吃了什么（中文或西语都行）", "¿Qué comiste? (español o chino)") if not ex else tr("做了什么运动、多久", "Qué ejercicio y cuánto tiempo"),
+                                 key="desc" + scope, max_chars=400)
+            photos = [] if ex else st.file_uploader(tr("拍照识别：最多三张，每张不超过 10 MB", "Fotos: hasta 3, máx. 10 MB cada una"),
+                                                    type=["jpg", "jpeg", "png", "webp"], accept_multiple_files=True, key="photo" + scope)
+            if not ex:
+                st.caption(tr("请注明生重或熟重。带骨食物请填去骨可食重量，合餐只填个人份量。照片和份量均需核对。",
+                              "Indicá peso crudo o cocido, solo tu porción comestible sin hueso. Revisá las estimaciones."))
+                with st.expander(tr("可选 · 单份食物称重","Opcional · Peso de una porción")):
+                    state = st.radio(tr("称重状态","Estado"),["unknown","raw","cooked"],
+                                     format_func={"unknown":tr("未指定","Sin especificar"),"raw":tr("生重","Crudo"),"cooked":tr("熟重","Cocido")}.get,
+                                     key="state_"+scope,horizontal=True)
+                    gross = st.number_input(tr("该份总重 g","Peso total g"),0,3000,0,key="gross_"+scope)
+                    waste = st.number_input(tr("已称骨头等不可食部分 g","Parte no comestible g"),0,3000,0,key="waste_"+scope)
+                    if gross>waste:
+                        st.caption(tr(f"可食部分 {gross-waste} g · 用于本次 AI 估算",f"Porción comestible {gross-waste} g · Para estimar con IA"))
+            channel = "vision" if photos else "text"
+            vendor = cfg.get(channel, {}).get("provider", tr("未配置", "sin configurar"))
+            st.caption(tr(f"估算会把描述和照片发给 {vendor}；也可以跳过 AI 直接手填。今日 AI 剩余 {left}/{limit} 次。",
+                          f"La estimación envía la descripción y las fotos a {vendor}; también puedes completar a mano. IA hoy: {left}/{limit}."))
+            reference = None if ex else meal_reuse.yesterday_context(info,ctx["rows_all"].values(),day,kind)
+            allow = True
+            if reference:
+                st.text(tr("前一天同餐 · ","Comida del día anterior · ")+" · ".join(reference))
+                allow = st.checkbox(tr("估算时附上以上食物名称和份量","Incluir estos alimentos y porciones en la estimación"),
+                                    key="send_"+reliability.fingerprint(scope,reference))
+            elif reference==[]:
+                st.info(tr("前一天没有这餐的记录，请直接描述食物。","No hay registro de esa comida el día anterior. Describí lo que comiste."))
+                allow=False
+            if st.button(tr("AI 估算", "Estimar con IA"), type="primary", disabled=not allow or not cfg.get(channel) or left <= 0 or not (info.strip() or photos), use_container_width=True):
+                if not ex and (gross or waste) and gross<=waste:
+                    st.warning(tr("总重必须大于不可食部分。","El peso total debe superar la parte no comestible."))
+                else:
+                    note = ""
+                    if not ex and (info.strip() or photos):
+                        if state!="unknown":
+                            note += " " + ("生重" if state=="raw" else "熟重")
+                        if gross:
+                            note += f" 此份已去骨可食重量 {budgets.edible(gross,waste)} g，不再扣减。"
+                    if reference:
+                        note += " 前一天同餐内容为「"+"、".join(reference)+"」。按用户描述增删替换后，只估算修改后的整餐一次。"
+                    estimate(ctx, info+note, photos, ex, scope)
+            note = st.session_state.get("std_note")
+            if note and note[0] == scope and st.session_state.get("draft", ("",))[0] == scope:
+                st.caption(tr(f"{note[1]}/{note[2]} 项配料按 USDA 标准营养数据计算，其余为 AI 估算。可在下方修改。",
+                              f"{note[1]}/{note[2]} ingredientes con datos estándar del USDA; el resto, estimación de la IA."))
+            draft_key, draft = st.session_state.get("draft", ("", {}))
+            if draft_key==scope and ex:
+                preview_credit(ctx, d, draft["burned"])
+                st.caption(tr("以上按 AI 估算预览，修改后按保存值重新计算。","Vista previa de IA. Al guardar se recalcula con el valor confirmado."))
+            elif draft_key==scope:
+                st.caption(tr("估算草稿 · 核对可食份量和营养值后再确认。","Estimación · Revisá la porción comestible y los valores antes de guardar."))
+            editor(ctx, "new" + scope + str(st.session_state.get("version", 0)), draft if draft_key == scope else {"food": info}, kind)
 
     if not ex and day == ctx["today"].isoformat():
         with st.expander(tr("不知道吃什么？看看推荐", "¿No sabes qué comer? Sugerencias")):
@@ -143,10 +195,13 @@ def render(ctx, d):
         for doc, r in d["rows"].items():
             with st.expander(f'{kinds[r["kind"]]} · {r["food"][:30]} · {r.get("calories", r.get("burned", 0)):.0f} kcal'):
                 origin = r.get("origin") or ("recipe" if str(r.get("source","")).startswith(("plan:","dish:")) else "old")
-                sources = {"manual":("手动录入或修改","Manual o editado"),"copy":("历史复制","Copia del historial"),
+                sources = {"met":("按体重和时长估算","Estimado por peso y duración"),"manual":("手动录入或修改","Manual o editado"),"copy":("历史复制","Copia del historial"),
                            "recipe":("食谱库计算","Receta calculada"),"ai":("AI 估算 · 请核对","Estimación IA · Revisar"),
                            "ai_db":("AI 估份量，含数据库匹配 · 请核对","Porción estimada con IA y base de datos · Revisar")}
                 st.caption(tr(*sources.get(origin,("历史记录 · 来源未标注","Historial sin fuente"))))
+                if r["kind"] == "exercise" and r.get("ai_burned") is not None:
+                    st.caption(tr(f"AI 原估算 {r['ai_burned']:g} · 当前记录 {r['burned']:g} kcal",
+                                  f"IA inicial {r['ai_burned']:g} · Registro actual {r['burned']:g} kcal"))
                 editor(ctx, "edit" + doc, r, r["kind"], doc)
                 if st.checkbox(tr("确认移除这笔记录", "Confirmar eliminación"), key="check" + doc) and st.button(tr("移至回收站", "Mover a la papelera"), key="remove" + doc):
                     entries.document(doc).update({"removed": True})
@@ -182,10 +237,11 @@ def estimate(ctx, info, photos, ex, scope):
         meta = {}
         with ctx["ai_spend"](request):
             if ex:
-                body = f"用户体重 {profile['weight']} kg，{'男' if profile.get('gender') == '男' else '女'}，按此体重估算运动消耗。"
+                body = f"用户体重 {profile['weight']} kg，{'男' if profile.get('gender') == '男' else '女'}，按此体重估算活动热量，扣除静息部分，不要按饮食目标打折或调整。"
                 prompt = "辨认运动。只返回 JSON 对象，字段：food（运动名称，用" + tr("中文", "西班牙语") + "）, burned（消耗千卡，数字）。无法判断返回 {}。" + body + "用户描述：" + info
                 raw = ask(cfg, prompt, images, json_mode=True)
                 result = validate(parse_json(raw), ex)
+                meta["ai_burned"] = result["burned"]
                 st.session_state.std_note = None
             else:
                 prompt = ("辨认中国或乌拉圭常见饮食，拆成配料并估算每样可食部分克数。未给出生熟状态时标明假设。"
@@ -251,6 +307,8 @@ def editor(ctx, key, r, kind, doc=None):
             if doc:
                 previous = ctx["rows_all"].get(doc,{})
                 item["origin"]="manual"
+                if exercise and item["food"] != previous.get("food"):
+                    item.update(activity=None, minutes=None)
                 if item["food"]!=previous.get("food"):
                     item.update(keys=[],groups=[],source="manual")
                 entries.document(doc).update(item)

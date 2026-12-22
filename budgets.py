@@ -43,3 +43,24 @@ def edible(total, discarded):
     if total <= 0 or not 0 <= discarded < total:
         raise ValueError("invalid edible weight")
     return total-discarded
+
+
+# 2024 Adult Compendium of Physical Activities, pacompendium.com.
+# Codes 17200, 12020, 01010, 02054. Subtract resting expenditure.
+ACTIVITIES = {
+    "walk": ("🚶 快走", "🚶 Caminata rápida", 4.8),
+    "jog": ("🏃 慢跑", "🏃 Trote", 7.5),
+    "bike": ("🚲 休闲骑行", "🚲 Bici suave", 4.0),
+    "lift": ("🏋️ 力量训练", "🏋️ Pesas", 3.5),
+}
+
+
+def active_kcal(activity, minutes, kg):
+    if activity not in ACTIVITIES or not 1 <= minutes <= 1440 or not 0 < kg <= 500:
+        raise ValueError("invalid activity, minutes or weight")
+    return round((ACTIVITIES[activity][2] - 1) * kg * minutes / 60, 1)
+
+
+def added_credit(current, extra, goal):
+    return credit([{"kind":"exercise","burned":current+extra}], goal)[2] - credit(
+        [{"kind":"exercise","burned":current}], goal)[2]
