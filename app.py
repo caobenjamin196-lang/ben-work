@@ -33,19 +33,7 @@ else:
         firebase_admin.initialize_app(credentials.Certificate(firebase_config(normalized(st.secrets))))
     db = firestore.client()
     settings = st.secrets
-# ================= 登录 =================
-from login import gate, sign_out, tr, language_picker
-OPT = {"男":"Hombre","女":"Mujer","减脂":"Bajar grasa","营养监测/维持健康":"Mantener / control","增肌":"Ganar músculo",
-       "几乎不运动":"Sedentario","轻度活动":"Actividad ligera","中度活动":"Actividad moderada"}
-me = gate(db, settings)
-uid = me["uid"]
-selected_user = me["email"].split("@")[0]
-from themes import THEMES, USER_THEMES, pick, segment, AUTO
 import nutrition, sys
-import ui
-from me_page import display_name, ACT_LABEL, act_note as _act_note
-def act_note():
-    _act_note(tr)
 def _reload_data_modules():
     """Streamlit Cloud may keep old copies of our own modules after a git pull. Reload all of them, in dependency
     order, whenever any project .py or data file changes."""
@@ -54,7 +42,7 @@ def _reload_data_modules():
     files = list(here.glob("*.py")) + list((here / "data").glob("*.json"))
     sig = tuple(sorted((p.name, p.stat().st_mtime_ns) for p in files))
     if getattr(nutrition, "_DATA_SIG", None) != sig:
-        if hasattr(nutrition, "_DATA_SIG"):
+        if "login" in sys.modules:      # already loaded by an earlier run, possibly from older files
             for name in ("themes", "core", "budgets", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids",
                          "companions", "loader", "ui", "kids_page", "meal_reuse", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
                 if name in sys.modules:
@@ -66,6 +54,19 @@ def _reload_data_modules():
             globals()["nutrition"] = _n
         sys.modules["nutrition"]._DATA_SIG = sig
 _reload_data_modules()
+# ================= 登录 =================
+from login import gate, sign_out, tr, language_picker
+OPT = {"男":"Hombre","女":"Mujer","减脂":"Bajar grasa","营养监测/维持健康":"Mantener / control","增肌":"Ganar músculo",
+       "几乎不运动":"Sedentario","轻度活动":"Actividad ligera","中度活动":"Actividad moderada"}
+me = gate(db, settings)
+uid = me["uid"]
+selected_user = me["email"].split("@")[0]
+from themes import THEMES, USER_THEMES, pick, segment, AUTO
+import nutrition
+import ui
+from me_page import display_name, ACT_LABEL, act_note as _act_note
+def act_note():
+    _act_note(tr)
 from themes import THEMES, USER_THEMES, pick, segment, AUTO
 import ui
 def dish_photos_cached(db):
