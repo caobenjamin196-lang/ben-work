@@ -1,5 +1,6 @@
 """Me page: profile card, grouped list rows, each opening its own sub-view."""
 import streamlit as st
+import evidence
 import companions
 
 import ui
@@ -144,9 +145,10 @@ def s_profile(ctx):
     tr, profile, root = ctx["tr"], ctx["profile"], ctx["root"]
     back(tr, tr("目标与身体数据", "Objetivo y datos"))
     st.html(f'''<div class="hcard" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;gap:6px">
-      <div><b class="num">{profile.get("bmr", 0)}</b><br><small class="muted">{tr("基础代谢", "Basal")}</small></div>
+      <div><b class="num">{profile.get("bmr", 0)}</b><br><small class="muted">{tr("静息消耗", "En reposo")}</small></div>
       <div><b class="num">{profile.get("tdee", 0)}</b><br><small class="muted">{tr("维持热量", "Gasto diario")}</small></div>
       <div><b class="num">{profile.get("target", 0)}</b><br><small class="muted">{tr("每日预算", "Meta")}</small></div></div>''')
+    evidence.energy(tr, profile)
     zone = profile.get("timezone", ZONES[0])
     zones = ZONES + ([zone] if zone not in ZONES else [])
     with st.form("profile_edit"):

@@ -4,6 +4,7 @@ import io
 import sys
 
 import streamlit as st
+import evidence
 import companions
 import reliability
 import budgets
@@ -46,8 +47,8 @@ def exercise_picker(ctx, d, scope):
     goal = profile.get("goal")
     labels = {k: tr(zh, es) for k, (zh, es, _) in budgets.ACTIVITIES.items()}
     labels["other"] = tr("其他 / AI 估算", "Otro / IA")
-    st.caption(tr(f"{ctx['day']} · 运动消耗全额记录，按当天总量的 {d['share']:.0%} 增加饮食预算。",
-                  f"{ctx['day']} · Se registra todo el gasto. El {d['share']:.0%} del total diario se suma al presupuesto."))
+    st.caption(tr(f"{ctx['day']} · 运动消耗全额记录，App 按当天总量的 {d['share']:.0%} 增加饮食预算。",
+                  f"{ctx['day']} · Regla de la app · Se registra todo el gasto. El {d['share']:.0%} del total diario se suma al presupuesto."))
     if d["burned"]:
         st.info(tr(f"已记录 {d['burned']:g} kcal · 预算 +{d['credited']} kcal",
                    f"Gasto registrado {d['burned']:g} kcal · Presupuesto +{d['credited']} kcal"))
@@ -65,16 +66,25 @@ def exercise_picker(ctx, d, scope):
     minutes = st.slider(tr("时长（分钟）", "Duración (min)"), 1, 180, 30, key="minutes_"+key)
     kg = float(profile["weight"])
     estimate = budgets.active_kcal(activity, minutes, kg)
-    st.caption(tr(f"按档案体重 {kg:g} kg 和常见强度估算活动消耗，已扣除静息消耗。可改成手表的活动热量。",
-                  f"Estimación con {kg:g} kg e intensidad típica, sin reposo. Podés usar las calorías activas del reloj."))
+    met = budgets.ACTIVITIES[activity][2]
+    st.caption(tr(f"成人 MET 估算 · {met:g} MET · 可改填手表的活动热量",
+                  f"Estimación MET · {met:g} MET · Podés ingresar las calorías activas de tu reloj"))
+    age = profile.get("age")
+    if age is not None and not 19 <= age <= 59:
+        st.caption(tr("年龄超出成人表的 19–59 岁范围，仅供参考。","Edad fuera del rango de 19–59 años. Valor orientativo."))
     burned = st.number_input(tr("活动消耗（kcal）", "Gasto activo (kcal)"), 0., 50000., estimate,
                              step=1., key=f"active_{key}_{activity}_{minutes}_{kg}")
     preview_credit(ctx, d, burned)
+    with st.expander(tr("消耗怎么算？ · 2024 成人活动汇编", "¿Cómo se estima? · Compendio 2024")):
+        evidence.met_details(tr, activity, kg, minutes, met, estimate, age)
+        if burned != estimate:
+            st.caption(tr(f"已改用手动输入的 {burned:g} kcal。", f"Se usa tu valor manual de {burned:g} kcal."))
+        evidence.budget_rule(tr, d)
     if st.button(tr("确认记下", "Guardar"), key="save_activity_"+key, type="primary", disabled=burned<=0, use_container_width=True):
         item = validate(dict(food=f"{labels[activity]} · {minutes} min", burned=burned), True)
         reliability.save_entry(ctx, dict(item, date=ctx["day"], kind="exercise", created=now_iso(),
                                          origin="met" if item["burned"]==estimate else "manual",
-                                         activity=activity, minutes=minutes))
+                                         activity=activity, minutes=minutes, met_value=met, met_weight=kg, met_estimate=estimate))
         st.session_state.pop("draft", None)
         st.session_state.pop("draft_meta", None)
         st.session_state.version = int(version)+1
@@ -149,15 +159,17 @@ def render(ctx, d):
                         note += " 前一天同餐内容为「"+"、".join(reference)+"」。按用户描述增删替换后，只估算修改后的整餐一次。"
                     estimate(ctx, info+note, photos, ex, scope)
             note = st.session_state.get("std_note")
-            if note and note[0] == scope and st.session_state.get("draft", ("",))[0] == scope:
-                st.caption(tr(f"{note[1]}/{note[2]} 项配料按 USDA 标准营养数据计算，其余为 AI 估算。可在下方修改。",
-                              f"{note[1]}/{note[2]} ingredientes con datos estándar del USDA; el resto, estimación de la IA."))
+            if note and len(note)==4 and note[0] == scope and st.session_state.get("draft", ("",))[0] == scope:
+                with st.expander(tr(f"AI 估份量 · {note[1]}/{note[2]} 项匹配 USDA SR28", f"Porción IA · {note[1]}/{note[2]} con USDA SR28")):
+                    st.caption(tr("按原估算顺序列出，请核对份量。未匹配项由 AI 估算。","Orden de la estimación inicial. Revisá las porciones. La IA estima los ingredientes sin coincidencia."))
+                    evidence.ingredients(tr, note[3])
             draft_key, draft = st.session_state.get("draft", ("", {}))
             if draft_key==scope and ex:
                 preview_credit(ctx, d, draft["burned"])
+                evidence.budget_rule(tr, d)
                 st.caption(tr("以上按 AI 估算预览，修改后按保存值重新计算。","Vista previa de IA. Al guardar se recalcula con el valor confirmado."))
             elif draft_key==scope:
-                st.caption(tr("估算草稿 · 核对可食份量和营养值后再确认。","Estimación · Revisá la porción comestible y los valores antes de guardar."))
+                st.caption(tr("AI 估算草稿 · 核对可食份量和营养值后再确认。","Estimación de IA · Revisá la porción comestible y los valores antes de guardar."))
             editor(ctx, "new" + scope + str(st.session_state.get("version", 0)), draft if draft_key == scope else {"food": info}, kind)
 
     if not ex and day == ctx["today"].isoformat():
@@ -199,6 +211,8 @@ def render(ctx, d):
                            "recipe":("食谱库计算","Receta calculada"),"ai":("AI 估算 · 请核对","Estimación IA · Revisar"),
                            "ai_db":("AI 估份量，含数据库匹配 · 请核对","Porción estimada con IA y base de datos · Revisar")}
                 st.caption(tr(*sources.get(origin,("历史记录 · 来源未标注","Historial sin fuente"))))
+                if origin=="met" and r.get("activity") in evidence.MET and r.get("met_value"):
+                    evidence.met_details(tr, r["activity"], r["met_weight"], r["minutes"], r["met_value"], r["met_estimate"])
                 if r["kind"] == "exercise" and r.get("ai_burned") is not None:
                     st.caption(tr(f"AI 原估算 {r['ai_burned']:g} · 当前记录 {r['burned']:g} kcal",
                                   f"IA inicial {r['ai_burned']:g} · Registro actual {r['burned']:g} kcal"))
@@ -252,14 +266,15 @@ def estimate(ctx, info, photos, ex, scope):
                 raw = ask(cfg, prompt, images, json_mode=True)
                 data = parse_json(raw)
                 try:
-                    result, matched, total_items = nutrition.from_ai(data, lang)
+                    parts = []
+                    result, matched, total_items = nutrition.from_ai(data, lang, breakdown=parts)
                 except ValueError:
                     if "calories" not in data:
                         raise
                     result, matched, total_items = data, 0, 0
                 meta = {k: result[k] for k in ("groups", "keys") if k in result} if total_items else {}
                 result = validate(result, ex)
-                st.session_state.std_note = (scope, matched, total_items) if total_items else None
+                st.session_state.std_note = (scope, matched, total_items, parts) if total_items else None
         meta["origin"] = "ai_db" if meta.get("keys") else "ai"
         meta["original_food"] = result["food"]
         st.session_state.draft = (scope, result)

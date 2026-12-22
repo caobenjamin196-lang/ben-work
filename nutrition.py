@@ -49,7 +49,7 @@ def _num(v, hi):
     return x if math.isfinite(x) and 0 <= x <= hi else None
 
 
-def from_ai(data, lang="zh"):
+def from_ai(data, lang="zh", *, breakdown=None):
     """Turn the AI's ingredient list into a record. Known ingredients use USDA values; others keep the AI's own numbers.
 
     Returns (record, matched_count, item_count). Raises ValueError on unusable input.
@@ -79,6 +79,8 @@ def from_ai(data, lang="zh"):
                 raise ValueError("bad estimate")
             vals = dict(calories=est["kcal"], protein=est["protein"] or 0, carbs=est["carbs"] or 0, fat=est["fat"] or 0)
             label = str(it.get("name") or "?")[:40]
+        if breakdown is not None:
+            breakdown.append((key if key in FOODS else None, g, vals["calories"]))
         for k in total:
             total[k] += vals[k]
         names.append(f"{label} {g:.0f}g")

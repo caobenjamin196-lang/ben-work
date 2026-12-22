@@ -2,6 +2,7 @@
 import datetime as dt
 
 import streamlit as st
+import evidence
 
 from hydration import GOAL_ML, water_ml, estimated
 import nutrition as N
@@ -66,8 +67,8 @@ def m_ring(ctx, d):
                              (("脂肪", "Grasas"), d["f"], mac["fat"], "#8B5CF6")))
     ex = ""
     if d["burned"] > 0:
-        ex = (f'<div class="exn">{ui.icon("run")} ' + tr(f"运动消耗 {d['burned']:.0f} kcal，按 {d['share'] * 100:.0f}% 计入，今日预算 +{d['credited']:.0f}",
-                                                          f"Ejercicio {d['burned']:.0f} kcal: se suma el {d['share'] * 100:.0f}% (+{d['credited']:.0f})") + "</div>")
+        ex = (f'<div class="exn">{ui.icon("run")} ' + tr(f"运动消耗 {d['burned']:.0f} kcal，App 按 {d['share'] * 100:.0f}% 计入，今日预算 +{d['credited']:.0f}",
+                                                          f"Ejercicio {d['burned']:.0f} kcal · la app suma el {d['share'] * 100:.0f}% (+{d['credited']:.0f})") + "</div>")
     st.html(f'''<style>
       .ring {{ display:flex; gap:18px; align-items:center; }}
       .ring .r {{ width:132px; height:132px; border-radius:50%; background:conic-gradient({color} {pct * 360:.1f}deg, #E6EEF0 0deg);
@@ -349,6 +350,7 @@ def m_next(ctx, d):
       <div style="flex:1;min-width:0"><div style="font-size:.78rem;font-weight:600;color:{T["dark"] if not T.get("night") else T["main"]}">{head_txt}</div>
       <div style="font-weight:650;font-size:1rem">{tr(dish["zh"], dish["es"])}</div>
       <div class="num" style="font-size:.8rem;color:var(--muted)">{n["kcal"]:.0f} kcal · {tr("蛋白质", "proteína")} {n["protein"]:.0f} g</div></div></div>''')
+    evidence.recipe(tr, dish)
     if tomorrow:
         if st.button(tr("看做法", "Ver receta"), key="next_recipe", use_container_width=True):
             ui.go("plan", plan_dish=dish["key"], plan_factor=1.0, plan_meal=meal)

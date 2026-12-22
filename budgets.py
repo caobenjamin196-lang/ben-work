@@ -1,21 +1,17 @@
+def activity_factor(activity):
+    return {"几乎不运动": 1.2, "轻度活动": 1.375, "中度活动": 1.55}.get(activity, 1.2)
+
+
+def protein_factor(goal):
+    return {"减脂":1.8, "增肌":2.0}.get(goal, 1.2)
+
+
 def calculate_metrics(gender, weight, height, age, activity, goal):
     bmr = int(10*weight + 6.25*height - 5*age + (5 if gender=="男" else -161))
-    activity_multiplier = {"几乎不运动": 1.2, "轻度活动": 1.375, "中度活动": 1.55}.get(activity, 1.2)
-    tdee = int(bmr * activity_multiplier)
-
-    target = tdee
-    if goal == "减脂": target -= 400
-    elif goal == "增肌": target += 300
-
-    if goal == "减脂":
-        protein = int(weight * 1.8)
-        fat = int(weight * 0.8)
-    elif goal == "增肌":
-        protein = int(weight * 2.0)
-        fat = int(weight * 1.0)
-    else:
-        protein = int(weight * 1.2)
-        fat = int(weight * 1.0)
+    tdee = int(bmr * activity_factor(activity))
+    target = tdee + {"减脂": -400, "增肌": 300}.get(goal, 0)
+    protein = int(weight * protein_factor(goal))
+    fat = int(weight * (0.8 if goal=="减脂" else 1.0))
 
     allocated = protein * 4 + fat * 9
     if allocated >= target or target <= 0:
