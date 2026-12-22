@@ -204,16 +204,26 @@ def week_strip(today, tr, key):
     es = st.session_state.get("lang") == "es"
     opts = [d.isoformat() for d in days]
     lab = {d.isoformat(): f"{WEEKDAYS[d.weekday()][1 if es else 0]}\n{d.day}" for d in days}
-    picked_far = st.session_state.get("far_day")
+    def choose_date():
+        picked = st.session_state.get(key + "_far") or today
+        value = picked.isoformat()
+        st.session_state[key] = value if value in opts else None
+        st.session_state.far_day = None if value in opts else value
+
+    def choose_strip():
+        st.session_state.far_day = None
+        st.session_state[key + "_far"] = None
+
     with st.container(key="weekstrip"):
-        val = st.segmented_control("day", opts, format_func=lab.get, default=opts[-1], key=key, label_visibility="collapsed")
+        val = st.segmented_control("day", opts, format_func=lab.get, default=opts[-1], key=key,
+                                   on_change=choose_strip, label_visibility="collapsed")
     with st.container(key="farday"), st.popover(tr("补录更早的日期", "Fechas anteriores"), use_container_width=False):
-        far = st.date_input(tr("补录哪一天", "Día a completar"), value=None, max_value=today, key=key + "_far")
-        if far:
-            st.session_state.far_day = far.isoformat()
-    if picked_far and picked_far not in opts and (val is None or val == opts[-1]):
-        return dt.date.fromisoformat(picked_far)
-    return dt.date.fromisoformat(val) if val else today
+        st.date_input(tr("补录哪一天", "Día a completar"), value=None, max_value=today,
+                      key=key + "_far", on_change=choose_date)
+    far = st.session_state.get("far_day")
+    if far:
+        st.caption(tr(f"正在补录 {far}", f"Registrando para {far}"))
+    return dt.date.fromisoformat(far or val or opts[-1])
 
 
 def head(title, sub="", avatar=""):
