@@ -48,6 +48,29 @@ class Ahead(unittest.TestCase):
         self.assertTrue(ahead.get(a).late)
 
 
+class RealClient(unittest.TestCase):
+    """The same calls on the real Firestore classes, whose attributes differ from any stand-in."""
+    def test_page_queries_and_batch(self):
+        import datetime as dt
+        from google.auth.credentials import AnonymousCredentials
+        from google.cloud import firestore
+        import reliability
+        db = firestore.Client(project="test", credentials=AnonymousCredentials())
+        root = db.collection("nutrition_v2").document("u")
+        entries, today = root.collection("entries"), dt.date(2026, 12, 22)
+        key, query = reliability.between(entries, "2026-12-16", "2026-12-22")
+        self.assertEqual(key, ("nutrition_v2/u", "2026-12-16", "2026-12-22"))
+        snap = lambda ref: firestore.DocumentSnapshot(ref, {"n": ref.id}, True, None, None, None)
+        refs = [root, root.collection("checks").document("2026-12-22"), db.collection("config").document("access")]
+        ahead.clear()
+        with patch.object(firestore.Client, "get_all", lambda self, r: [snap(x) for x in r]), \
+                patch.object(type(query), "stream", lambda self: iter([snap(entries.document("e1"))])):
+            ahead.want(db, refs, {key: query, "weights": root.collection("weights")})
+            self.assertEqual([ahead.get(r).to_dict()["n"] for r in refs], ["u", "2026-12-22", "access"])
+            for page in ("today", "rec", "trend"):
+                self.assertEqual(list(reliability.read_entries(entries, today, today, page, "dog")), ["e1"])
+
+
 class Photos(unittest.TestCase):
     def jpeg(self, size=(1440, 1080)):
         buf = io.BytesIO()

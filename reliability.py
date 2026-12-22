@@ -75,7 +75,8 @@ def save_entry(ctx, item):
 
 def between(entries, low, high):
     """Entries from day low to day high as (key, query), for ahead.want and ahead.rows."""
-    return (entries.path, low, high), entries.where("date",">=",low).where("date","<=",high)
+    # a real collection reference has no .path, only documents do
+    return (entries.parent.path, low, high), entries.where("date",">=",low).where("date","<=",high)
 
 
 def window(today, page, theme):
