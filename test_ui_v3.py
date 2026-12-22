@@ -29,6 +29,13 @@ class Feedback(unittest.TestCase):
     def test_tint_is_solid_hex(self):
         self.assertEqual(ui.mix("#000000", "#FFFFFF", .5), "#808080")
 
+    def test_page_modules_are_reloaded_after_deploy(self):
+        """A page module missing from the reload list stays stale on Streamlit Cloud after a push."""
+        src = (ROOT.parent / "app.py").read_text(encoding="utf-8")
+        listed = src.split("for name in (", 1)[1].split(")", 1)[0]
+        for name in ("hydration", "evidence", "meal_reuse", "companions", "ui", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
+            self.assertIn(f'"{name}"', listed)
+
     def test_modules_exist_for_open_sections(self):
         for theme, names in H.OPEN.items():
             for n in names:

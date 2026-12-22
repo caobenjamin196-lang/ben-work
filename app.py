@@ -55,8 +55,8 @@ def _reload_data_modules():
     sig = tuple(sorted((p.name, p.stat().st_mtime_ns) for p in files))
     if getattr(nutrition, "_DATA_SIG", None) != sig:
         if hasattr(nutrition, "_DATA_SIG"):
-            for name in ("themes", "core", "budgets", "reliability", "access_review", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids",
-                         "companions", "loader", "ui", "kids_page", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
+            for name in ("themes", "core", "budgets", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids",
+                         "companions", "loader", "ui", "kids_page", "meal_reuse", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
                 if name in sys.modules:
                     try:
                         importlib.reload(sys.modules[name])
