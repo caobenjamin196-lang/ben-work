@@ -107,14 +107,13 @@ def quick_log(ctx, day, values):
     stamp = day.isoformat()
     state = "quick_measure"
     with st.container(border=True, key="card_quick_measure"):
-        st.markdown("**"+tr("快捷记录","Registro rápido")+"**　"+(tr("今天","Hoy") if day==ctx["today"] else stamp))
         with st.container(horizontal=True):
             for field,icon,unit in (("weight","⚖️","kg"),("water","💧","mL")):
                 val = values.get(field)
                 if field=="weight":
-                    title = tr("＋ 记体重","Anotar peso") if val is None else tr("改体重","Editar peso")
+                    title = tr("＋ 记体重","Anotar peso") if val is None else tr("体重","Peso")
                 else:
-                    title = tr("＋ 记饮水","Anotar agua") if val is None else tr("改饮水","Editar agua")
+                    title = tr("＋ 记饮水","Anotar agua") if val is None else tr("饮水","Agua")
                 suffix = "" if val is None else f" · {val:g} {unit}"
                 if st.button(f"{icon} {title}{suffix}",key="quick_"+field,type="primary" if val is None else "secondary",use_container_width=True):
                     choice = (field,stamp)
@@ -190,16 +189,18 @@ def dashboard(ctx, pts):
 
     state = "track_"+theme
     active = st.session_state.get(state,primary[0])
-    st.caption(tr("点指标切换图表 · 卡片显示最近一次记录","Tocá un indicador · Último registro"))
-    cols = st.columns(3)
+    st.caption(tr("最近记录 · 点指标看趋势","Último registro · Tocá para ver la tendencia"))
+    with st.container(key="indicators"):
+        cols = st.columns(3)
     for col,k in zip(cols,primary):
         values = series(k)
         date,v = values[-1] if values else (None,None)
-        stamp = date[5:].replace("-","/") if date else tr("未记录","Sin datos")
+        stamp = tr(date[5:].replace("-","/"),date[8:]+"/"+date[5:7]) if date else tr("未记录","Sin datos")
         if k in ("weight","water"):
-            stamp = tr("手动 · 今天已记","Manual · Hoy") if date==dates[-1] else tr("手动 · 今天未记","Manual · Falta hoy")+(" · "+stamp if date else "")
+            stamp = tr("今天已记","Hoy") if date==dates[-1] else (stamp if date else tr("待记录","Pendiente"))
         else:
-            stamp = (tr("联动","Mixto") if k=="checks" else tr("自动","Auto"))+" · "+stamp
+            if date==dates[-1]:
+                stamp = tr("今日同步","Hoy")
         if col.button(f"{name(k)}  \n**{fmt(k,v)}**  \n{stamp}",type="primary" if k==active else "secondary",
                       key="trend_"+theme+k,disabled=k==active,use_container_width=True):
             st.session_state[state] = k

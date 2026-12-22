@@ -137,7 +137,23 @@ def css(th_key):
     .st-key-weekstrip [data-testid="stElementContainer"], .st-key-weekstrip [data-testid="stButtonGroup"] {{ width: 100% !important; }}
     .st-key-weekstrip [role="radiogroup"] {{ display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; width: 100% !important; max-width: none !important; }}
     .st-key-weekstrip [role="radiogroup"] button {{ width: 100% !important; min-width: 0 !important; }}
-    .st-key-farday {{ align-items: flex-end !important; margin-top: -6px; }}
+    .st-key-farday {{ margin-block: -10px -8px; }}
+    .st-key-farday .st-key-sync_data button {{ min-height: 38px !important; padding: 0 .25rem !important; }}
+    .st-key-farday .st-key-sync_data button p {{ font-size:.82rem !important; color:var(--muted) !important; }}
+    .st-key-farday [data-testid="stPopover"] button {{ height:38px; }}
+    .st-key-card_quick_measure {{ padding: .4rem !important; border-radius: 18px !important; }}
+    .st-key-quick_weight button, .st-key-quick_water button {{ padding: .45rem .35rem !important; min-height:44px; }}
+    .st-key-quick_weight button p, .st-key-quick_water button p {{ font-size: .88rem !important; }}
+    .st-key-indicators [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap !important; gap:6px; }}
+    .st-key-indicators [data-testid="stColumn"] {{ min-width:0 !important; flex:1 1 0 !important; }}
+    .st-key-indicators .stButton button {{ width:100%; padding: .5rem .12rem !important; min-height: 90px; }}
+    .st-key-indicators .stButton button p {{ font-size:.79rem !important; line-height:1.45; overflow-wrap:anywhere; }}
+    .st-key-indicators .stButton button strong {{ font-size:.94rem !important; }}
+    .st-key-indicators .stButton button:disabled {{ opacity:1 !important; filter:none !important; cursor:default; }}
+    @media (max-width: 600px) {{
+        .st-key-card_log [data-testid="stForm"] [data-testid="stHorizontalBlock"] {{ gap:8px !important; flex-wrap:wrap !important; }}
+        .st-key-card_log [data-testid="stForm"] [data-testid="stColumn"] {{ min-width:0 !important; flex:1 1 46% !important; }}
+    }}
     .st-key-farday [data-testid="stPopover"] button {{ border: none !important; background: transparent !important; padding: 0 .2rem !important; min-height: 0 !important; }}
     .st-key-farday [data-testid="stPopover"] button p {{ font-size: .8rem !important; color: var(--muted) !important; font-weight: 500 !important; }}
     .st-key-weekstrip [role="radiogroup"] button {{ border: none !important; border-radius: 14px !important; background: transparent !important;
@@ -232,12 +248,12 @@ def week_strip(today, tr, key):
     with st.container(key="weekstrip"):
         val = st.segmented_control("day", opts, format_func=lab.get, default=opts[-1], key=key,
                                    on_change=choose_strip, label_visibility="collapsed")
-    with st.container(key="farday"), st.popover(tr("补录更早的日期", "Fechas anteriores"), use_container_width=False):
-        st.date_input(tr("补录哪一天", "Día a completar"), value=None, max_value=today,
-                      key=key + "_far", on_change=choose_date)
+    with st.container(key="farday", horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+        refresh_control(tr)
+        with st.popover(tr("选其他日期", "Otra fecha"), use_container_width=False):
+            st.date_input(tr("补录哪一天", "Día a completar"), value=None, max_value=today,
+                          key=key + "_far", on_change=choose_date)
     far = st.session_state.get("far_day")
-    if far:
-        st.caption(tr(f"正在补录 {far}", f"Registrando para {far}"))
     return dt.date.fromisoformat(far or val or opts[-1])
 
 

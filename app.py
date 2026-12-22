@@ -330,7 +330,8 @@ def admin_panel():
 # ================= 导航 =================
 ui.follow_today(st.session_state, today_date.isoformat())
 page = ui.nav(tr)
-ui.refresh_control(tr)
+if page not in ("today","rec"):
+    ui.refresh_control(tr)
 import zoneinfo
 hour = business_now.hour
 ctx = dict(db=db, root=root, entries=entries, weights=weights, profile=profile, me=me, tr=tr, th_key=th_key, T=TH,
@@ -352,15 +353,19 @@ if page=="me":
 import home_page
 day_key="daysel"
 if page in ("today","rec"):
-    if page=="today":
-        greet=ui.greeting(tr, hour)
-        avatar=companions.image(companions.chosen(th_key,profile),is_admin,tr)
-        wd=ui.WEEKDAYS[today_date.weekday()]
-        sub=tr(f"{today_date.month}月{today_date.day}日 · 周{wd[0]}", f"{today_date.day}/{today_date.month}")
-        nickname=display_name(profile,me["email"])
-        title=tr(f"{nickname}，今天练什么？", f"{nickname}, ¿qué entrenas hoy?") if th_key=="power" else tr(f"{greet}，{nickname}",f"{greet}, {nickname}")
-        st.html(ui.head(title, sub, avatar))
+    heading = st.empty()
     chosen=ui.week_strip(today_date, tr, day_key)
+    avatar=companions.image(companions.chosen(th_key,profile),is_admin,tr)
+    wd=ui.WEEKDAYS[chosen.weekday()]
+    sub=tr(f"{chosen.month}月{chosen.day}日 · 周{wd[0]}", f"{chosen.day}/{chosen.month} · {wd[1]}")
+    if page=="rec":
+        title=tr("记一笔","Registrar") if chosen==today_date else tr("补录","Registro anterior")
+    elif chosen!=today_date:
+        title=tr("饮食回顾","Resumen del día")
+    else:
+        nickname=display_name(profile,me["email"])
+        title=tr(f"{ui.greeting(tr,hour)}，{nickname}",f"{ui.greeting(tr,hour)}, {nickname}")
+    heading.html(ui.head(title, sub, avatar))
 else:
     chosen=today_date
 day=chosen.isoformat()
