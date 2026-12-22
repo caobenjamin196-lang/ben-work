@@ -14,6 +14,7 @@ import hashlib
 from PIL import Image
 
 import loader
+import stage
 import meal_reuse
 import nutrition
 import ui
@@ -316,7 +317,6 @@ def render(ctx, d):
 
 def estimate(ctx, info, photos, ex, scope):
     tr, cfg, profile, th_key = ctx["tr"], ctx["cfg"], ctx["profile"], ctx["th_key"]
-    loading = st.empty()
     raw = ""
     try:
         if not (info.strip() or photos) or len(photos) > 3:
@@ -324,8 +324,7 @@ def estimate(ctx, info, photos, ex, scope):
         steps = [tr("识别运动", "Reconociendo la actividad"), tr("按你的体重估算", "Calculando según tu peso"), tr("整理结果", "Preparando el resultado")] if ex else \
             ([tr("看照片", "Mirando la foto")] if photos else []) + [tr("识别食物", "Reconociendo alimentos"), tr("拆分配料和克数", "Separando ingredientes y gramos"),
                                                                tr("查 USDA 标准营养库", "Consultando la base del USDA"), tr("计算热量和营养", "Calculando energía y nutrientes")]
-        with loading:
-            st.html(loader.html(th_key, steps, admin=ctx["me"]["role"]=="admin", profile=profile))
+        stage.busy(loader.html(th_key, steps, admin=ctx["me"]["role"]=="admin", profile=profile, lang=st.session_state.get("lang", "zh")))
         images = list(photos)
         request = reliability.fingerprint("estimate",scope,info.strip(),[hashlib.sha256(b).hexdigest() for b in images])
         lang = st.session_state.get("lang", "zh")
@@ -366,7 +365,7 @@ def estimate(ctx, info, photos, ex, scope):
     except Exception as e:
         if type(e).__name__ in ("RerunException", "StopException"):
             raise
-        loading.empty()
+        stage.idle()
         from urllib.error import HTTPError
         print(f"AI estimate failed: {type(e).__name__}", file=sys.stderr, flush=True)
         if isinstance(e,reliability.Repeated):

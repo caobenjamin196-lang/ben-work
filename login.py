@@ -1,6 +1,7 @@
 """Bilingual login gate. Returns the signed-in account or stops the script."""
 import streamlit as st
 import browser
+import stage
 from auth import (check_verified, clean_email, AuthError, SESSION_DAYS, MIN_PASSWORD, end_session, new_session,
                   reset_password, resend_verification, resume, role, sign_in, sign_up)
 
@@ -123,15 +124,12 @@ def verification_panel(key, sessions, locale):
 
 
 def opening():
-    """Shown for a moment while the browser hands over what it remembers."""
-    st.html('''<style>.stApp{background:#C9F0E6 url(app/static/art/scene_light.svg) center bottom/auto 380px repeat-x!important}
-      [data-testid="stHeader"]{background:transparent!important}.opening{display:flex;flex-direction:column;align-items:center;padding-top:24vh;font-weight:700;color:#0B5C41}
-      .opening img{width:150px;height:150px}.st-key-skip_opening{opacity:0;animation:late .3s 5s forwards;align-items:center}@keyframes late{to{opacity:1}}</style>
-      <div class="opening"><img src="app/static/art/light_wave.svg" alt=""><span>饮食日记 · Diario de comidas</span></div>''')
+    """The browser is handing over what it remembers; the curtain (stage.py) stays until the next run."""
     with st.container(key="skip_opening"):
-        if st.button("直接登录 · Entrar", key="skip_opening_button"):
+        if st.button("直接登录 · Entrar", key="skip_opening_button"):      # only shows if that takes unusually long
             st.session_state.memory = {}
             st.rerun()
+    stage.hold()
     st.stop()
 
 
@@ -251,6 +249,7 @@ def gate(db, settings):
                 st.success(tr("如果该邮箱已注册，你会收到重置密码的邮件。", "Si el correo está registrado, recibirás un enlace para cambiar la contraseña."))
             except AuthError as e:
                 explain(e)
+    stage.done()
     st.stop()
 
 

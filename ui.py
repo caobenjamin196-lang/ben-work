@@ -173,6 +173,11 @@ def css(th_key):
     [data-testid="stAlertContainer"], [data-testid="stAlert"] > div {{ background: #26245A !important; color: {p['ink']} !important; }}
     [data-testid="stPopoverBody"] {{ background: {p['card']} !important; border: 1px solid #3B3870 !important; }}
     details[data-testid="stExpander"] summary:hover, [data-testid="stExpander"] summary:hover {{ background: transparent !important; }}
+    [data-testid="stDateInputCalendar"] * {{ color: {p['ink']} !important; }} [data-testid="stDateInputCalendar"] [aria-disabled="true"] {{ opacity: .38; }}
+    [data-testid="stMultiSelect"] button svg, [data-testid="stMultiSelect"] button {{ color: {p['ink']} !important; }}
+    [data-testid="stPopoverBody"] :is(label, label p, p) {{ color: {p['ink']}; }}
+    [data-testid="stDateInputField"], [data-testid="stMultiSelect"] [role="group"]:has(> [data-testid="stMultiSelectTagsContainer"]) {{ background: {p['field']} !important; border-color: #3B3870 !important; }}
+    [data-testid="stDateInputField"] :is([role="spinbutton"], span, button) {{ color: {p['ink']} !important; }} [data-testid="stMultiSelect"] input {{ color: {p['ink']} !important; }}
     [data-testid="stCheckbox"] label > div:nth-of-type(1) {{ outline: 1px solid #85858F; }}
     """ if night else ""
     return f"""<style>
@@ -535,6 +540,15 @@ def css(th_key):
     @keyframes moment {{ 0% {{ opacity: 0; }} 8%, 88% {{ opacity: 1; visibility: visible; }} 100% {{ opacity: 0; visibility: hidden; }} }} @keyframes spin {{ to {{ transform: rotate(360deg); }} }}
     .kidname {{ left: 14px; top: 0; }} .kidname b {{ display: block; font-size: 1.5rem; font-weight: 800; color: {T['dark']}; }} .kidname span {{ font-size: .88rem; font-weight: 600; color: {T['dark']}; }}
     .st-key-kid_back {{ position: relative; z-index: 3; }}
+    /* menus open outside the page, on the app's base color: give them the card color of this world */
+    :is([data-testid="stPopoverBody"], [data-testid$="VirtualDropdown"], [data-rac][data-trigger], [data-testid="stDateInputCalendar"], [data-testid="stTooltipContent"]) {{ background-color: {p['card']} !important; color: {p['ink']} !important; }}
+    [role="listbox"] [role="option"] {{ color: {p['ink']} !important; }} [role="listbox"] [role="option"]:is([aria-selected="true"], [data-focused], [data-hovered]) {{ background-color: {mix(T['main'], p['card'], .18)} !important; }}
+    [data-rac][data-trigger] :is([role="grid"], [role="gridcell"], th, td, button, h2, span, p) {{ color: {p['ink']}; }}
+    /* a thin moving line at the top when a tap takes longer than a moment */
+    .stApp::after {{ content: ""; position: fixed; left: 0; top: 0; width: 38%; height: 4px; border-radius: 4px; z-index: 1200; pointer-events: none; opacity: 0;
+        background: linear-gradient(90deg, transparent, {solid}); }}
+    .stApp[data-test-script-state="running"]:not(:has(.think))::after {{ animation: slide 1.1s .6s ease-in-out infinite; }}
+    @keyframes slide {{ 0% {{ transform: translateX(-100%); opacity: 1; }} 100% {{ transform: translateX(270%); opacity: 1; }} }}
     /* the next meal's button: always in view, then docks under its dish */
     [data-testid="stLayoutWrapper"]:has(> .st-key-nextlog) {{ position: sticky; bottom: 10px; z-index: 30; }}
     .st-key-nextlog button {{ box-shadow: inset 0 -5px 0 {mix('#000000', solid, .28)}, 0 8px 22px rgba(15, 23, 42, .22) !important; min-height: 54px !important; }}

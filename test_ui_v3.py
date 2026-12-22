@@ -71,6 +71,32 @@ class Feedback(unittest.TestCase):
         self.assertEqual(visit([800, 650], [800, 650, 20]), [False, False])      # already met when the app opened
         self.assertEqual(visit([800], [800, 900]), [False, False])               # over the budget is not a goal
 
+    def test_covers_always_leave(self):
+        """Every cover goes when the page is done, on an error, when the run stops early, and after a time limit; and never plays twice."""
+        import stage
+        for html, name in ((stage.curtain("t1"), "curtain"), (stage.veil("t1", "power", "art/power_train.svg"), "veil")):
+            self.assertIn(f":has(.done-t1) .{name}", html)
+            self.assertIn(f'[data-testid="stException"]) .{name}', html)
+            self.assertIn(f'"notRunning"]:not(:has(.hold-t1,.done-t1)) .{name}', html)
+            self.assertRegex(html, r"\.%s\{[^}]*s 1[25]s forwards" % name)
+            self.assertIn("pointer-events:none", html)
+            self.assertNotIn("VAR", html)
+            self.assertEqual(html.count("{"), html.count("}"))
+
+    def test_cover_only_for_a_new_page(self):
+        import stage
+        from unittest.mock import MagicMock, patch
+        class State(dict):
+            pass
+        ss = State(account={}, nav="today")
+        with patch.object(stage, "st", MagicMock(session_state=ss)):
+            stage.begin(); first = ss["_stage"]; self.assertIn('class="curtain"', first[1]); stage.done()
+            stage.begin(); self.assertIs(ss["_stage"], first)              # a tap on the same page
+            ss["nav"] = "plan"; stage.begin(); second = ss["_stage"]; self.assertIn('class="veil"', second[1])
+            stage.begin(); self.assertIs(ss["_stage"], second); stage.done()   # the page ran again while building
+            ss["nav"] = "me"; stage.begin(); stage.done(); third = ss["_stage"]
+            ss["me_sub"] = "kids"; stage.begin(); self.assertIsNot(ss["_stage"], third)
+
     def test_saved_text(self):
         self.assertEqual(ui.saved_text(dict(kind="dinner", calories=539), ZH), "已记入晚餐 · +539 kcal")
         self.assertEqual(ui.saved_text(dict(kind="exercise", burned=260), ZH), "已记下运动 · 260 kcal")
@@ -83,7 +109,7 @@ class Feedback(unittest.TestCase):
         src = (ROOT.parent / "app.py").read_text(encoding="utf-8")
         self.assertLess(src.index("\n_reload_data_modules()"), src.index("from login import"), "the sign-in page must be fresh too")
         listed = src.split("for name in (", 1)[1].split(")", 1)[0]
-        for name in ("hydration", "evidence", "meal_reuse", "companions", "ui", "world", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
+        for name in ("hydration", "evidence", "meal_reuse", "companions", "stage", "ui", "world", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
             self.assertIn(f'"{name}"', listed)
 
     def test_plan_puts_the_coming_meal_first(self):

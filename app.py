@@ -44,7 +44,7 @@ def _reload_data_modules():
     if getattr(nutrition, "_DATA_SIG", None) != sig:
         if "login" in sys.modules:      # already loaded by an earlier run, possibly from older files
             for name in ("ahead", "browser", "themes", "core", "budgets", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids",
-                         "companions", "loader", "ui", "world", "kids_page", "meal_reuse", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
+                         "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
                 if name in sys.modules:
                     try:
                         importlib.reload(sys.modules[name])
@@ -54,6 +54,8 @@ def _reload_data_modules():
             globals()["nutrition"] = _n
         sys.modules["nutrition"]._DATA_SIG = sig
 _reload_data_modules()
+import stage
+stage.begin()
 # ================= 登录 =================
 from login import gate, sign_out, tr, language_picker
 OPT = {"男":"Hombre","女":"Mujer","减脂":"Bajar grasa","营养监测/维持健康":"Mantener / control","增肌":"Ganar músculo",
@@ -185,7 +187,7 @@ invited = set((ahead.get(access_doc).to_dict() or {}).get("emails", []))
 import access_review
 access_review.admit(db, me, invited, tr, sign_out, draw_header)
 if st.session_state.get("owner")!=uid:
-    for k in [k for k in st.session_state if k not in ("account","lang","lang_picker","memory")]:
+    for k in [k for k in st.session_state if k not in ("account","lang","lang_picker","memory","_stage","_going","_shown")]:
         del st.session_state[k]
     st.session_state.owner=uid
 # ================= 核心计算公式 =================
@@ -282,6 +284,7 @@ today_date=business_now.date()
 today_str=today_date.isoformat()
 u_goal = u_data.get("goal", "减脂")
 st.session_state["_seen"]=(today_date,th_key)
+st.session_state["_avatar"]=companions.pose(companions.chosen(th_key,profile),is_admin,"train")
 look_ahead(me,today_date,th_key)      # adds only what was not asked for above
 users={selected_user:profile}
 USERS_COLLECTION="users"
@@ -393,10 +396,12 @@ if page=="plan":
     import plan_page
     plan_page.render(root, entries, profile, th_key, tr, ctx["lang"], today_date,
                      dict(cfg=cfg, ask=ask, left=ai_left(), spend=ai_spend), photos=dish_photos_cached(db), admin=is_admin)
+    stage.done()
     st.stop()
 if page=="me":
     import me_page
     me_page.render(ctx)
+    stage.done()
     st.stop()
 
 # today / record / trend share the month of entries
@@ -522,3 +527,4 @@ elif page=="rec":
 else:
     import trends_page
     trends_page.render(ctx)
+stage.done()

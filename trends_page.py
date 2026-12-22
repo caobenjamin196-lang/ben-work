@@ -10,6 +10,7 @@ import reliability
 import budgets
 
 import loader
+import stage
 import ui
 from core import ask, summary
 
@@ -344,18 +345,16 @@ def render(ctx):
         c1, c2 = st.columns(2)
         for col, title, data in ((c1, tr("近 7 天", "7 días"), tot), (c2, tr("本月", "Este mes"), month_tot)):
             if col.button(title, key="review_" + title, disabled=not data or not cfg.get("text") or left <= 0, use_container_width=True):
-                loading = st.empty()
-                with loading:
-                    st.html(loader.html(ctx["th_key"], [tr("汇总记录", "Reuniendo registros"), tr("分析趋势", "Analizando tendencias"), tr("写建议", "Escribiendo sugerencias")], admin=ctx["me"]["role"]=="admin", profile=profile))
+                stage.busy(loader.html(ctx["th_key"], [tr("汇总记录", "Reuniendo registros"), tr("分析趋势", "Analizando tendencias"), tr("写建议", "Escribiendo sugerencias")], admin=ctx["me"]["role"]=="admin", profile=profile, lang=ctx["lang"]))
                 try:
                     with ctx["ai_spend"](reliability.fingerprint("review",data,ctx["lang"])):
                         report = ask(cfg, "仅按已记录的天数总结营养趋势，说明缺失和估算局限，不做诊断。请用" + tr("中文", "西班牙语") + "回答。每日千卡及蛋白质、碳水、脂肪克数：" + json.dumps(data))
                         if not report.strip():
                             raise ValueError("empty")
-                    loading.empty()
+                    stage.idle()
                     st.session_state.review_text = report
                 except Exception:
-                    loading.empty()
+                    stage.idle()
                     st.warning(tr("回顾暂不可用，饮食记录不受影响。", "El resumen no está disponible; tus registros no se ven afectados."))
         if st.session_state.get("review_text"):
             st.markdown(st.session_state.review_text)

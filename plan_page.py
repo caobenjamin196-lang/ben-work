@@ -10,6 +10,7 @@ import budgets
 
 import dish_photos as P
 import loader
+import stage
 import ui
 import nutrition as N
 import weekly as W
@@ -384,10 +385,8 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
                 st.markdown(saved["ai_text"])
             elif ai and ai["cfg"].get("text"):
                 if st.button(tr("AI 详细讲解", "Explicación con IA"), use_container_width=True, disabled=ai["left"] <= 0):
-                    box = st.empty()
-                    with box:
-                        st.html(loader.html(th_key, [tr("读取你的画像", "Leyendo tu perfil"), tr("分析本周搭配", "Analizando el plan"),
-                                                     tr("对照你的需求", "Comparando con tus necesidades"), tr("写讲解", "Escribiendo")],admin=admin,profile=profile))
+                    stage.busy(loader.html(th_key, [tr("读取你的画像", "Leyendo tu perfil"), tr("分析本周搭配", "Analizando el plan"),
+                                                    tr("对照你的需求", "Comparando con tus necesidades"), tr("写讲解", "Escribiendo")], admin=admin, profile=profile, lang=lang))
                     try:
                         week = W.week_stats(days)
                         menu = "; ".join(f'{d["date"]}: ' + ", ".join(W.DISH[m["key"]]["zh"] for m in d["meals"].values()) for d in days)
@@ -405,7 +404,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
                         plan_ref.update({"ai_text": text[:3000]}, option=firestore.LastUpdateOption(snap.update_time))
                         st.rerun()
                     except Exception as e:
-                        box.empty()
+                        stage.idle()
                         print(f"AI plan explanation failed: {type(e).__name__}", flush=True)
                         st.warning(tr("AI 讲解暂时不可用，请稍后再试。", "La explicación con IA no está disponible ahora."))
             st.caption(tr("以上为一般饮食建议，营养数据来自 USDA；有疾病或特殊情况请遵医嘱。",
