@@ -38,7 +38,7 @@ ROW_CSS = """<style>
 
 
 def back(tr, title):
-    if st.button(tr("‹ 返回", "‹ Volver"), key="me_back"):
+    if st.button(tr("返回", "Volver"), key="me_back"):
         st.session_state.me_sub = None
         st.rerun()
     st.html(ui.head(title))
@@ -54,7 +54,7 @@ def display_name(profile, email):
 def edit_name(root, profile, tr):
     if st.session_state.pop("name_saved",False):
         st.success(tr("昵称已更新。","Nombre actualizado."))
-    with st.popover(tr("✎ 修改昵称","✎ Editar nombre"),use_container_width=True):
+    with st.popover(tr("修改昵称","Editar nombre"),use_container_width=True):
         st.caption(tr("仅更改显示名称。留空保存可恢复默认昵称。","Solo cambia tu nombre visible. Dejalo vacío para volver al original."))
         with st.form("nickname_form"):
             value = st.text_input(tr("昵称","Nombre"),value=profile.get("nickname") or "",max_chars=24)
@@ -100,7 +100,7 @@ def render(ctx):
         return SUBS[sub](ctx)
     goal = profile.get("goal", "减脂")
     avatar = companions.image(companions.chosen(ctx["th_key"],profile), me["role"]=="admin", tr, 56)
-    badge = (f'<span style="font-size:.72rem;font-weight:600;color:{T["dark"] if not T.get("night") else T["main"]};background:{T["soft"]};border-radius:999px;padding:2px 8px">'
+    badge = (f'<span style="font-size:.72rem;font-weight:600;color:{T["dark"]};background:{T["soft"]};border-radius:999px;padding:2px 8px">'
              f'{tr(T["zh"], T["es"])}</span>')
     w = profile.get("weight")
     st.html(ui.head(tr("我的", "Perfil")) + f'''<div class="hcard" style="display:flex;flex-direction:column;gap:14px">
@@ -188,8 +188,7 @@ def s_kids(ctx):
         st.session_state.kid_sel = st.session_state.pop("view_next")
     sel = st.session_state.get("kid_sel")
     if sel and (sel == "add" or sel in kid_docs):
-        st.html(ui.css("kids"))
-        if st.button(tr("‹ 返回", "‹ Volver"), key="kid_back"):
+        if st.button(tr("返回", "Volver"), key="kid_back"):
             st.session_state.kid_sel = None
             st.rerun()
         if sel == "add":
@@ -204,7 +203,7 @@ def s_kids(ctx):
             if st.button(kid_docs[k].get("name", "?"), key="kid_" + k, use_container_width=True):
                 st.session_state.kid_sel = k
                 st.rerun()
-        if st.button(tr("＋ 添加孩子", "＋ Añadir niño/a"), key="kid_add", use_container_width=True):
+        if st.button(tr("添加孩子", "Añadir niño/a"), key="kid_add", use_container_width=True):
             st.session_state.kid_sel = "add"
             st.rerun()
 

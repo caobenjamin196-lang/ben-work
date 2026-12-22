@@ -12,7 +12,16 @@ from themes import THEMES
 
 ICON_NAMES = ("home calendar plus trend user camera pen history chevron back info check sun bowl moon apple run target globe "
               "shield download sliders utensils child scale flame dumbbell sparkle logout droplet leaf refresh milk grain fish "
-              "book clock trash").split()
+              "book clock trash cup walk bike heart heart_fill lock undo swap repeat text mail ruler alert").split()
+
+# line icons in front of button labels: Streamlit key prefix -> icon
+BUTTON_ICONS = dict(sync_data="refresh", back_today="undo", quick_weight="scale", quick_water="droplet", quick_editwater="pen",
+                    log_="check", unlog_="undo", planundo="undo", undo="undo", open_="book", swap_="swap", next_recipe="book", next_swap="swap",
+                    lock_="lock", fav_="heart", unfav_="heart_fill", edit_="pen", child_open_="ruler",
+                    me_back="back", kid_back="back", kid_add="plus", dish_back="back", me_profile="target", me_prefs="utensils", me_kids="child",
+                    me_backup="shield", me_lang="globe", me_about="info", me_admin="sliders", me_logout="logout")
+POPOVER_ICONS = dict(daypop="calendar", me_edit="pen")
+REC_MODES = dict(photo="camera", text="text", again="repeat", manual="pen")
 
 NIGHT = dict(bg="#0E0D24", card="#17163A", ink="#F1F5F9", muted="#A5A9C9", line="#2A2860", field="#1C1B3D")
 DAY = dict(bg="#F6F7F9", card="#FFFFFF", ink="#0F172A", muted="#64748B", line="#E2E8F0", field="#FFFFFF")
@@ -65,7 +74,34 @@ def saved_text(item, tr):
 def saved_card(item, src, tr, extra=""):
     show_top()
     st.html(f'''<div class="savedcard" role="status"><img class="anim-jump" src="app/static/{src}" alt="">
-      <div><b>{escape(saved_text(item, tr))}</b><div>{escape(item.get("food", "")[:40])}</div>{f"<div>{escape(extra)}</div>" if extra else ""}</div></div>''')
+      <div><b>{escape(saved_text(item, tr))}</b><div>{escape(plain(item.get("food", ""))[:40])}</div>{f"<div>{escape(extra)}</div>" if extra else ""}</div></div>''')
+
+
+def plain(text):
+    """Older exercise records start with an emoji. Show the words only."""
+    return text.lstrip("🚶🏃🚲🏋️\ufe0f ") or text
+
+
+def _hue(color):
+    """Turn that brings Streamlit's green accent (sliders, toggles, checkboxes) to the theme color."""
+    import colorsys
+    deg = [colorsys.rgb_to_hls(*(int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)))[0] * 360 for c in ("#10B981", color)]
+    return round(deg[1] - deg[0])
+
+
+def _mask(name):
+    return f"-webkit-mask:url(app/static/ui/{name}.svg) center/contain no-repeat;mask:url(app/static/ui/{name}.svg) center/contain no-repeat"
+
+
+def button_icons():
+    base = 'content:"";display:inline-block;flex:none;width:1.15em;height:1.15em;margin-right:.4em;vertical-align:-.2em;background:currentColor;'
+    rules = [f'.stElementContainer[class*=" st-key-{k}"] .stButton button p::before{{{base}{_mask(n)}}}' for k, n in BUTTON_ICONS.items()]
+    rules += [f'[class*="st-key-{k}"] [data-testid="stPopover"] button p::before{{{base}{_mask(n)}}}' for k, n in POPOVER_ICONS.items()]
+    rules += [f'[class*="st-key-activity_"] button:nth-of-type({i}) p::before{{{base}{_mask(n)}}}'
+              for i, n in enumerate(("walk", "run", "bike", "dumbbell", "sparkle"), 1)]
+    for combo in (("photo", "text", "again", "manual"), ("text", "again", "manual"), ("photo", "again", "manual"), ("again", "manual")):
+        rules += [f'.st-key-rm_{"_".join(combo)} [role="radiogroup"] button:nth-of-type({i})::before{{{_mask(REC_MODES[m])}}}' for i, m in enumerate(combo, 1)]
+    return "".join(rules)
 
 
 def icon(name, cls=""):
@@ -93,6 +129,9 @@ def css(th_key):
     pick_txt = "Tomar o elegir foto" if es else "拍照或选照片"
     limit_txt = "Hasta 3 fotos · 10 MB cada una" if es else "最多 3 张 · 每张 10 MB"
     solid = T['main'] if night else T['dark']
+    nav_icons += "".join(
+        f'.st-key-bottomnav [role="radiogroup"] button[aria-checked="true"]:nth-of-type({i})::before{{-webkit-mask-image:url(app/static/ui/{n}_fill.svg)!important;mask-image:url(app/static/ui/{n}_fill.svg)!important}}'
+        for i, n in ((1, "home"), (2, "calendar"), (4, "trend"), (5, "user")))
     night_css = f"""
     .stApp p, .stApp li, .stApp label, .stApp span, .stApp h1, .stApp h2, .stApp h3, .stMarkdown {{ color: {p['ink']}; }}
     details[data-testid="stExpander"], [data-testid="stForm"] {{ background: {p['card']} !important; }}
@@ -112,7 +151,7 @@ def css(th_key):
     [data-testid="stAlertContainer"], [data-testid="stAlert"] > div {{ background: #26245A !important; color: {p['ink']} !important; }}
     [data-testid="stPopoverBody"] {{ background: {p['card']} !important; border: 1px solid #3B3870 !important; }}
     details[data-testid="stExpander"] summary:hover, [data-testid="stExpander"] summary:hover {{ background: transparent !important; }}
-    [data-testid="stCheckbox"] label > div:nth-of-type(1) {{ outline: 1px solid #6C69A8; }}
+    [data-testid="stCheckbox"] label > div:nth-of-type(1) {{ outline: 1px solid #85858F; }}
     """ if night else ""
     return f"""<style>
     :root {{ --brand:{T['main']}; --brand-d:{T['dark']}; --tsoft:{T['soft']}; --ink:{p['ink']}; --muted:{p['muted']};
@@ -256,7 +295,7 @@ def css(th_key):
     .portrait b {{ font-size:.95rem; color:var(--ink); }}
     .portrait .focus {{ margin-top:10px; font-size:.82rem; color:var(--muted); }}
     .portrait .focus span {{ display:inline-block; background:{T['soft']}; color:{T['dark'] if not night else T['main']}; border-radius:999px; padding:2px 10px; margin:3px 4px 0 0; font-weight:600; }}
-    .dishphoto {{ width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:16px; display:block; background:var(--soft); margin-bottom:10px; }}
+    .dishphoto {{ width:100%; aspect-ratio:2.1; object-fit:cover; border-radius:16px; display:block; background:var(--soft); margin-bottom:10px; }}
     .kidhead {{ display:flex; align-items:center; gap:12px; background:var(--card); border-radius:22px; padding:14px 16px; box-shadow:0 6px 24px rgba(15,23,42,.06); }}
     .kidhead img {{ width:52px; height:52px; background:{T['soft']}; border-radius:16px; padding:6px; }}
     .kidhead .kn {{ font-size:1.25rem; font-weight:650; color:{T['dark']}; }}
@@ -273,7 +312,7 @@ def css(th_key):
     .st-key-indicators .stButton button:disabled {{ opacity: 1 !important; filter: none !important; }}
     .stButton > button[data-testid="stBaseButton-primary"]:disabled {{ filter: none !important; }}
     .stButton > button[data-testid="stBaseButton-tertiary"] {{ border: none !important; background: transparent !important; padding: .2rem .3rem !important; min-height: 40px; }}
-    .stButton > button[data-testid="stBaseButton-tertiary"] p {{ font-size: .85rem !important; color: {solid} !important; }}
+    .stButton > button[data-testid="stBaseButton-tertiary"] p {{ font-size: .85rem !important; color: {T['dark']} !important; }}
     [data-testid="stExpander"], [data-testid="stExpander"] > details {{ border: none !important; }}
     [data-testid="stExpander"] > details {{ background: var(--card) !important; border-radius: 16px !important; }}
     [class*="st-key-card"] [data-testid="stExpander"] > details {{ background: var(--soft) !important; box-shadow: none; }}
@@ -288,7 +327,57 @@ def css(th_key):
     [data-testid="stFileUploaderDropzone"] button::before {{ content: ""; width: 20px; height: 20px; background: #fff;
         -webkit-mask: url(app/static/ui/camera.svg) center / contain no-repeat; mask: url(app/static/ui/camera.svg) center / contain no-repeat; }}
     [data-testid="stFileUploaderDropzone"] button::after {{ content: "{pick_txt}"; font-size: .95rem; font-weight: 600; color: #fff; }}
-    @media (pointer: coarse) {{ .st-key-topsync {{ display: none !important; }} }}
+    /* refresh: pull down on phones; on a computer the button sits at the end of the page */
+    :is(.st-key-topsync, .st-key-mesync), [data-testid="stLayoutWrapper"]:has(> :is(.st-key-topsync, .st-key-mesync)) {{ order: 99; align-items: center; }}
+    @media (pointer: coarse) {{ .st-key-topsync, [data-testid="stLayoutWrapper"]:has(> .st-key-topsync) {{ display: none !important; }} }}
+    [class*="st-key-globalcss"], [data-testid="stLayoutWrapper"]:has(> [class*="st-key-globalcss"]) {{ display: none !important; }}
+
+    /* option groups: whole borders, small gaps */
+    [data-testid="stButtonGroup"] [role="radiogroup"], [data-testid="stButtonGroup"] [role="group"] {{ gap: 6px; }}
+    [data-testid="stButtonGroup"] button {{ margin: 0 !important; border: 1px solid var(--line); }}
+    [data-testid="stButtonGroup"] button[aria-checked="false"], [data-testid="stButtonGroup"] button[aria-pressed="false"] {{ border-color: {'#3B3870' if night else '#D5DDE6'} !important; }}
+    /* Streamlit's own accent follows the theme */
+    [data-testid="stSlider"] [role="group"], [data-testid="stCheckbox"] label > div:nth-of-type(1), [data-testid="stRadio"] label > div:nth-of-type(1),
+    [data-testid="stProgress"] > div > div {{ filter: hue-rotate({_hue(T['main'])}deg); }}
+
+    /* page head with the day button */
+    .st-key-dayhead {{ flex-wrap: nowrap !important; align-items: center; }}
+    .st-key-dayhead > .stElementContainer:first-child, .st-key-dayhead > [data-testid="stElementContainer"]:first-child {{ flex: 1 1 auto !important; min-width: 0; }}
+    .st-key-dayhead .phead {{ margin: 0; }}
+    [class*="st-key-daypop"], [data-testid="stLayoutWrapper"]:has(> [class*="st-key-daypop"]), [class*="st-key-daypop"] :is([data-testid="stLayoutWrapper"], [data-testid="stPopover"], [data-testid="stPopover"] > div, [data-testid="stPopover"] button) {{ flex: none !important; width: max-content !important; max-width: none !important; }}
+    [class*="st-key-daypop"] [data-testid="stPopover"] button {{ border-radius: 999px !important; padding: .35rem .85rem !important; min-height: 42px; }}
+    [class*="st-key-daypop"] button p {{ font-size: .88rem !important; white-space: nowrap; }}
+    .st-key-weekstrip {{ min-width: min(330px, 78vw); }}
+    /* meal: plain tabs; way of recording: icon tiles */
+    .st-key-kind [role="radiogroup"] {{ display: flex !important; flex-wrap: nowrap !important; width: 100% !important; max-width: none !important; gap: 0 !important; border-bottom: 1px solid var(--line); }}
+    .st-key-kind, .st-key-kind [data-testid="stButtonGroup"] {{ width: 100% !important; }}
+    .st-key-kind [role="radiogroup"] button {{ flex: 1 1 auto !important; border: none !important; border-radius: 0 !important; background: transparent !important; min-height: 44px; min-width: 0 !important; padding: .3rem .1rem !important; border-bottom: 3px solid transparent !important; }}
+    .st-key-kind [role="radiogroup"] button p {{ font-size: {'1.05rem' if big else '.95rem'} !important; color: var(--muted) !important; font-weight: 500 !important; white-space: nowrap; }}
+    .st-key-kind [role="radiogroup"] button[aria-checked="true"] {{ border-bottom-color: {T['main']} !important; }}
+    .st-key-kind [role="radiogroup"] button[aria-checked="true"] p {{ color: {T['dark']} !important; font-weight: 650 !important; }}
+    @media (max-width: 380px) {{ .st-key-kind [role="radiogroup"] button p {{ font-size: .84rem !important; }} }}
+    .st-key-recmode [role="radiogroup"] button {{ flex-direction: column !important; gap: 5px; min-height: 74px !important; border-radius: 18px !important; background: var(--card) !important; }}
+    .st-key-recmode [role="radiogroup"] button::before {{ content: ""; width: 24px; height: 24px; background: currentColor; }}
+    .st-key-recmode [role="radiogroup"] button[aria-checked="true"] {{ background: {T['soft']} !important; }}
+    /* plan */
+    .st-key-weekjump {{ gap: 4px !important; margin: -6px 0 -4px; }}
+    .st-key-weekjump button {{ padding: .2rem .8rem !important; min-height: 38px; border-radius: 999px !important; border: none !important; background: transparent !important; }}
+    .st-key-weekjump button p {{ font-size: .88rem !important; color: var(--muted) !important; }}
+    .st-key-weekjump button[data-testid="stBaseButton-primary"] {{ background: {T['soft']} !important; }}
+    .st-key-weekjump button[data-testid="stBaseButton-primary"] p {{ color: {T['dark']} !important; }}
+    .daysum {{ color: var(--ink); font-size: .86rem; }} .daysum .r {{ display: flex; justify-content: space-between; gap: 10px; }}
+    .daysum .m {{ height: 7px; border-radius: 9px; background: {mix(T['main'], p['card'], .16)}; margin-top: 6px; overflow: hidden; }} .daysum .m i {{ display: block; height: 100%; border-radius: 9px; background: {T['main']}; }}
+    .nexttag {{ display: inline-block; background: {T['main']}; color: #fff; border-radius: 999px; padding: 1px 9px; font-size: .72rem; font-weight: 650; margin-right: 6px; }}
+    [class*="st-key-donerow_"] {{ flex-wrap: nowrap !important; align-items: center; gap: 6px !important; }}
+    [class*="st-key-donerow_"] > .stElementContainer:first-child, [class*="st-key-donerow_"] > [data-testid="stElementContainer"]:first-child {{ flex: 1 1 auto !important; min-width: 0; }}
+    /* water tile */
+    .st-key-checkrow [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap !important; gap: 12px; align-items: stretch; }}
+    .st-key-checkrow [data-testid="stColumn"] {{ min-width: 0 !important; flex: 1 1 0 !important; }}
+    .st-key-checkrow [data-testid="stColumn"]:first-child :is(.stVerticalBlock, [data-testid="stVerticalBlock"], .stElementContainer, .stHtml) {{ height: 100%; }}
+    .st-key-watertile {{ background: var(--card); border-radius: 22px; padding: 14px 16px !important; gap: 8px !important; border: 2px solid #E7E5E4; height: 100%; }}
+    .st-key-quick_add_water_tile button {{ background: {T['dark']} !important; border: none !important; min-height: 48px; }}
+    .st-key-quick_add_water_tile button p {{ color: #fff !important; font-size: 1.02rem !important; }}
+    .thumb {{ width: 44px; height: 44px; border-radius: 13px; object-fit: cover; flex: none; }}
 
     @property --p {{ syntax: "<angle>"; inherits: true; initial-value: 0deg; }}
     @keyframes ringfill {{ from {{ --p: var(--from); }} }}
@@ -312,7 +401,7 @@ def css(th_key):
     .savedcard {{ display: flex; align-items: center; gap: 12px; background: {mix(T['main'], p['card'], .22 if night else .15)}; border-radius: 20px; padding: 10px 14px; color: var(--ink); font-size: .85rem; line-height: 1.45; }}
     .savedcard img {{ width: 62px; height: 62px; flex: none; }} .savedcard b {{ font-size: 1rem; font-weight: 650; }}
     .dishcard {{ background: var(--card); border-radius: 22px; overflow: hidden; color: var(--ink); box-shadow: 0 6px 24px rgba(15,23,42,{'0' if night else '.06'}); }}
-    .dishcard img {{ width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }}
+    .dishcard img {{ width: 100%; aspect-ratio: 2.1; object-fit: cover; display: block; }}
     .dishcard > div {{ padding: 12px 16px 14px; }}
     .dishcard .k {{ font-size: .8rem; font-weight: 600; color: {solid if not night else T['dark']}; }}
     .dishcard .n {{ font-size: {'1.25rem' if big else '1.12rem'}; font-weight: 650; line-height: 1.35; }}
@@ -320,7 +409,6 @@ def css(th_key):
     .donerow {{ display: flex; align-items: center; gap: 12px; color: var(--ink); }}
     .donerow .t {{ width: 30px; height: 30px; border-radius: 50%; background: {T['main']}; color: #fff; display: flex; align-items: center; justify-content: center; flex: none; }}
     .donerow .f {{ flex: 1; min-width: 0; font-size: .82rem; color: var(--muted); }} .donerow .f b {{ display: block; font-size: .98rem; color: var(--ink); font-weight: 600; }}
-    [class*="st-key-card_plan"] [class*="st-key-edit_"], [class*="st-key-card_plan"] [class*="st-key-unlog_"] {{ margin-top: -12px; margin-left: 38px; }}
     [data-testid="stFileUploaderDropzone"] button {{ width: 100% !important; justify-content: center; }}
     [data-testid="stFileUploaderDropzone"] > span {{ width: 100%; }}
     .st-key-quick_add_water {{ min-width: 0; flex: 0 0 54px !important; }}
@@ -333,12 +421,12 @@ def css(th_key):
     .st-key-me_edit button {{ padding: .5rem .4rem !important; }}
     .st-key-onb_pairs [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap !important; gap: 10px; }}
     .st-key-onb_pairs [data-testid="stColumn"] {{ min-width: 0 !important; flex: 1 1 0 !important; }}
+    [class*="st-key-planacts_"] {{ gap: 8px !important; }}
+    @media (max-width: 380px) {{ [class*="st-key-planacts_"] button p::before {{ display: none !important; }} [class*="st-key-planacts_"] button {{ padding: .4rem .7rem !important; }} }}
     [class*="st-key-planacts_"] button {{ padding: .4rem .9rem !important; min-height: 42px; }}
     .st-key-meal_actions .stButton button {{ padding: .5rem .3rem !important; min-height: 46px; }}
     .st-key-meal_actions .stButton button p {{ font-size: .9rem !important; white-space: nowrap; }}
-    .st-key-quick_weight button p::before, .st-key-quick_water button p::before {{ content: ""; display: inline-block; width: 1.1em; height: 1.1em; margin-right: .35em; vertical-align: -.18em;
-        background: currentColor; -webkit-mask: url(app/static/ui/scale.svg) center / contain no-repeat; mask: url(app/static/ui/scale.svg) center / contain no-repeat; }}
-    .st-key-quick_water button p::before {{ -webkit-mask-image: url(app/static/ui/droplet.svg); mask-image: url(app/static/ui/droplet.svg); }}
+    {button_icons()}
     .st-key-quick_add_water button {{ padding: .45rem .2rem !important; min-height: 44px; background: var(--tsoft) !important; border: none !important; }}
     .st-key-quick_add_water button p {{ font-size: .85rem !important; color: {T['dark']} !important; }}
     .st-key-recmode [role="radiogroup"] {{ display: grid !important; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: 1fr; width: 100% !important; max-width: none !important; gap: 6px; }}
@@ -370,32 +458,47 @@ def go(page, **state):
     st.rerun()
 
 
-def week_strip(today, tr, key):
-    """Seven-day strip ending today; 'earlier' opens a date picker. Returns the chosen date."""
+def day_head(today, tr, key, title):
+    """Page head plus a day button. The week strip and the date picker live inside the button, so they take no room.
+    title: function(chosen date) -> (title, sub). Returns the chosen date."""
     days = [today - dt.timedelta(days=i) for i in range(6, -1, -1)]
     es = st.session_state.get("lang") == "es"
     opts = [d.isoformat() for d in days]
     lab = {d.isoformat(): f"{WEEKDAYS[d.weekday()][1 if es else 0]}\n{d.day}" for d in days}
+
+    def close():
+        st.session_state.day_pop = st.session_state.get("day_pop", 0) + 1     # a new popover starts closed
+
     def choose_date():
         picked = st.session_state.get(key + "_far") or today
         value = picked.isoformat()
         st.session_state[key] = value if value in opts else None
         st.session_state.far_day = None if value in opts else value
+        close()
 
     def choose_strip():
         st.session_state.far_day = None
         st.session_state[key + "_far"] = None
+        close()
 
-    with st.container(key="weekstrip"):
-        val = st.segmented_control("day", opts, format_func=lab.get, default=opts[-1], key=key,
-                                   on_change=choose_strip, label_visibility="collapsed")
-    with st.container(key="farday", horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
-        refresh_control(tr)
-        with st.popover(tr("选其他日期", "Otra fecha"), use_container_width=False):
-            st.date_input(tr("补录哪一天", "Día a completar"), value=None, max_value=today,
-                          key=key + "_far", on_change=choose_date)
+    def back():
+        st.session_state[key] = today.isoformat()
+        choose_strip()
+
     far = st.session_state.get("far_day")
-    return dt.date.fromisoformat(far or val or opts[-1])
+    if st.session_state.get(key) not in opts and not far:
+        st.session_state[key] = opts[-1]
+    chosen = dt.date.fromisoformat(far or st.session_state.get(key) or opts[-1])
+    label = tr("今天", "Hoy") if chosen == today else tr(f"{chosen.month}月{chosen.day}日", f"{chosen.day}/{chosen.month}")
+    with st.container(key="dayhead", horizontal=True, vertical_alignment="center"):
+        st.html(head(*title(chosen)))
+        with st.container(key=f"daypop{st.session_state.get('day_pop', 0)}"), st.popover(label):
+            with st.container(key="weekstrip"):
+                st.segmented_control("day", opts, format_func=lab.get, key=key, on_change=choose_strip, label_visibility="collapsed")
+            st.date_input(tr("补录更早的日期", "Completar otra fecha"), value=None, max_value=today, key=key + "_far", on_change=choose_date)
+    if chosen != today:
+        st.button(tr("回到今天", "Volver a hoy"), key="back_today", type="tertiary", on_click=back)
+    return chosen
 
 
 def head(title, sub="", avatar=""):
@@ -415,7 +518,7 @@ def greeting(tr, hour):
 
 def refresh_control(tr):
     import streamlit as st
-    if st.button(tr("↻ 刷新", "↻ Actualizar"), key="sync_data", type="tertiary",
+    if st.button(tr("刷新", "Actualizar"), key="sync_data", type="tertiary",
                  help=tr("也可在页面顶部下拉刷新","También podés deslizar hacia abajo al inicio")):
         st.toast(tr("正在刷新…","Actualizando…"))
     st.html("""<style>[data-testid="stMain"]{overscroll-behavior-y:contain}</style>

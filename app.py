@@ -136,7 +136,11 @@ def photo_admin(db):
 
 def draw_header(th_key, menu=True):
     """Theme CSS for this run (kept under the old name; the app bar is now part of each page)."""
-    st.markdown(ui.css(th_key), unsafe_allow_html=True)
+    ss = st.session_state
+    if (ss.get("nav_next") or ss.get("nav")) == "me" and ss.get("me_sub") == "kids" and (ss.get("view_next") or ss.get("kid_sel")):
+        th_key = "kids"      # a child's page keeps its own light look, whatever the parent's theme
+    with st.container(key="globalcss"):
+        st.markdown(ui.css(th_key), unsafe_allow_html=True)
 def inject_bg(th_key):
     pass
 is_admin = me["role"] == "admin"
@@ -282,7 +286,7 @@ def admin_panel():
                 st.rerun()
             except AuthError:
                 st.warning(tr("邮箱格式不正确。","El correo no es válido."))
-    st.markdown(tr("**✉️ 收不到验证邮件**","**✉️ No llega el correo de verificación**"))
+    st.markdown(tr("**收不到验证邮件**","**No llega el correo de verificación**"))
     st.caption(tr("对方注册后收不到验证邮件时，确认邮箱确实是本人的，再在这里标记为已验证，对方就能直接登录。",
                   "Si alguien no recibe el correo de verificación, confirma que el correo es suyo y márcalo aquí para que pueda entrar."))
     from login import vouched as _vouched, set_vouched as _set_vouched
@@ -339,9 +343,8 @@ def admin_panel():
 # ================= 导航 =================
 ui.follow_today(st.session_state, today_date.isoformat())
 page = ui.nav(tr)
-if page not in ("today","rec"):
-    with st.container(key="topsync" if page!="me" else "mesync"):
-        ui.refresh_control(tr)
+with st.container(key="topsync" if page!="me" else "mesync"):
+    ui.refresh_control(tr)
 import zoneinfo
 hour = business_now.hour
 ctx = dict(db=db, root=root, entries=entries, weights=weights, profile=profile, me=me, tr=tr, th_key=th_key, T=TH,
@@ -363,19 +366,16 @@ if page=="me":
 import home_page
 day_key="daysel"
 if page in ("today","rec"):
-    heading = st.empty()
-    chosen=ui.week_strip(today_date, tr, day_key)
-    avatar=companions.image(companions.chosen(th_key,profile),is_admin,tr)
-    wd=ui.WEEKDAYS[chosen.weekday()]
-    sub=tr(f"{chosen.month}月{chosen.day}日 · 周{wd[0]}", f"{chosen.day}/{chosen.month} · {wd[1]}")
-    if page=="rec":
-        title=tr("记一笔","Registrar") if chosen==today_date else tr("补录","Registro anterior")
-    elif chosen!=today_date:
-        title=tr("饮食回顾","Resumen del día")
-    else:
+    def day_title(chosen):
+        wd=ui.WEEKDAYS[chosen.weekday()]
+        sub=tr(f"{chosen.month}月{chosen.day}日 · 周{wd[0]}", f"{chosen.day}/{chosen.month} · {wd[1]}")
+        if page=="rec":
+            return (tr("记一笔","Registrar") if chosen==today_date else tr("补录","Registro anterior")), sub
+        if chosen!=today_date:
+            return tr("饮食回顾","Resumen del día"), sub
         nickname=display_name(profile,me["email"])
-        title=tr(f"{ui.greeting(tr,hour)}，{nickname}",f"{ui.greeting(tr,hour)}, {nickname}")
-    heading.html(ui.head(title, sub, avatar if page=="rec" else ""))
+        return tr(f"{ui.greeting(tr,hour)}，{nickname}",f"{ui.greeting(tr,hour)}, {nickname}"), sub
+    chosen=ui.day_head(today_date, tr, day_key, day_title)
 else:
     chosen=today_date
 day=chosen.isoformat()

@@ -44,10 +44,10 @@ def edible(total, discarded):
 # 2024 Adult Compendium of Physical Activities, pacompendium.com.
 # Codes 17200, 12020, 01010, 02054. Subtract resting expenditure.
 ACTIVITIES = {
-    "walk": ("🚶 快走", "🚶 Caminata rápida", 4.8),
-    "jog": ("🏃 慢跑", "🏃 Trote", 7.5),
-    "bike": ("🚲 休闲骑行", "🚲 Bici suave", 4.0),
-    "lift": ("🏋️ 力量训练", "🏋️ Pesas", 3.5),
+    "walk": ("快走", "Caminata rápida", 4.8),
+    "jog": ("慢跑", "Trote", 7.5),
+    "bike": ("休闲骑行", "Bici suave", 4.0),
+    "lift": ("力量训练", "Pesas", 3.5),
 }
 
 

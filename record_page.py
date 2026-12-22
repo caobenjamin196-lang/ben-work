@@ -121,7 +121,7 @@ def render(ctx, d):
         modes["manual"] = tr("手填", "Manual")
         if st.session_state.get("rec_mode") not in modes:
             st.session_state.rec_mode = next((m for m in ("photo", "text") if m in modes), "manual")
-        with st.container(key="recmode"):
+        with st.container(key="recmode"), st.container(key="rm_"+"_".join(modes)):
             mode = st.segmented_control(tr("记录方式", "Cómo registrar"), list(modes), format_func=modes.get, key="rec_mode",
                                         label_visibility="collapsed") or next(iter(modes))
         # an estimate waiting for confirmation always stays in view
@@ -219,7 +219,7 @@ def render(ctx, d):
         if recent:
             with st.expander(tr("重复最近运动", "Repetir ejercicio")):
                 pick_food = st.selectbox(tr("最近记录", "Recientes"), list(recent), key="recent" + scope,
-                                         format_func=lambda f: f'{f} · {recent[f].get("calories", recent[f].get("burned", 0)):.0f} kcal')
+                                         format_func=lambda f: f'{ui.plain(f)} · {recent[f].get("calories", recent[f].get("burned", 0)):.0f} kcal')
                 if st.button(tr("再记一次", "Registrar de nuevo"), key="addrecent" + scope):
                     src = recent[pick_food]
                     keep = {k: src[k] for k in (("food", "burned") if ex else ("food", "groups", "keys") + FIELDS) if k in src}
@@ -231,7 +231,7 @@ def render(ctx, d):
         if not d["rows"]:
             st.caption(tr("还没有记录。", "Todavía no hay registros."))
         for doc, r in d["rows"].items():
-            with st.expander(f'{kinds[r["kind"]]} · {r["food"][:30]} · {r.get("calories", r.get("burned", 0)):.0f} kcal'):
+            with st.expander(f'{kinds[r["kind"]]} · {ui.plain(r["food"])[:30]} · {r.get("calories", r.get("burned", 0)):.0f} kcal'):
                 origin = r.get("origin") or ("recipe" if str(r.get("source","")).startswith(("plan:","dish:")) else "old")
                 sources = {"met":("按体重和时长估算","Estimado por peso y duración"),"manual":("手动录入或修改","Manual o editado"),"copy":("历史复制","Copia del historial"),
                            "recipe":("食谱库计算","Receta calculada"),"ai":("AI 估算 · 请核对","Estimación IA · Revisar"),

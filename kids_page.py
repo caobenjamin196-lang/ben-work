@@ -5,6 +5,7 @@ import uuid
 import streamlit as st
 
 import kids as K
+import ui
 
 
 def _now():
@@ -56,7 +57,7 @@ def render(kid_id, kid, kids_col, tr, es, today):
         st.caption(tr(f"手动测量 · 距上次 {elapsed} 天，有新测量可补记。",f"Medición manual · Hace {elapsed} días. Podés agregar otra medición."))
     else:
         st.caption(tr("身高和体重需要手动测量。","La talla y el peso se registran manualmente."))
-    if st.button("📏 "+(tr("修改今天的身高体重","Editar talla y peso") if day in pts else tr("＋ 记录身高体重","Registrar talla y peso")),key="child_open_"+kid_id,type="primary",use_container_width=True):
+    if st.button((tr("修改今天的身高体重","Editar talla y peso") if day in pts else tr("记录身高体重","Registrar talla y peso")),key="child_open_"+kid_id,type="primary",use_container_width=True):
         st.session_state.child_measure = None if st.session_state.get("child_measure")==kid_id else kid_id
     if st.session_state.get("child_measure")==kid_id:
         date = st.date_input(tr("测量日期","Fecha de medición"),today,min_value=birth,max_value=today,key="measure_"+kid_id).isoformat()
@@ -118,7 +119,9 @@ def render(kid_id, kid, kids_col, tr, es, today):
             for r in recent:
                 bad = r.get("reaction") != "none"
                 label = tr(*K.REACTIONS.get(r.get("reaction"), K.REACTIONS["other"]))
-                st.markdown(f'{"⚠️" if bad else "✅"} {r["date"]} · **{r["food"]}** · {label}')
+                color = "#B45309" if bad else "#0B7A55"
+                st.html(f'<div style="display:flex;align-items:center;gap:8px;font-size:.92rem;color:var(--ink)"><span style="color:{color}">{ui.icon("alert" if bad else "check")}</span>'
+                        f'{r["date"]} · <b>{ui.escape(r["food"])}</b> · {label}</div>')
             if any(r.get("reaction") != "none" for r in recent):
                 st.warning(tr("有不适反应的食物建议先暂停，并咨询儿科医生。", "Si hubo reacción, pausa ese alimento y consulta al pediatra."))
 

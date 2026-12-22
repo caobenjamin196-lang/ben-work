@@ -73,7 +73,7 @@ def render(ctx,kind,label,inline=False):
     prior=ss.get("last_copy")
     if prior and prior[0]==prefix:
         if all(doc in ctx["rows_all"] for doc,_ in prior[1]):
-            if st.button(tr("↶ 撤销上次复制","↶ Deshacer copia"),key="undo"+prefix):
+            if st.button(tr("撤销上次复制","Deshacer copia"),key="undo"+prefix):
                 try:
                     undo(ctx,prior[1])
                 except FailedPrecondition:
@@ -100,7 +100,7 @@ def render(ctx,kind,label,inline=False):
     for k,t in templates.items():
         if isinstance(t,dict) and isinstance(t.get("name"),str) and isinstance(t.get("items"),list) and t["items"]:
             choices[k]=t["items"]
-            labels[k]="★ "+str(t["name"])
+            labels[k]=tr("套餐 · ","Menú · ")+str(t["name"])
     if current:
         choices["save"]=current
         labels["save"]=tr("将本餐存为套餐","Guardar esta comida")

@@ -37,6 +37,24 @@ class Feedback(unittest.TestCase):
         for name in ("hydration", "evidence", "meal_reuse", "companions", "ui", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
             self.assertIn(f'"{name}"', listed)
 
+    def test_plan_puts_the_coming_meal_first(self):
+        from plan_page import meal_order
+        eaten = {"breakfast": [1]}
+        self.assertEqual(meal_order(18, eaten), ["dinner", "snacks", "lunch"])
+        self.assertEqual(meal_order(8, {}), ["breakfast", "lunch", "dinner", "snacks"])
+        self.assertEqual(meal_order(22, {"dinner": [1], "snacks": [1]}), ["breakfast", "lunch"])
+
+    def test_every_icon_used_has_a_file(self):
+        names = {*ui.ICON_NAMES, *ui.BUTTON_ICONS.values(), *ui.POPOVER_ICONS.values(), *ui.REC_MODES.values(),
+                 "home_fill", "calendar_fill", "trend_fill", "user_fill"}
+        for n in names:
+            self.assertTrue((ROOT / "ui" / f"{n}.svg").exists(), n)
+
+    def test_old_exercise_records_show_without_emoji(self):
+        self.assertEqual(ui.plain("🏃 慢跑 · 30 min"), "慢跑 · 30 min")
+        self.assertEqual(ui.plain("🏋️ 力量训练"), "力量训练")
+        self.assertEqual(ui.plain("牛肉面"), "牛肉面")
+
     def test_modules_exist_for_open_sections(self):
         for theme, names in H.OPEN.items():
             for n in names:

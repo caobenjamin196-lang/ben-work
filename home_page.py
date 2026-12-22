@@ -14,7 +14,7 @@ import ui
 from core import MEALS, FIELDS
 from themes import THEMES, macro_balance
 
-MEAL_ICON = {"breakfast": "sun", "lunch": "bowl", "dinner": "moon", "snacks": "apple", "exercise": "run"}
+MEAL_ICON = {"breakfast": "cup", "lunch": "bowl", "dinner": "utensils", "snacks": "apple", "exercise": "run"}
 PLATE_LABEL = {"grain": ("谷物主食", "Cereales"), "protein": ("优质蛋白", "Proteína"), "veg": ("蔬菜", "Verduras"),
                "fruit": ("水果", "Fruta"), "dairy": ("奶和奶制品", "Lácteos")}
 
@@ -215,18 +215,26 @@ def m_checks(ctx, d):
     tiles = [("protein", tr("蛋白质", "Proteína"), protein_ok, tr("已吃够", "Suficiente") if protein_ok else tr("下一餐加个蛋或鱼", "Suma huevo o pescado")),
              ("dairy", tr("钙（奶或豆制品）", "Calcio (lácteos o soja)"), dairy_ok, tr("已吃够", "Suficiente") if dairy_ok else tr("还差一杯奶", "Falta un vaso de leche")),
              ("veg", tr("蔬菜水果", "Frutas y verduras"), veg_ok, tr("已吃够", "Suficiente") if veg_ok else tr("加一份蔬菜或水果", "Suma fruta o verdura"))]
-    html = "".join(
-        f'<div style="background:var(--card);border-radius:22px;padding:16px;border:2px solid {T["main"] if ok else "#E7E5E4"};display:flex;flex-direction:column;gap:8px">'
-        f'<div class="{"anim-pop" if ok else ""}" style="width:34px;height:34px;border-radius:50%;{"background:" + T["main"] if ok else "border:2px dashed #A8A29E"};display:flex;align-items:center;justify-content:center;color:#fff">{ui.icon("check") if ok else ""}</div>'
-        f'<b style="font-size:1.2rem">{lab}</b><span style="font-size:1rem;color:var(--muted)">{note}</span></div>' for _, lab, ok, note in tiles)
-    html += (f'<div style="background:var(--card);border-radius:22px;padding:16px;border:2px solid {T["main"] if water >= GOAL_ML else "#E7E5E4"};display:flex;flex-direction:column;gap:8px">'
-             f'<b class="num" style="font-size:1.7rem;line-height:34px">{water}</b><b style="font-size:1.2rem">{tr("喝水", "Agua")}</b><span style="font-size:1rem;color:var(--muted)">mL</span></div>')
+    def tile(lab, ok, note):
+        return (f'<div style="background:var(--card);border-radius:22px;padding:16px;border:2px solid {T["main"] if ok else "#E7E5E4"};display:flex;flex-direction:column;gap:8px;height:100%;box-sizing:border-box">'
+                f'<div class="{"anim-pop" if ok else ""}" style="width:34px;height:34px;border-radius:50%;box-sizing:border-box;{"background:" + T["main"] if ok else "border:2px dashed #A8A29E"};display:flex;align-items:center;justify-content:center;color:#fff">{ui.icon("check") if ok else ""}</div>'
+                f'<b style="font-size:1.2rem">{lab}</b><span style="font-size:1rem;color:var(--muted)">{note}</span></div>')
     done = protein_ok + dairy_ok + veg_ok + (water >= GOAL_ML)
     src, line, jump = buddy(ctx, d)
     st.html(f'<div class="hero" style="margin-bottom:12px"><div class="top"><img class="{"anim-jump" if jump else "anim-bob"}" src="app/static/{src}" alt="" style="width:96px;height:96px;flex:none">'
             f'<div><div style="font-size:1.4rem;font-weight:650">{tr("四项已完成", "Cuatro hábitos completos") if done == 4 else tr(f"饮食打卡 {done}/4", f"Hábitos del día {done}/4")}</div>'
             f'<div style="font-size:1.05rem;margin-top:4px">{escape(line)}</div></div></div></div>'
-            f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">{html}</div>')
+            f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">{"".join(tile(*t[1:]) for t in tiles[:2])}</div>')
+    with st.container(key="checkrow"):
+        left, right = st.columns(2)
+        left.html(tile(*tiles[2][1:]))
+        with right, st.container(key="watertile"):
+            full = water >= GOAL_ML
+            st.html(f'<div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:1.5rem;color:{T["main"]};line-height:1">{ui.icon("droplet")}</span>'
+                    f'<b style="font-size:1.2rem">{tr("喝水", "Agua")}</b><span class="num" style="font-size:1rem;color:var(--muted)">{water} / {GOAL_ML} mL{" · " + tr("已喝够", "Listo") if full else ""}</span></div>')
+            if day == ctx["today"].isoformat() and st.button("+250 mL", key="quick_add_water_tile", use_container_width=True):
+                doc.set({"water_ml": water + 250}, merge=True)
+                st.rerun()
     manual = {"dairy": tr("喝了奶/吃了豆制品", "Tomé lácteos/soja"), "veg": tr("吃了蔬菜水果", "Comí frutas y verduras")}
     with st.popover(tr("手动打勾", "Marcar"), use_container_width=True):
         picked = st.pills(tr("没拍照记录的，可以在这里打勾", "Si no lo registraste, márcalo aquí"), list(manual), format_func=manual.get,
@@ -335,10 +343,13 @@ def m_meals(ctx, d):
         if not items:
             continue
         kcal = sum(r.get("burned" if m == "exercise" else "calories", 0) for r in items)
-        desc = " · ".join(ui.escape(r["food"][:18]) for r in items) if items else tr("还没记", "Sin registrar")
+        photo = next((ctx["photos"][k] for k in (str(r.get("source", "")).partition(":")[2] for r in items) if k in ctx["photos"]), None)
+        lead = (f'<img class="thumb" src="{photo}" alt="">' if photo else
+                f'<div style="width:44px;height:44px;flex:none;border-radius:13px;background:{T["soft"]};color:{T["dark"]};'
+                f'display:flex;align-items:center;justify-content:center;font-size:1.2rem">{ui.icon(MEAL_ICON[m])}</div>')
+        desc = " · ".join(ui.escape(ui.plain(r["food"])[:18]) for r in items) if items else tr("还没记", "Sin registrar")
         rows += (f'<div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)">'
-                 f'<div style="width:36px;height:36px;border-radius:12px;background:{T["soft"] if items else "var(--soft)"};color:{T["dark"] if items else "var(--muted)"};'
-                 f'display:flex;align-items:center;justify-content:center;font-size:1.05rem">{ui.icon(MEAL_ICON[m])}</div>'
+                 f'{lead}'
                  f'<div style="flex:1;min-width:0"><div style="font-weight:600">{tr(*names[m])}</div>'
                  f'<div style="font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{desc}</div></div>'
                  f'<b class="num">{("−" if m == "exercise" else "") + format(kcal, ",.0f") if items else ""}</b></div>')
@@ -419,14 +430,21 @@ def render(ctx, d):
            "weight":("体重变化","Peso"),"diary":("记录天数","Constancia"),"variety":("食材种类","Variedad")}
     visible=ctx["profile"].get("home_"+theme, list(options))
     MODULES[modules[0]](ctx,d)
-    quick_log(ctx, dt.date.fromisoformat(day), dict(weight=weight, water=water))
+    def shortcuts():
+        quick_log(ctx, dt.date.fromisoformat(day), dict(weight=weight, water=water), water_tile=theme=="nourish")
     ordered = list(dict.fromkeys(k for k in visible if k in options))
+    if ordered[:1] != ["next"] or ctx["day"] != ctx["today"].isoformat():
+        shortcuts()
+        shortcuts = None
     for name in ordered:
         if name in opened:
             MODULES[name](ctx,d)
         else:
             with st.expander(tr(*names[name])):
                 MODULES[name](ctx,d)
+        if shortcuts:            # right under the next meal, so its buttons stay on the first screen
+            shortcuts()
+            shortcuts = None
     with st.expander(tr("自定义首页","Personalizar inicio")):
         with st.form("home_settings_"+theme):
             selected=st.multiselect(tr("按显示顺序选择模块","Elegí las secciones en orden"),options,default=ordered,

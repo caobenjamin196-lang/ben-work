@@ -102,7 +102,8 @@ def manual(ctx, data, dates, field, label):
         st.caption(tr("中间未记 · ","Sin registrar · ")+", ".join(d[5:] for d in missing))
 
 
-def quick_log(ctx, day, values):
+def quick_log(ctx, day, values, water_tile=False):
+    """Weight and water shortcuts. water_tile: the page already shows the water total, so only offer to correct it."""
     tr = ctx["tr"]
     stamp = day.isoformat()
     state = "quick_measure"
@@ -114,11 +115,13 @@ def quick_log(ctx, day, values):
                     title = tr("＋ 记体重","Anotar peso") if val is None else tr("体重","Peso")
                 else:
                     title = tr("＋ 记饮水","Anotar agua") if val is None else tr("饮水","Agua")
+                if field=="water" and water_tile:
+                    title, val = tr("修改饮水","Editar agua"), None
                 suffix = "" if val is None else f" · {val:g} {unit}"
-                if st.button(f"{title}{suffix}",key="quick_"+field,type="primary" if val is None else "secondary",use_container_width=True):
+                if st.button(f"{title}{suffix}",key="quick_"+field,type="primary" if val is None and not (field=="water" and water_tile) else "secondary",use_container_width=True):
                     choice = (field,stamp)
                     st.session_state[state] = None if st.session_state.get(state)==choice else choice
-            if day==ctx["today"] and st.button("+250",key="quick_add_water"):
+            if day==ctx["today"] and not water_tile and st.button("+250",key="quick_add_water"):
                 save_measure(ctx,"water",stamp,(values.get("water") or 0)+250)
                 st.rerun()
         selected = st.session_state.get(state)
