@@ -91,6 +91,17 @@ def save_measure(ctx, field, day, value):
     batch.commit()
 
 
+def add_water(ctx, day, water, cheer):
+    """on_click: one glass more."""
+    try:
+        save_measure(ctx,"water",day,water+250)
+    except Exception:
+        ui.say(ctx["tr"]("没能保存，请刷新后再试。","No se pudo guardar. Actualizá y probá de nuevo."))
+        return
+    if cheer:
+        st.session_state["just_saved"]=dict(kind="water",date=day,ml=250,food="")
+
+
 def manual(ctx, data, dates, field, label):
     tr = ctx["tr"]
     last, missing = gaps(data,dates,field)
@@ -124,11 +135,8 @@ def quick_log(ctx, day, values, water_tile=False):
                 if st.button(f"{title}{suffix}",key="quick_"+field,width="stretch"):
                     choice = (field,stamp)
                     st.session_state[state] = None if st.session_state.get(state)==choice else choice
-            if day==ctx["today"] and not water_tile and st.button("+250 mL",key="quick_add_water"):
-                save_measure(ctx,"water",stamp,(values.get("water") or 0)+250)
-                if st.session_state.get("nav")=="today":
-                    st.session_state["just_saved"]=dict(kind="water",date=stamp,ml=250,food="")
-                st.rerun()
+            if day==ctx["today"] and not water_tile:
+                st.button("+250 mL",key="quick_add_water",on_click=add_water,args=(ctx,stamp,values.get("water") or 0,st.session_state.get("nav")=="today"))
         selected = st.session_state.get(state)
         if not selected or selected[1]!=stamp:
             return
@@ -208,10 +216,8 @@ def dashboard(ctx, pts):
         else:
             if date==dates[-1]:
                 stamp = tr("今日同步","Hoy")
-        if col.button(f"{name(k)}  \n**{fmt(k,v).strip()}**  \n{stamp}",type="primary" if k==active else "secondary",
-                      key="trend_"+theme+k,disabled=k==active,width="stretch"):
-            st.session_state[state] = k
-            st.rerun()
+        col.button(f"{name(k)}  \n**{fmt(k,v).strip()}**  \n{stamp}",type="primary" if k==active else "secondary",
+                   key="trend_"+theme+k,disabled=k==active,width="stretch",on_click=ui.put,kwargs={state:k})
     extra = [k for k in choices if k not in primary]
     with st.popover(tr("更多指标与置顶","Más indicadores y favoritos")):
         with st.form("pin_form_"+theme):

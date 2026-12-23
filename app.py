@@ -33,7 +33,7 @@ else:
     settings = st.secrets
 import nutrition, sys
 # in dependency order
-OUR_MODULES = ("ahead", "browser", "themes", "core", "budgets", "zones", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids", "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "quick", "home_page", "record_page", "trends_page", "diary_page", "me_page", "plan_page", "ideas_page")
+OUR_MODULES = ("ahead", "warm", "browser", "themes", "core", "budgets", "zones", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids", "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "quick", "home_page", "record_page", "trends_page", "diary_page", "me_page", "plan_page", "ideas_page")
 def _reload_data_modules():
     """Streamlit Cloud may keep old copies of our own modules after a git pull. Reload all of them, in dependency
     order, whenever any project .py or data file changes."""
@@ -61,8 +61,10 @@ stage.begin()
 from login import gate, sign_out, tr, language_picker
 OPT = {"男":"Hombre","女":"Mujer","减脂":"Bajar grasa","营养监测/维持健康":"Mantener / control","增肌":"Ganar músculo",
        "几乎不运动":"Sedentario","轻度活动":"Actividad ligera","中度活动":"Actividad moderada"}
-import ahead
+import ahead, time, warm
 ahead.clear()
+_started=time.perf_counter()
+warm.start(db)
 def look_ahead(account, today=None, theme=None):
     """Ask for everything this run is going to read, all at once (see ahead.py)."""
     from auth import digest
@@ -99,9 +101,11 @@ def look_ahead(account, today=None, theme=None):
         if page in ("today","plan","rec","trend"): refs.append(root.collection("usage").document(today.isoformat()))
         for low,high in spans:
             key,query=reliability.between(entries,low.isoformat(),high.isoformat()); queries[key]=query
-    ahead.want(db,refs,queries)
+    ahead.want(db,refs,queries,owner=account["uid"])
 known=st.session_state.get("account")
 if known:
+    if st.session_state.get("sync_data"):      # pulled down to refresh: ask the database again
+        ahead.forget(known["uid"])
     look_ahead(known,*st.session_state.get("_seen",(None,None)))
 me = gate(db, settings)
 uid = me["uid"]
@@ -406,6 +410,7 @@ def admin_panel():
 # ================= 导航 =================
 ui.follow_today(st.session_state, today_date.isoformat())
 page = ui.nav(tr)
+ui.said()
 with st.container(key="topsync" if page!="me" else "mesync"):
     ui.refresh_control(tr)
 import zoneinfo
@@ -439,8 +444,8 @@ def day_sub(chosen):
     wd=ui.WEEKDAYS[chosen.weekday()]
     return tr(f"{chosen.month}月{chosen.day}日 · 周{wd[0]}", f"{chosen.day}/{chosen.month} · {wd[1]}")
 def to_diary(chosen):
-    if st.button(tr("回到日记","Volver al diario"),key="to_diary",type="tertiary"):
-        ui.go("diary",diary_day=chosen.isoformat(),diary_week=-((quick.monday(today_date)-quick.monday(chosen)).days//7))
+    st.button(tr("回到日记","Volver al diario"),key="to_diary",type="tertiary",on_click=ui.turn,args=("diary",),
+              kwargs=dict(diary_day=chosen.isoformat(),diary_week=-((quick.monday(today_date)-quick.monday(chosen)).days//7)))
 if page=="rec":
     chosen=ui.day_head(today_date, tr, day_key, lambda x: (tr("记一笔","Registrar") if x==today_date else tr("补录","Registro anterior"), day_sub(x)), to_diary)
 else:
@@ -561,3 +566,4 @@ else:
     import trends_page
     trends_page.render(ctx)
 stage.done()
+warm.slow(page,_started)

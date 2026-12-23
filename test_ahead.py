@@ -72,6 +72,73 @@ class RealClient(unittest.TestCase):
                 self.assertEqual(list(reliability.read_entries(entries, today, today, page, "dog")), ["e1"])
 
 
+class Kept(unittest.TestCase):
+    """Answers are reused only while nobody wrote, and never across people."""
+    def setUp(self):
+        from google.auth.credentials import AnonymousCredentials
+        from google.cloud import firestore
+        ahead.clear(); ahead._kept.clear()
+        self.fs, self.db = firestore, firestore.Client(project="test", credentials=AnonymousCredentials())
+        self.api = MagicMock()
+        self.commit = self.api.commit                            # stays reachable after watch() wraps it
+        self.commit.return_value.write_results = [MagicMock()]
+        self.db._firestore_api_internal = self.api
+        self.reads, self.value = [], 1
+        snap = lambda ref: firestore.DocumentSnapshot(ref, {"n": self.value}, True, None, None, None)
+        for p in (patch.object(firestore.Client, "get_all", lambda c, r: [self.reads.append(x.path) or snap(x) for x in r]),
+                  patch.object(firestore.CollectionReference, "stream", lambda c, *a, **k: self.reads.append(c.id) or iter([snap(c.document("d"))]))):
+            p.start(); self.addCleanup(p.stop)
+
+    def visit(self, who, first=None):
+        root = self.db.collection("nutrition_v2").document(who)
+        ahead.clear()
+        ahead.want(self.db, [root, self.db.collection("config").document("access")], {"weights": root.collection("weights")}, owner=who)
+        return ahead.get(root).to_dict()["n"], [d.to_dict()["n"] for d in ahead.rows("weights", root.collection("weights"))]
+
+    def write(self, path, n=2):
+        self.value = n
+        self.db.document(path).set({"n": n})
+
+    def test_reused_until_a_write(self):
+        self.assertEqual(self.visit("a"), (1, [1]))
+        self.reads.clear(); self.visit("a"); self.assertEqual(self.reads, [])
+        self.write("nutrition_v2/a/entries/x")
+        self.assertEqual(self.visit("a"), (2, [2]))
+
+    def test_other_people(self):
+        self.visit("a"); self.value = 7
+        self.assertEqual(self.visit("b"), (7, [7]))              # same query name, other person: asked again
+        self.reads.clear(); self.write("nutrition_v2/b/entries/x", 9)
+        self.assertEqual(self.visit("a"), (1, [1])); self.assertEqual(self.reads, [])
+        self.write("config/access", 11)                          # shared lists touch everybody
+        self.assertEqual(self.visit("a"), (11, [11]))
+
+    def test_batch_failed_write_age_and_refresh(self):
+        self.visit("a")
+        batch = self.db.batch(); batch.set(self.db.document("nutrition_v2/a/checks/d"), {"n": 1}); self.value = 3; batch.commit()
+        self.assertEqual(self.visit("a")[0], 3)
+        self.commit.side_effect = OSError; self.value = 4        # unknown outcome: do not trust the memory
+        with self.assertRaises(OSError):
+            self.db.document("nutrition_v2/a").set({"n": 4})
+        self.assertEqual(self.visit("a")[0], 4)
+        self.value = 5
+        with patch.object(ahead, "KEEP", 0): self.assertEqual(self.visit("a")[0], 5)
+        self.value = 6; ahead.forget("a"); self.assertEqual(self.visit("a")[0], 6)
+
+    def test_answer_sent_for_before_a_write_is_not_kept(self):
+        root = self.db.collection("nutrition_v2").document("a")
+        ahead.clear(); ahead.want(self.db, [root], owner="a"); ahead.get(root)
+        ahead.clear(); ahead.forget("a"); ahead.want(self.db, [root], owner="a")
+        self.write("nutrition_v2/a", 8)                          # lands while the read may still be under way
+        ahead.get(root); self.assertEqual(self.visit("a")[0], 8)
+
+    def test_without_an_owner_queries_are_not_kept(self):
+        col = self.db.collection("nutrition_v2").document("a").collection("weights")
+        for _ in range(2):
+            ahead.clear(); ahead.want(self.db, [], {"weights": col}); ahead.rows("weights", col)
+        self.assertEqual(self.reads.count("weights"), 2)
+
+
 class AskTwice(unittest.TestCase):
     def run_with(self, *replies):
         prompts, replies = [], list(replies)

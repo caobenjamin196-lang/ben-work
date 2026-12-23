@@ -313,7 +313,7 @@ def css(th_key):
     @keyframes bob {{ 0%,100% {{ transform: translateY(0) rotate(0); }} 50% {{ transform: translateY(-6px) rotate(-3deg); }} }}
     .anim-ring {{ animation: ringin .6s cubic-bezier(.2,.8,.2,1); }}
     .anim-pop {{ animation: pop .4s ease-out; }}
-    .anim-bob {{ animation: bob 2.4s ease-in-out infinite; }}
+    .anim-bob {{ animation: bob 2.4s ease-in-out 4; }}
     @media (prefers-reduced-motion: reduce) {{ .anim-ring, .anim-pop, .anim-bob {{ animation: none !important; }} }}
     .portrait {{ background:var(--card); border-radius:20px; padding:14px 16px; box-shadow:0 6px 24px rgba(15,23,42,{'0' if night else '.06'}); margin-bottom:.6rem; color:var(--ink); }}
     .portrait .ph {{ font-weight:650; margin-bottom:8px; }}
@@ -496,6 +496,7 @@ def css(th_key):
     :is([class*="st-key-qkrow_"], [class*="st-key-gap_"]) .stButton button[data-testid="stBaseButton-secondary"] p {{ color: {T['dark'] if not night else '#E0E7FF'} !important; font-size: .92rem !important; font-weight: 600; white-space: nowrap; }}
     [data-testid="stLayoutWrapper"]:has(> [class*="st-key-qkrow_"]) + [data-testid="stLayoutWrapper"], [data-testid="stLayoutWrapper"]:has(> [class*="st-key-gap_"]) + :is([data-testid="stLayoutWrapper"], .stElementContainer) {{ border-top: 1px solid var(--line); }}
     .st-key-qkways [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap !important; gap: 8px; }} .st-key-qkways [data-testid="stColumn"] {{ min-width: 0 !important; flex: 1 1 0 !important; }}
+    .st-key-editing {{ background: var(--soft); border-radius: 16px; padding: 12px !important; margin: 2px 0 8px; }}
     .st-key-idea_row button {{ justify-content: flex-start !important; min-height: 52px !important; background: var(--card) !important; }}
     .st-key-idea_row button > div {{ flex: 1 1 auto; justify-content: flex-start !important; text-align: left; }} .st-key-idea_row button p {{ text-align: left; }}
     .st-key-idea_row button::after {{ content: ""; margin-left: auto; width: 16px; height: 16px; background: var(--muted); -webkit-mask: url(app/static/ui/chevron.svg) center/contain no-repeat; mask: url(app/static/ui/chevron.svg) center/contain no-repeat; }}
@@ -668,13 +669,34 @@ def nav(tr):
     return where(ss)
 
 
-def go(page, **state):
-    """Switch page from code (the nav widget itself cannot be set after it is drawn)."""
+def turn(page, **state):
+    """Same as go, for a button's on_click: the page is chosen before the run starts, so one tap costs one run."""
     st.session_state.behind = page if page in BEHIND else None
     st.session_state.nav_next = "today" if page in BEHIND else page
     for k, v in state.items():
         st.session_state[k] = v
+
+
+def go(page, **state):
+    """Switch page from code (the nav widget itself cannot be set after it is drawn)."""
+    turn(page, **state)
     st.rerun()
+
+
+def put(**state):
+    """on_click: change what the next run shows."""
+    for k, v in state.items():
+        st.session_state[k] = v
+
+
+def say(text):
+    """on_click cannot draw: keep a message for the top of the page."""
+    st.session_state["said"] = text
+
+
+def said():
+    if "said" in st.session_state:
+        st.warning(st.session_state.pop("said"))
 
 
 def day_head(today, tr, key, title, aside=None):

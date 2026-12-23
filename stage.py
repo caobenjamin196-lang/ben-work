@@ -51,10 +51,10 @@ def curtain(token):
       background:#C9F0E6 url("{inline('scene_light')}") center bottom/auto max(380px,46vh) repeat-x;animation:lift-a .5s 15s forwards}}
     .curtain .name{{position:absolute;top:21vh;left:0;right:0;text-align:center;color:#0B5C41}}
     .curtain .name b{{display:block;font-size:2.3rem;font-weight:900;letter-spacing:.06em;line-height:1.2}}.curtain .name :is(b,span){{color:#0B5C41!important}}.curtain .name span{{font-size:1rem;font-weight:700;opacity:.75}}
-    .curtain .dots{{display:flex;gap:9px;justify-content:center;margin-top:20px}}.curtain .dots i{{width:11px;height:11px;border-radius:50%;background:#0B7A55;animation:dot 1.1s ease-in-out infinite}}
+    .curtain .dots{{display:flex;gap:9px;justify-content:center;margin-top:20px}}.curtain .dots i{{width:11px;height:11px;border-radius:50%;background:#0B7A55;animation:dot 1.1s ease-in-out 14}}
     .curtain .dots i:nth-child(2){{animation-delay:.16s}}.curtain .dots i:nth-child(3){{animation-delay:.32s}}
     .curtain .cast{{display:flex;align-items:flex-end;justify-content:center;width:min(100%,520px);margin-bottom:8.5vh}}
-    .curtain .cast img{{width:21%;margin:0 -.8%;transform-origin:50% 100%;animation:hop 1.5s cubic-bezier(.35,0,.35,1) infinite}}.curtain .cast img:nth-child(3){{width:31%;z-index:1}}
+    .curtain .cast img{{width:21%;margin:0 -.8%;transform-origin:50% 100%;animation:hop 1.5s cubic-bezier(.35,0,.35,1) 10}}.curtain .cast img:nth-child(3){{width:31%;z-index:1}}
     @keyframes dot{{0%,60%,100%{{transform:none;opacity:.35}}30%{{transform:translateY(-8px);opacity:1}}}}
     @keyframes hop{{0%,55%,100%{{transform:none}}8%{{transform:scale(1.06,.92)}}26%{{transform:translateY(-24px) scale(.97,1.05)}}44%{{transform:scale(1.07,.92)}}}}
     .st-key-skip_opening{{position:fixed!important;left:0;right:0;bottom:5vh;z-index:1000001;opacity:0;animation:late .4s 6s forwards;align-items:center}}@keyframes late{{to{{opacity:1}}}}
@@ -67,12 +67,12 @@ def curtain(token):
 def veil(token, theme, avatar):
     """Between pages: the page color comes up softly; the companion only appears if it takes longer than a moment."""
     w = WORLDS[theme]
-    away = leave(".veil", token, "fade").replace("VAR", "opacity:0;visibility:hidden").replace(".5s cubic", ".28s cubic")
+    away = leave(".veil", token, "fade").replace("VAR", "opacity:0;visibility:hidden").replace(".5s cubic", ".18s cubic")
     return f"""<style>
     .veil{{position:fixed;inset:0;z-index:900;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:120px;box-sizing:border-box;
-      background:linear-gradient(180deg,{w['sky']} 0,{w['page']} 230px);animation:veil-in .16s ease-out both,fade-a .3s 12s forwards}}
-    .veil img{{width:132px;height:132px;opacity:0;transform-origin:50% 100%;animation:show .25s .35s forwards,hop 1.1s .35s cubic-bezier(.35,0,.35,1) infinite}}
-    .veil i{{width:72px;height:11px;border-radius:50%;background:{'rgba(0,0,0,.45)' if theme == 'power' else 'rgba(15,40,40,.13)'};opacity:0;animation:show .25s .35s forwards,shade 1.1s .35s infinite}}
+      background:linear-gradient(180deg,{w['sky']} 0,{w['page']} 230px);animation:veil-in .08s ease-out both,fade-a .3s 12s forwards}}
+    .veil img{{width:132px;height:132px;opacity:0;transform-origin:50% 100%;animation:show .25s .35s forwards,hop 1.1s .35s cubic-bezier(.35,0,.35,1) 12}}
+    .veil i{{width:72px;height:11px;border-radius:50%;background:{'rgba(0,0,0,.45)' if theme == 'power' else 'rgba(15,40,40,.13)'};opacity:0;animation:show .25s .35s forwards,shade 1.1s .35s 12}}
     @keyframes veil-in{{from{{opacity:0}}}}@keyframes show{{to{{opacity:1}}}}
     @keyframes hop{{0%,55%,100%{{transform:none}}8%{{transform:scale(1.06,.92)}}26%{{transform:translateY(-24px) scale(.97,1.05)}}44%{{transform:scale(1.07,.92)}}}}
     @keyframes shade{{0%,55%,100%{{transform:none}}26%{{transform:scaleX(.62)}}}}

@@ -40,19 +40,11 @@ def render(ctx):
     month = tr(f"{start.year}年{start.month}月", f"{start:%m/%Y}")
     st.html(ui.head(tr("日记", "Diario"), month, companions.image(companions.chosen(ctx["th_key"], ctx["profile"]), ctx["me"]["role"] == "admin", tr, 76, "scan")))
     with st.container(horizontal=True, key="weekjump"):
-        if st.button(tr("上一周", "Anterior"), key="diary_prev"):
-            ss.diary_week = ss.get("diary_week", 0) - 1
-            ss.pop("diary_day", None)
-            st.rerun()
-        if ss.get("diary_week", 0) < 0:
-            if st.button(tr("下一周", "Siguiente"), key="diary_next"):
-                ss.diary_week = min(ss.get("diary_week", 0) + 1, 0)
-                ss.pop("diary_day", None)
-                st.rerun()
-            if st.button(tr("回到本周", "Esta semana"), key="diary_now"):
-                ss.diary_week = 0
-                ss.pop("diary_day", None)
-                st.rerun()
+        w = ss.get("diary_week", 0)
+        st.button(tr("上一周", "Anterior"), key="diary_prev", on_click=ui.put, kwargs=dict(diary_week=w - 1, diary_day=None))
+        if w < 0:
+            st.button(tr("下一周", "Siguiente"), key="diary_next", on_click=ui.put, kwargs=dict(diary_week=w + 1, diary_day=None))
+            st.button(tr("回到本周", "Esta semana"), key="diary_now", on_click=ui.put, kwargs=dict(diary_week=0, diary_day=None))
 
     # what counts as a whole day follows this person: someone who never logs breakfast is not marked incomplete for it
     expected = quick.habit(rows.values(), (end + dt.timedelta(days=1)).isoformat()) or ("lunch", "dinner")
@@ -102,22 +94,19 @@ def one_day(ctx, day, items, check, whole):
                 continue
             with st.container(key=f"gap_d_{m}", horizontal=True, vertical_alignment="center"):
                 title = tr(*quick.NAMES[m])
+                there = dict(daysel=day if near(ctx, day) else None, far_day=None if near(ctx, day) else day, rec_kind=m)
                 if got:
                     st.html(f'<div class="qk"><b>{title} <em class="num">{sum(r.get("calories", 0) for r in got):,.0f} kcal</em></b><span>{escape(quick.title(got, 80))}</span></div>')
-                    if st.button(tr("修改", "Editar"), key=f"dy_edit_{day}_{m}", type="tertiary"):
-                        ui.go("rec", daysel=day if near(ctx, day) else None, far_day=None if near(ctx, day) else day, rec_kind=m)
+                    st.button(tr("修改", "Editar"), key=f"dy_edit_{day}_{m}", type="tertiary", on_click=ui.turn, args=("rec",),
+                              kwargs=dict(there, edit_open=next(k for k, r in items if r["kind"] == m)))
                 elif m in skipped:
                     st.html(f'<div class="qk"><b>{title}</b><span>{tr("没吃", "No comió")}</span></div>')
-                    if st.button(tr("撤销", "Deshacer"), key=f"dy_unskip_{day}_{m}", type="tertiary"):
-                        quick.mark_skipped(ctx["root"], day, m, False)
-                        st.rerun()
+                    st.button(tr("撤销", "Deshacer"), key=f"dy_unskip_{day}_{m}", type="tertiary", on_click=quick.answer, args=(ctx, day, m, False))
                 else:
                     st.html(f'<div class="qk"><b>{title}</b><span>{tr("没有记录", "Sin registro") if m in over else tr("还没记", "Sin registrar") if m == quick.meal_now(ctx["hour"]) else tr("还没到", "Todavía no")}</span></div>')
-                    if st.button(tr("补记", "Completar") if m in over else tr("记录", "Registrar"), key=f"dy_add_{day}_{m}"):
-                        ui.go("rec", daysel=day if near(ctx, day) else None, far_day=None if near(ctx, day) else day, rec_kind=m)
-                    if m in over and st.button(tr("没吃", "No comí"), key=f"dy_skip_{day}_{m}"):
-                        quick.mark_skipped(ctx["root"], day, m)
-                        st.rerun()
+                    st.button(tr("补记", "Completar") if m in over else tr("记录", "Registrar"), key=f"dy_add_{day}_{m}", on_click=ui.turn, args=("rec",), kwargs=there)
+                    if m in over:
+                        st.button(tr("没吃", "No comí"), key=f"dy_skip_{day}_{m}", on_click=quick.answer, args=(ctx, day, m))
         for r in rows:
             if r["kind"] == "exercise":
                 st.html(f'<div class="qk" style="padding:6px 0"><b>{tr("运动", "Ejercicio")} <em class="num">{r.get("burned", 0):.0f} kcal</em></b><span>{escape(ui.plain(r["food"]))}</span></div>')

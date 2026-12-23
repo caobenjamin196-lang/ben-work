@@ -166,6 +166,14 @@ def mark_skipped(root, day, meal, on=True):
     root.collection("checks").document(day).set({"skipped": (fs.ArrayUnion if on else fs.ArrayRemove)([meal])}, merge=True)
 
 
+def answer(ctx, day, meal, on=True):
+    """on_click: this meal was not eaten (or take that back)."""
+    try:
+        mark_skipped(ctx["root"], day, meal, on)
+    except Exception:
+        ui.say(ctx["tr"]("没能保存，请刷新后再试。", "No se pudo guardar. Actualizá y probá de nuevo."))
+
+
 # ---------------------------------------------------------------- page pieces
 def title(items, limit=40):
     text = " + ".join(re.sub(r"\s*×1$", "", ui.plain(str(r["food"]))) for r in items)
@@ -184,41 +192,44 @@ def why(c, tr, day):
 
 
 def log(ctx, meal, items):
-    """Write the chosen meal. A second tap on the same button writes nothing new."""
+    """on_click: write the chosen meal. A second tap on the same button writes nothing new."""
     import meal_reuse
     from google.api_core.exceptions import AlreadyExists
     ss, tr = st.session_state, ctx["tr"]
     try:
         saved = meal_reuse.save_copy(ctx, meal, items, origin="quick")
     except AlreadyExists:
-        st.rerun()
+        return
     except Exception:
-        st.warning(tr("无法确认保存结果，请刷新查看后再试。", "No se confirmó el guardado. Actualizá y revisá antes de reintentar."))
+        ui.say(tr("无法确认保存结果，请刷新查看后再试。", "No se confirmó el guardado. Actualizá y revisá antes de reintentar."))
         return
     kcal = sum(r.get("calories", 0) for r in items)
     ss["just_saved"] = dict(food=title(items), kind=meal, date=ctx["day"], calories=kcal)
     ss["last_quick"] = dict(day=ctx["day"], meal=meal, food=title(items), refs=saved)
-    st.rerun()
+
+
+def take_back(ctx, refs):
+    """on_click: undo the last one-tap entry."""
+    import meal_reuse
+    from google.api_core.exceptions import FailedPrecondition
+    st.session_state.pop("last_quick", None)
+    try:
+        meal_reuse.undo(ctx, refs)
+    except FailedPrecondition:
+        ui.say(ctx["tr"]("这条已经改过，请到日记里处理。", "Ese registro ya cambió. Editalo desde el diario."))
+    except Exception:
+        ui.say(ctx["tr"]("没能撤销，请刷新后再试。", "No se pudo deshacer. Actualizá y probá de nuevo."))
 
 
 def undo_row(ctx):
     """The last one-tap entry with a way back. Gone once it is undone, edited, or another page took over."""
-    import meal_reuse
-    from google.api_core.exceptions import FailedPrecondition
     ss, tr = st.session_state, ctx["tr"]
     last = ss.get("last_quick")
     if not last or last["day"] != ctx["day"] or not all(doc in ctx["rows_all"] for doc, _ in last["refs"]):
         return
     with st.container(key="qkundo", horizontal=True, vertical_alignment="center"):
         st.html(f'<div class="qk"><b>{ui.icon("check")} {tr("刚记入" + NAMES[last["meal"]][0], "Registrado en " + NAMES[last["meal"]][1].lower())}</b><span>{ui.escape(last["food"])}</span></div>')
-        if st.button(tr("撤销", "Deshacer"), key="undo_quick", type="tertiary"):
-            ss.pop("last_quick")
-            try:
-                meal_reuse.undo(ctx, last["refs"])
-            except FailedPrecondition:
-                st.warning(tr("这条已经改过，请到日记里处理。", "Ese registro ya cambió. Editalo desde el diario."))
-                return
-            st.rerun()
+        st.button(tr("撤销", "Deshacer"), key="undo_quick", type="tertiary", on_click=take_back, args=(ctx, last["refs"]))
 
 
 def rows(ctx, meal, options, start=0):
@@ -228,8 +239,7 @@ def rows(ctx, meal, options, start=0):
         kcal = sum(r.get("calories", 0) for r in c["items"])
         with st.container(key=f"qkrow_{i}", horizontal=True, vertical_alignment="center"):
             st.html(f'<div class="qk"><b>{ui.escape(c.get("title") or title(c["items"]))}</b><span class="num">{kcal:.0f} kcal · {why(c, tr, ctx["day"])}</span></div>')
-            if st.button(tr("记入", "Anotar"), key=f"qk_{meal}_{i}"):
-                log(ctx, meal, c["items"])
+            st.button(tr("记入", "Anotar"), key=f"qk_{meal}_{i}", on_click=log, args=(ctx, meal, c["items"]))
 
 
 def ways(ctx, meal, main=False):
@@ -240,8 +250,8 @@ def ways(ctx, meal, main=False):
     with st.container(key="qkways"):
         cells = st.columns(max(len(modes), 1))
     for cell, m in zip(cells, modes or ["manual"]):
-        if cell.button(names[m], key="way_" + m, width="stretch", type="primary" if main and m == (modes or ["manual"])[0] else "secondary"):
-            ui.go("rec", rec_kind=meal, rec_mode=m)
+        cell.button(names[m], key="way_" + m, width="stretch", type="primary" if main and m == (modes or ["manual"])[0] else "secondary",
+                    on_click=ui.turn, args=("rec",), kwargs=dict(rec_kind=meal, rec_mode=m))
 
 
 def card(ctx, d):
@@ -271,9 +281,8 @@ def card(ctx, d):
     if sure:
         first, options = options[0], options[1:]
         with st.container(key="nextlog"):           # stays in reach at the bottom until the page is scrolled to its place
-            hit = st.button(f'{tr("记入" + NAMES[meal][0], "Anotar " + NAMES[meal][1].lower())} · {title(first["items"], 26)}', key=f"qk_{meal}_top", type="primary", width="stretch")
-        if hit:
-            log(ctx, meal, first["items"])
+            st.button(f'{tr("记入" + NAMES[meal][0], "Anotar " + NAMES[meal][1].lower())} · {title(first["items"], 26)}', key=f"qk_{meal}_top", type="primary", width="stretch",
+                      on_click=log, args=(ctx, meal, first["items"]))
     if options:
         with st.container(key="card_quick"):
             rows(ctx, meal, options, 1)
@@ -290,8 +299,5 @@ def gaps(ctx, day, meals):
         for m in meals:
             with st.container(key=f"gap_{m}", horizontal=True, vertical_alignment="center"):
                 st.html(f'<div class="qk"><b>{tr(NAMES[m][0] + "还没记", NAMES[m][1] + " sin registrar")}</b></div>')
-                if st.button(tr("补记", "Completar"), key=f"gapfill_{day}_{m}"):
-                    ui.go("rec", daysel=day, far_day=None, rec_kind=m)
-                if st.button(tr("没吃", "No comí"), key=f"gapskip_{day}_{m}"):
-                    mark_skipped(ctx["root"], day, m)
-                    st.rerun()
+                st.button(tr("补记", "Completar"), key=f"gapfill_{day}_{m}", on_click=ui.turn, args=("rec",), kwargs=dict(daysel=day, far_day=None, rec_kind=m))
+                st.button(tr("没吃", "No comí"), key=f"gapskip_{day}_{m}", on_click=answer, args=(ctx, day, m))

@@ -176,8 +176,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
     if ss.get("plan_dish"):
         return dish_detail(ss.plan_dish, ss.get("plan_factor", 1.0), ss.get("plan_meal"),
                            entries, profile, th_key, tr, lang, today, photos)
-    if st.button(tr("返回灵感","Volver a la idea"), key="plan_back"):
-        ui.go("idea")
+    st.button(tr("返回灵感","Volver a la idea"), key="plan_back", on_click=ui.turn, args=("idea",))
     offset = ss.get("week_offset", 0)
     start = W.week_start(today) + dt.timedelta(weeks=offset)
     end = start + dt.timedelta(days=6)
@@ -291,9 +290,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
             if date==now and editable:
                 log = st.button(tr("按计划吃完","Comí lo planeado"),key="log_"+ident,type="primary",width="stretch")
             with st.container(key="planacts_"+slot, horizontal=True):
-                if st.button(tr("做法","Receta"), key="open_"+slot):
-                    ss.plan_dish, ss.plan_factor, ss.plan_meal = key, m["factor"], meal
-                    st.rerun()
+                st.button(tr("做法","Receta"), key="open_"+slot, on_click=ui.put, kwargs=dict(plan_dish=key,plan_factor=m["factor"],plan_meal=meal))
                 if editable and not locked and st.button(tr("换菜","Cambiar"),key="swap_"+ident):
                     ss.swap_slot = None if ss.get("swap_slot")==ident else ident
                     st.rerun()
@@ -478,10 +475,8 @@ def dish_detail(key, factor, meal, entries, profile, th_key, tr, lang, today, ph
     if not dish:
         st.session_state.plan_dish = None
         return
-    if not actions and st.button(tr("返回本周计划", "Volver al plan"), key="dish_back"):
-        for k in ("plan_dish", "plan_factor", "plan_meal"):
-            st.session_state.pop(k, None)
-        st.rerun()
+    if not actions:
+        st.button(tr("返回本周计划", "Volver al plan"), key="dish_back", on_click=ui.put, kwargs=dict(plan_dish=None, plan_factor=1.0, plan_meal=None))
     n = {k: v * factor for k, v in dish["n"].items()}
     rec = P.RECIPES.get(key) or {}
     if key in photos:

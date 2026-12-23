@@ -76,8 +76,7 @@ def render(ctx, d):
     import plan_page
     from reliability import save_entry
     tr, ss = ctx["tr"], st.session_state
-    if st.button(tr("返回今日", "Volver a hoy"), key="idea_back"):
-        ui.go("today")
+    st.button(tr("返回今日", "Volver a hoy"), key="idea_back", on_click=ui.turn, args=("today",))
     recs, meal, tomorrow, over = choices(ctx, d)
     if not recs:
         st.info(tr("暂无匹配的菜，请检查忌口。", "Sin opciones. Revisá tus restricciones."))
@@ -94,9 +93,8 @@ def render(ctx, d):
     def actions():
         with st.container(key="meal_actions"):
             cells = st.columns(1 if tomorrow else 2)
-        if cells[0].button(tr("换一道", "Otra idea"), key="next_swap", width="stretch", disabled=len(recs) < 2):
-            ss[seen] = ss.get(seen, 0) + 1
-            st.rerun()
+        cells[0].button(tr("换一道", "Otra idea"), key="next_swap", width="stretch", disabled=len(recs) < 2,
+                        on_click=ui.put, kwargs={seen: ss.get(seen, 0) + 1})
         if not tomorrow and cells[1].button(tr("记入" + NAMES[meal][0], "Anotar en " + NAMES[meal][1].lower()), key=f"log_idea_{meal}_{dish['key']}", width="stretch"):
             save_entry(ctx, dict(N.dish_entry(dish, dish["n"]), food=tr(dish["zh"], dish["es"]) + (f" ×{factor:g}" if factor != 1 else ""), date=ctx["day"], kind=meal,
                                  source=("plan:" if dish.get("planned") else "dish:") + dish["key"], created=dt.datetime.now(dt.timezone.utc).isoformat()))
@@ -104,5 +102,4 @@ def render(ctx, d):
 
     fit = "" if tomorrow else evidence.meal_fit(tr, d["remaining"], dish["n"]["kcal"], ctx["macros"]["protein"] - d["p"], dish["n"]["protein"])
     plan_page.dish_detail(dish["key"], factor, meal, ctx["entries"], ctx["profile"], ctx["th_key"], tr, ctx["lang"], ctx["today"], ctx["photos"], actions=actions, note=fit)
-    if st.button(tr("看这一周怎么吃", "Ver el plan de la semana"), key="idea_week", width="stretch"):
-        ui.go("plan", plan_dish=None)
+    st.button(tr("看这一周怎么吃", "Ver el plan de la semana"), key="idea_week", width="stretch", on_click=ui.turn, args=("plan",), kwargs=dict(plan_dish=None))

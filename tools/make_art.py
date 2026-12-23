@@ -15,11 +15,11 @@ KEYS = {"light": "yaya", "power": "lili", "balance": "wanwan", "nourish": "nuan"
 BASE = """
 .bd{transform-origin:0px 98px;animation:breathe 2.6s ease-in-out infinite}
 .ey{animation:blink 4.4s linear infinite}.lf{animation:sway 1.8s ease-in-out infinite}
-.ry{animation:turn 20s linear infinite}.tl{animation:wag .32s ease-in-out infinite alternate}
+.ry{animation:turn 10s linear 1}.tl{animation:wag .32s ease-in-out infinite alternate}
 @keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.025,.97)}}
 @keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
 @keyframes sway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(7deg)}}
-@keyframes turn{to{transform:rotate(360deg)}}
+@keyframes turn{to{transform:rotate(180deg)}}
 @keyframes wag{from{transform:rotate(-14deg)}to{transform:rotate(16deg)}}
 """
 ACT = {
@@ -70,6 +70,15 @@ def sticker(body):
     edge = re.sub(r'stroke-width="[\d.]+"', 'stroke-width="12"', re.sub(r'stroke="#[0-9A-Fa-f]+"', 'stroke="#fff"', body))
     edge = re.sub(r'fill="#[0-9A-Fa-f]+"(?! stroke)', 'fill="#fff" stroke="#fff" stroke-width="9" stroke-linejoin="round"', edge)
     return f'<g transform="translate(0,3)">{edge.replace("#fff", "#E9C9C4")}</g>{edge}{body}'
+
+
+def rest(css, seconds=9):
+    """Loops end after a while: a drawing that never stops keeps the phone redrawing, which costs taps, heat and battery.
+    Back-and-forth moves get an even number, so they end where they began. It plays again when the page is opened."""
+    def turns(m):
+        n = seconds / float(m[1])
+        return m[0].replace("infinite", str(max(2, round(n / 2) * 2) if m[2] else max(1, round(n))))
+    return re.sub(r"(\d*\.?\d+)s [^;{}]*?infinite( alternate)?", turns, css)
 
 
 def doc(w, h, body, box=None):
@@ -156,7 +165,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for f in OUT.glob("*.svg"):
         f.unlink()
-    save = lambda name, text: (OUT / f"{name}.svg").write_text(text, encoding="utf-8")
+    save = lambda name, text: (OUT / f"{name}.svg").write_text(rest(text), encoding="utf-8")
     for key, who in KEYS.items():
         for pose in POSES:
             css = BASE + (TRAIN[key] if pose == "train" else ACT[pose]) + SHADE + STILL

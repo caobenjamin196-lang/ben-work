@@ -45,9 +45,7 @@ ROW_CSS = """<style>
 
 
 def back(tr, title):
-    if st.button(tr("返回", "Volver"), key="me_back"):
-        st.session_state.me_sub = None
-        st.rerun()
+    st.button(tr("返回", "Volver"), key="me_back", on_click=ui.put, kwargs=dict(me_sub=None))
     st.html(ui.head(title))
 
 
@@ -140,9 +138,7 @@ def render(ctx):
     for key, rows in (("melist", rows1), ("melist2", rows2)):
         with st.container(key=key):
             for k, label in rows:
-                if st.button(label, key="me_" + k, width="stretch"):
-                    st.session_state.me_sub = k
-                    st.rerun()
+                st.button(label, key="me_" + k, width="stretch", on_click=ui.put, kwargs=dict(me_sub=k))
     with st.container(key="logout"):
         if st.button(tr("退出登录", "Cerrar sesión"), key="me_logout", width="stretch"):
             ctx["sign_out"](ctx["db"])

@@ -292,23 +292,16 @@ def render(ctx, d):
         st.markdown(tr("**这一天的记录**", "**Registros del día**"))
         if not d["rows"]:
             st.caption(tr("还没有记录。", "Todavía no hay registros."))
+        # one editor at a time: a form for every entry made the page slower with each meal of the day
+        opened = st.session_state.get("edit_open")
         for doc, r in d["rows"].items():
-            with st.expander(f'{kinds[r["kind"]]} · {ui.plain(r["food"])[:30]} · {r.get("calories", r.get("burned", 0)):.0f} kcal'):
-                origin = r.get("origin") or ("recipe" if str(r.get("source","")).startswith(("plan:","dish:")) else "old")
-                sources = {"met":("按体重和时长估算","Estimado por peso y duración"),"manual":("手动录入或修改","Manual o editado"),"copy":("历史复制","Copia del historial"),"quick":("顺手记","Un toque"),
-                           "recipe":("食谱库计算","Receta calculada"),"ai":("AI 估算 · 请核对","Estimación IA · Revisar"),
-                           "ai_db":("AI 估份量，含数据库匹配 · 请核对","Porción estimada con IA y base de datos · Revisar")}
-                if origin != "met" or not r.get("met_value"):
-                    st.caption(tr(*sources.get(origin,("历史记录 · 来源未标注","Historial sin fuente"))))
-                if origin=="met" and r.get("activity") in evidence.MET and r.get("met_value"):
-                    evidence.activity_note(tr, r["activity"], r["met_weight"], r["met_value"])
-                if r["kind"] == "exercise" and r.get("ai_burned") is not None and r["ai_burned"] != r["burned"]:
-                    st.caption(tr(f"AI 原估算 {r['ai_burned']:g} · 当前记录 {r['burned']:g} kcal",
-                                  f"IA inicial {r['ai_burned']:g} · Registro actual {r['burned']:g} kcal"))
-                editor(ctx, "edit" + doc, r, r["kind"], doc)
-                if st.checkbox(tr("确认移除这笔记录", "Confirmar eliminación"), key="check" + doc) and st.button(tr("移至回收站", "Mover a la papelera"), key="remove" + doc):
-                    entries.document(doc).update({"removed": True})
-                    st.rerun()
+            now_open = doc == opened
+            with st.container(key="gap_e_" + doc, horizontal=True, vertical_alignment="center"):
+                st.html(f'<div class="qk"><b>{ui.escape(ui.plain(r["food"]))[:80]}</b><span class="num">{kinds[r["kind"]]} · {r.get("calories", r.get("burned", 0)):.0f} kcal</span></div>')
+                st.button(tr("收起", "Cerrar") if now_open else tr("修改", "Editar"), key="edit_row_" + doc, type="tertiary", on_click=ui.put, kwargs=dict(edit_open=None if now_open else doc))
+            if now_open:
+                with st.container(key="editing"):
+                    one_entry(ctx, doc, r)
         if ctx["removed"]:
             with st.expander(tr("回收站", "Papelera")):
                 for doc, r in ctx["removed"].items():
@@ -410,6 +403,26 @@ def estimate(ctx, info, photos, ex, scope):
         ui.show_top()
 
 
+def one_entry(ctx, doc, r):
+    """Where the numbers of one logged entry came from, and the form to change or remove it."""
+    tr, entries = ctx["tr"], ctx["entries"]
+    origin = r.get("origin") or ("recipe" if str(r.get("source","")).startswith(("plan:","dish:")) else "old")
+    sources = {"met":("按体重和时长估算","Estimado por peso y duración"),"manual":("手动录入或修改","Manual o editado"),"copy":("历史复制","Copia del historial"),"quick":("顺手记","Un toque"),
+               "recipe":("食谱库计算","Receta calculada"),"ai":("AI 估算 · 请核对","Estimación IA · Revisar"),
+               "ai_db":("AI 估份量，含数据库匹配 · 请核对","Porción estimada con IA y base de datos · Revisar")}
+    if origin != "met" or not r.get("met_value"):
+        st.caption(tr(*sources.get(origin,("历史记录 · 来源未标注","Historial sin fuente"))))
+    if origin=="met" and r.get("activity") in evidence.MET and r.get("met_value"):
+        evidence.activity_note(tr, r["activity"], r["met_weight"], r["met_value"])
+    if r["kind"] == "exercise" and r.get("ai_burned") is not None and r["ai_burned"] != r["burned"]:
+        st.caption(tr(f"AI 原估算 {r['ai_burned']:g} · 当前记录 {r['burned']:g} kcal",
+                      f"IA inicial {r['ai_burned']:g} · Registro actual {r['burned']:g} kcal"))
+    editor(ctx, "edit" + doc, r, r["kind"], doc)
+    if st.checkbox(tr("确认移除这笔记录", "Confirmar eliminación"), key="check" + doc) and st.button(tr("移至回收站", "Mover a la papelera"), key="remove" + doc):
+        entries.document(doc).update({"removed": True})
+        st.rerun()
+
+
 def editor(ctx, key, r, kind, doc=None, fold=False):
     """fold: an AI estimate. The confirm button comes first and the numbers sit in a closed panel under it."""
     tr, entries = ctx["tr"], ctx["entries"]
@@ -438,6 +451,7 @@ def editor(ctx, key, r, kind, doc=None, fold=False):
                 if item["food"]!=previous.get("food"):
                     item.update(keys=[],groups=[],source="manual")
                 entries.document(doc).update(item)
+                st.session_state.edit_open = None
             else:
                 meta_scope, meta = st.session_state.get("draft_meta", ("", {}))
                 extra = meta if meta_scope == ctx["day"] + kind and st.session_state.get("draft", ("",))[0] == meta_scope else {}

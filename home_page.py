@@ -205,6 +205,7 @@ def habits(ctx, d, checks):
 
 
 def m_checks(ctx, d):
+    import trends_page
     tr, T, root, day = ctx["tr"], ctx["T"], ctx["root"], ctx["day"]
     doc = root.collection("checks").document(day)
     saved = ctx["day_checks"] if "day_checks" in ctx else (doc.get().to_dict() or {})
@@ -230,11 +231,8 @@ def m_checks(ctx, d):
         cells[1].html(world.window(tr("喝水", "Agua"), tr("喝够了", "Listo") if not cups else tr(f"还差 {cups} 杯", f"Faltan {cups} vasos"), water >= GOAL_ML, "water"))
     if today:
         with st.container(key="bigactions"):
-            tap = st.button(tr("喝了一杯水", "Tomé un vaso de agua"), key="quick_add_water_tile", width="stretch")
-        if tap:
-            doc.set({"water_ml": water + CUP_ML}, merge=True)
-            st.session_state["just_saved"] = dict(kind="water", date=day, ml=CUP_ML, food="")
-            st.rerun()
+            st.button(tr("喝了一杯水", "Tomé un vaso de agua"), key="quick_add_water_tile", width="stretch",
+                      on_click=trends_page.add_water, args=(ctx, day, water, True))
     manual = {"dairy": tr("喝了奶/吃了豆制品", "Tomé lácteos/soja"), "veg": tr("吃了蔬菜水果", "Comí frutas y verduras")}
     with st.popover(tr("没记录的，手动点亮", "Encender a mano"), width="stretch"):
         picked = st.pills(tr("没拍照记录的，可以在这里打勾", "Si no lo registraste, márcalo aquí"), list(manual), format_func=manual.get,
@@ -414,8 +412,7 @@ def render(ctx, d):
         else:
             with st.expander(tr(*names[name])):
                 MODULES[name](ctx,d)
-    if st.button(tr("不知道吃什么？看一道今日灵感","¿Sin ideas? Mirá el plato de hoy"),key="idea_row",width="stretch"):
-        ui.go("idea")
+    st.button(tr("不知道吃什么？看一道今日灵感","¿Sin ideas? Mirá el plato de hoy"),key="idea_row",width="stretch",on_click=ui.turn,args=("idea",))
     with st.expander(tr("自定义首页","Personalizar inicio")):
         with st.form("home_settings_"+theme):
             selected=st.multiselect(tr("按显示顺序选择模块","Elegí las secciones en orden"),options,default=ordered,
