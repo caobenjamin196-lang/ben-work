@@ -76,12 +76,14 @@ class PhaseOne(unittest.TestCase):
         q=MagicMock()
         q.where.return_value=q
         q.stream.return_value=[]
+        def asked():
+            return [(c.kwargs["filter"].field_path,c.kwargs["filter"].op_string,c.kwargs["filter"].value) for c in q.where.call_args_list]
         r.read_entries(q,date,date,"trend","light")
-        q.where.assert_any_call("date",">=","2026-12-01")
+        self.assertIn(("date",">=","2026-12-01"),asked())
         q.reset_mock()
         r.read_entries(q,date,dt.date(2025,1,1),"today","light")
-        q.where.assert_any_call("date",">=","2026-12-25")
-        q.where.assert_any_call("date","==","2025-01-01")
+        self.assertIn(("date",">=","2026-12-25"),asked())
+        self.assertIn(("date","==","2025-01-01"),asked())
 
     def test_duplicate_does_not_charge_again(self):
         tx,usage,guard=MagicMock(),MagicMock(),MagicMock()

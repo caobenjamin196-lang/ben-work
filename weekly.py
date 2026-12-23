@@ -12,16 +12,7 @@ MEALS = ("breakfast", "lunch", "dinner", "snacks")
 SPLIT = {"breakfast": 0.25, "lunch": 0.35, "dinner": 0.30, "snacks": 0.10}
 SODIUM_LIMIT = 2000  # mg/day, WHO adult recommendation
 
-EXCLUDE_GROUPS = {
-    "beef": lambda k: k.startswith("beef"),
-    "pork": lambda k: k.startswith("pork") or k in ("ham", "sausage_pork", "morcilla"),
-    "poultry": lambda k: k.startswith(("chicken", "turkey", "duck")),
-    "seafood": lambda k: k in ("salmon", "white_fish", "tuna_canned", "shrimp", "squid", "mussels"),
-    "dairy": lambda k: k.startswith(("milk", "yogurt", "cheese")) or k in ("butter", "dulce_de_leche", "provolone", "ice_cream"),
-    "egg": lambda k: k.startswith("egg"),
-    "nuts": lambda k: k in ("peanuts", "walnuts", "almonds", "peanut_butter"),
-}
-MEAT = ("beef", "pork", "poultry", "seafood")
+EXCLUDE_GROUPS = N.EXCLUDE_GROUPS
 
 
 def week_start(day):
@@ -63,11 +54,7 @@ def portrait(profile, theme, recent_days):
     return p
 
 
-def _allowed(dish, exclude):
-    bad = set(exclude)
-    if "vegetarian" in bad:
-        bad |= set(MEAT)
-    return not any(EXCLUDE_GROUPS[g](k) for g in bad if g in EXCLUDE_GROUPS for k in dish["ingredients"])
+_allowed = N.allowed
 
 
 def _scaled(dish, f):
@@ -100,6 +87,18 @@ def _score(mode, n, dish, meal_target, protein_goal, local, used, recent, focus=
     return s
 
 
+# Share of the day's protein that should be reached after each meal (weight loss and muscle gain only).
+REACH = {"breakfast": 0.25, "lunch": 0.6, "dinner": 0.9, "snacks": 1.0}
+
+
+def _behind(mode, meal, so_far, goal, n):
+    """Penalty for a dish that leaves the day short of protein."""
+    if mode not in ("light", "power"):
+        return 0
+    need = max(goal * REACH[meal] - so_far, 0)
+    return max(need - n["protein"], 0) / 8
+
+
 def build(profile, theme, start, prefs=None, seed=0, recent_days=None, eaten=()):
     """Return 7 days: [{date, meals: {meal: {key, factor, n}}, totals}].
     recent_days: last 7 days of logs (shapes the focus); eaten: dish keys eaten recently (variety)."""
@@ -129,7 +128,7 @@ def build(profile, theme, start, prefs=None, seed=0, recent_days=None, eaten=())
                     continue
                 f = min(max(round(meal_target / d["n"]["kcal"], 1), lo), hi)
                 n = _scaled(d, f)
-                s = _score(mode, n, d, meal_target, protein_goal, local, used, recent, focus, eaten) + rnd.uniform(0, 0.6)
+                s = _score(mode, n, d, meal_target, protein_goal, local, used, recent, focus, eaten) + rnd.uniform(0, 0.6) - _behind(mode, meal, tot["protein"], prot, n)
                 if best is None or s > best[0]:
                     best = (s, d, f, n)
             if best:
@@ -202,6 +201,15 @@ def merge_days(old, fresh, dates, occupied, prefs):
     return fresh
 
 
+def is_stale(saved, prefs, theme, target, now="", occupied=()):
+    """Does a saved week no longer match the profile? Also true when an open meal breaks a restriction."""
+    if (not saved.get("days") or saved.get("prefs") != prefs or saved.get("theme") != theme
+            or saved.get("target") != target or not set(saved.get("dish_keys", [])) <= set(DISH)):
+        return True
+    return any(day["date"] >= now and (day["date"], meal) not in occupied and not _allowed(DISH[m["key"]], prefs.get("exclude", []))
+               for day in saved["days"] for meal, m in day["meals"].items() if m["key"] in DISH)
+
+
 def recount(day):
     tot = dict.fromkeys(N.FIELDS, 0.0)
     for m in day["meals"].values():
@@ -237,7 +245,7 @@ def reasons_for_meal(meal, lang="zh"):
     if "lowsalt" in d["tags"] or n["sodium"] < 300:
         out.append("少盐" if zh else "bajo en sal")
     if f != 1:
-        out.append(f"份量 ×{f:g}，贴合你这一餐的热量" if zh else f"porción ×{f:g} para ajustarse a tu meta")
+        out.append(f"按你这一餐的热量，安排 {f:g} 份" if zh else f"{f:g} porciones, según tu meta")
     return out[:4]
 
 

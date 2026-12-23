@@ -71,13 +71,18 @@ def admit(db, me, invited, tr, sign_out, draw_header):
         me["role"]="user"
         return
     draw_header("light")
-    st.subheader(tr(*STATUS[state]))
-    st.text(email)
     if state=="pending":
-        st.info(tr("账号已创建，申请已自动提交。无需重复注册或另发邮箱。","Solicitud enviada. No hace falta registrarte otra vez."))
+        import html, companions
+        steps = [(tr("账号已建好","Cuenta creada"), html.escape(email), "ok"),
+                 (tr("等管理员开通","Falta que un administrador la active"), tr("这是小范围内测，管理员会逐个人工开通。认识邀请你的人，可以直接提醒一声。","Es una prueba cerrada y cada acceso se aprueba a mano. Si conocés a quien te invitó, avisale."), "now"),
+                 (tr("填资料，开始用","Completar tus datos y empezar"), tr("开通后回到这一页，点「看看开通了没」就能进去。","Cuando te activen, volvé acá y tocá «Ver si ya está»."), "")]
+        st.html(f'''<div class="hero"><div class="top"><img class="anim-bob" src="app/static/{companions.pose("light",False,"wave")}" alt="" style="width:104px;height:104px;margin:-8px">
+          <div><div style="font-size:1.25rem;font-weight:650">{tr("就差一步了","Falta un paso")}</div>
+          <div class="sub">{tr("申请已经自动提交，不用重复注册。","Tu solicitud ya se envió, no hace falta registrarte otra vez.")}</div></div></div></div>
+          <ol class="steps">'''+"".join(f'<li class="{c}"><b>{t}</b><span>{x}</span></li>' for t,x,c in steps)+"</ol>")
         if me.get("email_verified"):
             with st.form("redeem",clear_on_submit=True):
-                code = st.text_input(tr("有邀请码？","¿Tenés un código?"),type="password",max_chars=32)
+                code = st.text_input(tr("有邀请码？","¿Tenés un código?"),max_chars=32,placeholder=tr("16 位字母和数字，有就能马上开通","16 letras y números: activa al instante"))
                 if st.form_submit_button(tr("使用邀请码开通","Activar con código"),type="primary"):
                     ticket=db.collection("beta_codes").document(code_id(code))
                     if code.strip() and fs.transactional(consume)(db.transaction(),ref,ticket,uid,email,dt.datetime.now(UTC)):
@@ -86,10 +91,12 @@ def admit(db, me, invited, tr, sign_out, draw_header):
         else:
             st.caption(tr("使用邀请码需完成邮箱验证并重新登录。","Verificá el correo y volvé a entrar para usar un código."))
     else:
+        st.subheader(tr(*STATUS[state]))
+        st.text(email)
         st.info(tr("如需复核，请联系管理员。","Contactá al administrador para una revisión."))
-    if st.button(tr("刷新开通状态","Actualizar acceso")):
+    if st.button(tr("看看开通了没","Ver si ya está"),type="primary",width="stretch"):
         st.rerun()
-    if st.button(tr("退出并切换账号","Cambiar cuenta")):
+    if st.button(tr("退出并切换账号","Cambiar cuenta"),width="stretch"):
         sign_out(db)
     st.stop()
 

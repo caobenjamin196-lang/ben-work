@@ -120,10 +120,10 @@ def quick_log(ctx, day, values, water_tile=False):
                 if field=="water" and water_tile:
                     title, val = tr("修改饮水","Editar agua"), None
                 suffix = "" if val is None else f" · {val:g} {unit}"
-                if st.button(f"{title}{suffix}",key="quick_"+field,type="primary" if val is None and not (field=="water" and water_tile) else "secondary",use_container_width=True):
+                if st.button(f"{title}{suffix}",key="quick_"+field,width="stretch"):
                     choice = (field,stamp)
                     st.session_state[state] = None if st.session_state.get(state)==choice else choice
-            if day==ctx["today"] and not water_tile and st.button("+250",key="quick_add_water"):
+            if day==ctx["today"] and not water_tile and st.button("+250 mL",key="quick_add_water"):
                 save_measure(ctx,"water",stamp,(values.get("water") or 0)+250)
                 if st.session_state.get("nav")=="today":
                     st.session_state["just_saved"]=dict(kind="water",date=stamp,ml=250,food="")
@@ -148,7 +148,7 @@ def quick_log(ctx, day, values, water_tile=False):
                 st.caption(tr("今天的体重会更新预算，补填过去只更新历史曲线。","Solo el peso de hoy recalcula tu meta."))
             else:
                 value = st.number_input(tr("当天饮水总量（mL）","Agua total del día (mL)"),0,None,val,step=50,key=key)
-            if st.form_submit_button(tr("保存记录","Guardar"),type="primary",use_container_width=True):
+            if st.form_submit_button(tr("保存记录","Guardar"),type="primary",width="stretch"):
                 if value is None:
                     st.warning(tr("请先输入数值。","Ingresá un valor."))
                 else:
@@ -212,7 +212,7 @@ def dashboard(ctx, pts):
             if date==dates[-1]:
                 stamp = tr("今日同步","Hoy")
         if col.button(f"{name(k)}  \n**{fmt(k,v).strip()}**  \n{stamp}",type="primary" if k==active else "secondary",
-                      key="trend_"+theme+k,disabled=k==active,use_container_width=True):
+                      key="trend_"+theme+k,disabled=k==active,width="stretch"):
             st.session_state[state] = k
             st.rerun()
     extra = [k for k in choices if k not in primary]
@@ -286,7 +286,7 @@ def dashboard(ctx, pts):
         night = ctx["T"].get("night")
         chart = chart.properties(height=190,background="transparent").configure_axis(
             labelColor="#A5A9C9" if night else "#526070",gridColor="#2A2860" if night else "#E2E8F0",domainColor="#3B3870" if night else "#CBD5E1",tickColor="#3B3870" if night else "#CBD5E1")
-        st.altair_chart(chart,key=key,on_select=select_day,use_container_width=True)
+        st.altair_chart(chart,key=key,on_select=select_day,width="stretch")
         day = st.selectbox(tr("点图表或选日期查看明细","Tocá el gráfico o elegí una fecha"),recorded,key=key+"_day")
         d = data[day]
         if active=="calories" and ctx["profile"].get("target"):
@@ -330,31 +330,31 @@ def render(ctx):
         else:
             st.caption(tr("记两次以上体重就能看到曲线。", "Registra tu peso al menos dos veces para ver la curva."))
 
-    # ---------- last 7 days ----------
-    lo = (today - dt.timedelta(days=6)).isoformat()
-    hi = today.isoformat()
-    rows = [r for r in ctx["rows_all"].values() if lo <= r["date"] <= hi]
-    tot = summary(rows, lo, hi)
-    # ---------- AI review ----------
+    # ---------- AI review of the period chosen at the top ----------
     cfg, left = ctx["cfg"], ctx["ai_left"]()
-    month_tot = summary(ctx["rows_all"].values(), today.replace(day=1).isoformat(), hi)
+    span = st.session_state.get("trend_period") or 7
+    lo, hi = (today - dt.timedelta(days=span - 1)).isoformat(), today.isoformat()
+    data = summary([r for r in ctx["rows_all"].values() if lo <= r["date"] <= hi], lo, hi)
+    span_name = tr(f"近 {span} 天", f"{span} días")
     with st.container(border=True, key="card_review"):
         st.markdown(tr("**AI 营养回顾**", "**Resumen con IA**"))
-        st.caption(tr("只发送所选时段每天的营养合计给 ", "Solo se envían los totales diarios a ") + cfg.get("text", {}).get("provider", tr("未配置", "sin configurar"))
+        st.caption(tr("跟着上面选的时段走。只发送每天的营养合计给 ", "Usa el período elegido arriba. Solo se envían los totales diarios a ") + cfg.get("text", {}).get("provider", tr("未配置", "sin configurar"))
                    + tr("。没记录的天不等于没吃。", ". Un día sin registros no significa cero consumo."))
-        c1, c2 = st.columns(2)
-        for col, title, data in ((c1, tr("近 7 天", "7 días"), tot), (c2, tr("本月", "Este mes"), month_tot)):
-            if col.button(title, key="review_" + title, disabled=not data or not cfg.get("text") or left <= 0, use_container_width=True):
-                stage.busy(loader.html(ctx["th_key"], [tr("汇总记录", "Reuniendo registros"), tr("分析趋势", "Analizando tendencias"), tr("写建议", "Escribiendo sugerencias")], admin=ctx["me"]["role"]=="admin", profile=profile, lang=ctx["lang"]))
-                try:
-                    with ctx["ai_spend"](reliability.fingerprint("review",data,ctx["lang"])):
-                        report = ask(cfg, "仅按已记录的天数总结营养趋势，说明缺失和估算局限，不做诊断。请用" + tr("中文", "西班牙语") + "回答。每日千卡及蛋白质、碳水、脂肪克数：" + json.dumps(data))
-                        if not report.strip():
-                            raise ValueError("empty")
-                    stage.idle()
-                    st.session_state.review_text = report
-                except Exception:
-                    stage.idle()
-                    st.warning(tr("回顾暂不可用，饮食记录不受影响。", "El resumen no está disponible; tus registros no se ven afectados."))
+        if st.button(tr("总结", "Resumir ") + span_name, key="review_go", disabled=not data or not cfg.get("text") or left <= 0, width="stretch"):
+            stage.busy(loader.html(ctx["th_key"], [tr("汇总记录", "Reuniendo registros"), tr("分析趋势", "Analizando tendencias"), tr("写建议", "Escribiendo sugerencias")], admin=ctx["me"]["role"]=="admin", profile=profile, lang=ctx["lang"]))
+            try:
+                with ctx["ai_spend"](reliability.fingerprint("review",data,ctx["lang"])):
+                    report = ask(cfg, "仅按已记录的天数总结营养趋势，说明缺失和估算局限，不做诊断。请用" + tr("中文", "西班牙语") + "回答。每日千卡及蛋白质、碳水、脂肪克数：" + json.dumps(data))
+                    if not report.strip():
+                        raise ValueError("empty")
+                stage.idle()
+                st.session_state.review_text = report
+                st.session_state.review_span = span_name
+            except Exception:
+                stage.idle()
+                st.warning(tr("回顾暂不可用，饮食记录不受影响。", "El resumen no está disponible; tus registros no se ven afectados."))
+        if not data:
+            st.caption(tr("这段时间还没有饮食记录。", "Todavía no hay registros en este período."))
         if st.session_state.get("review_text"):
+            st.markdown("**"+st.session_state.get("review_span", span_name)+"**")
             st.markdown(st.session_state.review_text)

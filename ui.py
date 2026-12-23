@@ -248,14 +248,14 @@ def css(th_key):
         gap: 2px; border: none !important; border-radius: 16px !important; padding: .35rem .1rem !important; background: transparent !important; min-height: 52px; }}
     .st-key-bottomnav [role="radiogroup"] button::before {{ content: ""; width: 22px; height: 22px; background: var(--muted);
         -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; }}
-    .st-key-bottomnav [role="radiogroup"] button p {{ font-size: .72rem !important; color: var(--muted) !important; font-weight: 500 !important; }}
+    .st-key-bottomnav [role="radiogroup"] button p {{ font-size: .76rem !important; color: var(--muted) !important; font-weight: 500 !important; }}
     .st-key-bottomnav [role="radiogroup"] button[aria-checked="true"] {{ background: transparent !important; }}
     .st-key-bottomnav [role="radiogroup"] button[aria-checked="true"]::before {{ background: {T['main'] if night else T['dark']}; }}
     .st-key-bottomnav [role="radiogroup"] button[aria-checked="true"] p {{ color: {T['main'] if night else T['dark']} !important; font-weight: 650 !important; }}
     .st-key-bottomnav [role="radiogroup"] button:nth-of-type(3) {{ flex: 0 0 62px !important; min-height: 54px; margin-top: -4px; border-radius: 999px !important;
         background: {T['main']} !important; box-shadow: 0 8px 20px {T['main']}55; justify-content: center !important; }}
     .st-key-bottomnav [role="radiogroup"] button:nth-of-type(3)::before {{ background: #fff !important; width: 26px; height: 26px; }}
-    .st-key-bottomnav [role="radiogroup"] button:nth-of-type(3) p {{ display: block; color: white !important; font-size: .7rem !important; }}
+    .st-key-bottomnav [role="radiogroup"] button:nth-of-type(3) p {{ display: block; color: white !important; font-size: .75rem !important; }}
     @media (max-width: 460px) {{
         .st-key-bottomnav [role="radiogroup"] button:nth-of-type(4) {{ flex-grow: 1.35 !important; }}
         .st-key-bottomnav [role="radiogroup"] button:nth-of-type(5) {{ flex-grow: .85 !important; }}
@@ -355,7 +355,7 @@ def css(th_key):
     [data-testid="stFileUploaderDropzone"] button::after {{ content: "{pick_txt}"; font-size: .95rem; font-weight: 600; color: #fff; }}
     /* refresh: pull down on phones; on a computer the button sits at the end of the page */
     :is(.st-key-topsync, .st-key-mesync), [data-testid="stLayoutWrapper"]:has(> :is(.st-key-topsync, .st-key-mesync)) {{ order: 99; align-items: center; }}
-    @media (pointer: coarse) {{ .st-key-topsync, [data-testid="stLayoutWrapper"]:has(> .st-key-topsync) {{ display: none !important; }} }}
+    @media (pointer: coarse) {{ :is(.st-key-topsync, .st-key-mesync), [data-testid="stLayoutWrapper"]:has(> :is(.st-key-topsync, .st-key-mesync)) {{ display: none !important; }} }}
     [class*="st-key-globalcss"], [data-testid="stLayoutWrapper"]:has(> [class*="st-key-globalcss"]) {{ display: none !important; }}
 
     [data-testid="stMain"] {{ overscroll-behavior-y: contain; }}
@@ -388,12 +388,12 @@ def css(th_key):
     .st-key-recmode [role="radiogroup"] button[aria-checked="true"] {{ background: {T['soft']} !important; }}
     /* plan */
     .st-key-weekjump {{ gap: 4px !important; margin: -6px 0 -4px; }}
-    .st-key-weekjump button {{ padding: .2rem .8rem !important; min-height: 38px; border-radius: 999px !important; border: none !important; background: transparent !important; }}
+    .st-key-weekjump button {{ padding: .2rem .8rem !important; min-height: 44px; border-radius: 999px !important; border: none !important; background: transparent !important; }}
     .st-key-weekjump button p {{ font-size: .88rem !important; color: var(--muted) !important; }}
     .st-key-weekjump button[data-testid="stBaseButton-primary"] {{ background: {T['soft']} !important; }}
     .st-key-weekjump button[data-testid="stBaseButton-primary"] p {{ color: {T['dark']} !important; }}
     .daysum {{ color: var(--ink); font-size: .86rem; }} .daysum .r {{ display: flex; justify-content: space-between; gap: 10px; }}
-    .daysum .m {{ height: 7px; border-radius: 9px; background: {mix(T['main'], p['card'], .16)}; margin-top: 6px; overflow: hidden; }} .daysum .m i {{ display: block; height: 100%; border-radius: 9px; background: {T['main']}; }}
+    .daysum .p {{ margin-top: 7px; font-size: .78rem; color: var(--muted); }} .daysum .m {{ height: 7px; border-radius: 9px; background: {mix(T['main'], p['card'], .16)}; margin-top: 6px; overflow: hidden; }} .daysum .m i {{ display: block; height: 100%; border-radius: 9px; background: {T['main']}; }}
     .nexttag {{ display: inline-block; background: {T['main']}; color: #fff; border-radius: 999px; padding: 1px 9px; font-size: .72rem; font-weight: 650; margin-right: 6px; }}
     [class*="st-key-donerow_"] {{ flex-wrap: nowrap !important; align-items: center; gap: 6px !important; }}
     [class*="st-key-donerow_"] > .stElementContainer:first-child, [class*="st-key-donerow_"] > [data-testid="stElementContainer"]:first-child {{ flex: 1 1 auto !important; min-width: 0; }}
@@ -476,11 +476,32 @@ def css(th_key):
     .stFormSubmitButton > button[data-testid="stBaseButton-secondaryFormSubmit"], [data-testid="stFileUploaderDropzone"] button {{
         border: 0 !important; min-height: 50px; padding-bottom: .75rem !important; box-shadow: inset 0 -5px 0 {mix('#000000', solid, .28)} !important; }}
     .stButton > button[data-testid="stBaseButton-primary"] p, .stFormSubmitButton > button p {{ font-weight: 800 !important; }}
-    .st-key-weekjump .stButton button[data-testid] {{ min-height: 38px !important; padding-bottom: .2rem !important; box-shadow: none !important; }}
+    .st-key-weekjump .stButton button[data-testid] {{ min-height: 44px !important; padding-bottom: .2rem !important; box-shadow: none !important; }}
     .st-key-indicators .stButton button[data-testid] {{ min-height: 90px !important; padding-bottom: .5rem !important; border-radius: 18px !important; border: 1px solid var(--line) !important; }}
     .st-key-indicators .stButton button[data-testid="stBaseButton-primary"] {{ border-color: transparent !important; }}
     {FIELDS if not night else ''}
+    /* a filled look means "chosen", so everything else stays the color of a card */
+    [data-testid="stButtonGroup"] button:not([aria-checked="true"], [aria-pressed="true"]) {{ background-color: var(--card); }}
     .stMain [data-testid="stPills"] button:not([aria-checked="true"], [aria-pressed="true"]) {{ background: var(--card) !important; }}
+    [data-testid="stMain"] {{ overflow-x: hidden !important; }}
+    .st-key-quick_add_water {{ flex: 0 0 auto !important; width: auto !important; }}
+    .st-key-quick_add_water button {{ padding-inline: .55rem !important; }} .st-key-quick_add_water button p {{ white-space: nowrap !important; overflow: visible !important; font-size: .86rem !important; }}
+    .st-key-card_quick_measure :is(.st-key-quick_weight, .st-key-quick_water) {{ flex: 1 1 0 !important; min-width: 0 !important; }}
+    /* finger-sized targets */
+    [data-testid="stExpander"] details > summary {{ min-height: 48px !important; box-sizing: border-box; align-items: center; }}
+    [data-testid="stNumberInputStepDown"], [data-testid="stNumberInputStepUp"] {{ width: 44px !important; min-width: 44px !important; }}
+    .st-key-onb_pairs [data-testid="stNumberInputContainer"] button {{ display: none !important; }}      /* typed, not stepped */
+    [data-testid="stMultiSelect"] .react-aria-ComboBox > [role="group"] {{ background: {p['field']} !important; }}
+    [data-testid="stRadioOption"]:not([data-selected]) > div > div:first-child:not([data-testid]) {{ background: transparent !important; box-shadow: inset 0 0 0 2px {'#6C69A8' if night else '#94A3B8'}; }}
+    [data-testid="stRadioOption"]:not([data-selected]) > div > div:first-child > div {{ background: transparent !important; }}
+    [data-testid="stTextInputRootElement"] button {{ min-width: 44px !important; min-height: 40px !important; }}
+    [data-testid="stButtonGroup"] button {{ min-height: 40px; }}
+    .steps {{ list-style: none; margin: 4px 0 0; padding: 4px 18px; background: var(--card); border-radius: 18px; }}
+    .steps li {{ position: relative; margin: 0 !important; padding: 12px 0 12px 34px; display: flex; flex-direction: column; gap: 3px; color: var(--ink); }}
+    .steps li span {{ font-size: .85rem; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }}
+    .steps li::before {{ content: ""; position: absolute; left: 2px; top: 14px; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #C5D0DB; box-sizing: border-box; }}
+    .steps li.ok::before {{ background: {T['main']}; border-color: {T['main']}; }} .steps li.now::before {{ border-color: {T['main']}; border-width: 5px; }}
+    .steps li:not(:last-child)::after {{ content: ""; position: absolute; left: 9px; top: 32px; bottom: -12px; width: 2px; background: #DCE4EC; }}
     .st-key-bottomnav {{ border-radius: {w['bar']} !important; }}
     .st-key-bottomnav [role="radiogroup"] button {{ border-radius: {w['btn']} !important; }}
     .st-key-bottomnav [role="radiogroup"] button[aria-checked="true"]:not(:nth-of-type(3)) {{ background: {T['soft'] if not night else '#3A3078'} !important; }}
@@ -576,13 +597,34 @@ def css(th_key):
 NAV = ("today", "plan", "rec", "trend", "me")
 
 
+def to_root(ss):
+    """Tapping the open tab again goes back to its first screen, as in other phone apps."""
+    page = ss.nav
+    if page == "me":
+        ss.me_sub = ss.kid_sel = None
+    elif page == "plan":
+        for k in ("plan_dish", "plan_factor", "plan_meal", "plan_from", "plan_date", "swap_slot"):
+            ss.pop(k, None)
+        ss.week_offset = 0
+        ss.week_switch = ss.get("week_switch", 0) + 1
+    ss.nav_top = True
+
+
 def nav(tr):
     labels = {"today": tr("今日", "Hoy"), "plan": tr("计划", "Plan"), "rec": tr("记录", "Registrar"),
               "trend": tr("趋势", "Tendencias"), "me": tr("我的", "Perfil")}
     if "nav_next" in st.session_state:
         st.session_state.nav = st.session_state.pop("nav_next")
-    if st.session_state.get("nav") not in NAV:
-        st.session_state.nav = "today"
+    ss = st.session_state
+    again = "nav" in ss and ss.nav is None and ss.get("nav_last") in NAV     # the open tab was tapped again
+    if again:
+        ss.nav = ss.nav_last
+        to_root(ss)
+    if ss.get("nav") not in NAV:
+        ss.nav = "today"
+    ss.nav_last = ss.nav
+    if ss.pop("nav_top", False):
+        show_top()
     with st.container(key="bottomnav"):
         return st.segmented_control("nav", list(NAV), format_func=labels.get, key="nav", label_visibility="collapsed") or "today"
 

@@ -1,6 +1,8 @@
 """Me page: profile card, grouped list rows, each opening its own sub-view."""
 import streamlit as st
+import budgets
 import evidence
+import zones as Z
 import companions
 
 import ui
@@ -10,7 +12,12 @@ OPT = {"男": "Hombre", "女": "Mujer", "减脂": "Bajar grasa", "营养监测/�
 ACT_LABEL = {"几乎不运动": ("久坐为主（办公室、在家，走动少）", "Sedentaria (oficina o casa, poco movimiento)"),
              "轻度活动": ("日常走动较多（常步行、站着工作）", "Bastante movimiento diario (caminar, trabajo de pie)"),
              "中度活动": ("体力活较多（整天走动、搬运）", "Trabajo físico (todo el día en movimiento, cargar)")}
-ZONES = ["Asia/Shanghai", "America/Montevideo", "America/New_York", "Europe/London"]
+
+
+def too_thin(tr, weight, height):
+    value = budgets.bmi(weight, height)
+    return tr(f"按身高体重算，BMI 是 {value:.1f}，低于成人健康范围（18.5），这里不提供减脂目标。请选「营养监测/维持健康」或「增肌」，对体重有担心可以问问医生。",
+              f"Tu IMC es {value:.1f}, por debajo del rango saludable (18,5): acá no se ofrece bajar grasa. Elegí «Mantener / control» o «Ganar músculo», y consultá a un médico si te preocupa tu peso.")
 
 
 def act_note(tr):
@@ -54,7 +61,7 @@ def display_name(profile, email):
 def edit_name(root, profile, tr):
     if st.session_state.pop("name_saved",False):
         st.success(tr("昵称已更新。","Nombre actualizado."))
-    with st.popover(tr("修改昵称","Editar nombre"),use_container_width=True):
+    with st.popover(tr("修改昵称","Editar nombre"),width="stretch"):
         st.caption(tr("仅更改显示名称。留空保存可恢复默认昵称。","Solo cambia tu nombre visible. Dejalo vacío para volver al original."))
         with st.form("nickname_form"):
             value = st.text_input(tr("昵称","Nombre"),value=profile.get("nickname") or "",max_chars=24)
@@ -82,7 +89,7 @@ def avatar_picker(root, profile, theme, tr):
                         name = tr("跟随主题","Automático") if key=="auto" else tr(*companions.NAMES[key])
                         st.html('<div style="display:grid;place-items:center">'+companions.image(visual,False,tr,68)+'</div>')
                         if st.button(("✓ " if key==current else "")+name,key="avatar_"+key,disabled=key==current,
-                                     type="primary" if key==current else "secondary",use_container_width=True):
+                                     type="primary" if key==current else "secondary",width="stretch"):
                             root.update({"avatar":key})
                             st.session_state.avatar_open=False
                             st.session_state.avatar_saved=True
@@ -116,7 +123,7 @@ def render(ctx):
         with cells[0]:
             edit_name(ctx["root"], profile, tr)
         if me["role"] != "admin":
-            if cells[1].button(tr("更换头像","Cambiar avatar"),key="edit_avatar",use_container_width=True):
+            if cells[1].button(tr("更换头像","Cambiar avatar"),key="edit_avatar",width="stretch"):
                 st.session_state.avatar_open = not st.session_state.get("avatar_open",False)
     if me["role"] != "admin" and st.session_state.get("avatar_open"):
         avatar_picker(ctx["root"],profile,ctx["th_key"],tr)
@@ -133,13 +140,11 @@ def render(ctx):
     for key, rows in (("melist", rows1), ("melist2", rows2)):
         with st.container(key=key):
             for k, label in rows:
-                if st.button(label, key="me_" + k, use_container_width=True):
-                    if k == "prefs":
-                        ui.go("plan", plan_prefs_open=True, week_offset=0, plan_dish=None)
+                if st.button(label, key="me_" + k, width="stretch"):
                     st.session_state.me_sub = k
                     st.rerun()
     with st.container(key="logout"):
-        if st.button(tr("退出登录", "Cerrar sesión"), key="me_logout", use_container_width=True):
+        if st.button(tr("退出登录", "Cerrar sesión"), key="me_logout", width="stretch"):
             ctx["sign_out"](ctx["db"])
 
 
@@ -151,8 +156,11 @@ def s_profile(ctx):
       <div><b class="num">{profile.get("tdee", 0)}</b><br><small class="muted">{tr("维持热量", "Gasto diario")}</small></div>
       <div><b class="num">{profile.get("target", 0)}</b><br><small class="muted">{tr("每日预算", "Meta")}</small></div></div>''')
     evidence.energy(tr, profile)
-    zone = profile.get("timezone", ZONES[0])
-    zones = ZONES + ([zone] if zone not in ZONES else [])
+    note = budgets.held_note(tr, profile)
+    if note:
+        st.info(note)
+    zone = profile.get("timezone", "Asia/Shanghai")
+    zones = Z.options(zone, Z.device())
     with st.form("profile_edit"):
         def pick(label, options, current):
             return st.selectbox(label, options, index=options.index(current) if current in options else 0, format_func=lambda v: tr(v, OPT.get(v, v)))
@@ -164,7 +172,7 @@ def s_profile(ctx):
         act_note(tr)
         e_height = st.number_input(tr("身高 (cm)", "Altura (cm)"), 100, 250, int(profile.get("height", 170)))
         e_age = st.number_input(tr("年龄", "Edad"), 18, 100, int(profile.get("age", 25)))
-        e_zone = st.selectbox(tr("记账时区", "Zona horaria del diario"), zones, index=zones.index(zone))
+        e_zone = st.selectbox(tr("记账时区", "Zona horaria del diario"), zones, index=zones.index(zone), format_func=lambda z: Z.label(z, tr))
         is_admin = ctx["me"]["role"] == "admin"
         theme_opts = [AUTO] + [k for k in USER_THEMES if k != "dog" or is_admin]
         rec = "dog" if is_admin else segment(profile)
@@ -172,11 +180,25 @@ def s_profile(ctx):
         st.html(companions.gallery(is_admin,tr))
         e_theme = st.selectbox(tr("界面版本", "Versión de la app"), theme_opts, index=theme_opts.index(cur) if cur in theme_opts else 0,
                                format_func=lambda k: tr(f"自动（为你推荐：{THEMES[rec]['zh']}）", f"Automático ({THEMES[rec]['es']})") if k == AUTO else tr(THEMES[k]["zh"], THEMES[k]["es"]))
-        if st.form_submit_button(tr("保存资料并重算预算", "Guardar y recalcular"), use_container_width=True):
+        if st.form_submit_button(tr("保存资料并重算预算", "Guardar y recalcular"), width="stretch"):
+            if e_goal == "减脂" and not budgets.may_lose(profile["weight"], e_height):
+                st.warning(too_thin(tr, profile["weight"], e_height))
+                return
             b, t, g, m = ctx["metrics"](e_gender, profile["weight"], e_height, e_age, e_activity, e_goal)
             root.update(dict(gender=e_gender, goal=e_goal, activity=e_activity, height=e_height, age=e_age, timezone=e_zone, theme=e_theme,
                              bmr=b, tdee=t, target=g, macros=m))
             st.rerun()
+
+
+def s_prefs(ctx):
+    import plan_page
+    tr = ctx["tr"]
+    back(tr, tr("口味与忌口", "Gustos y restricciones"))
+    if st.session_state.pop("prefs_saved", False):
+        st.success(tr("已保存。推荐和计划都会按新的来。", "Guardado. Las sugerencias y el plan ya lo tienen en cuenta."))
+    if plan_page.prefs_form(ctx["root"], ctx["profile"].get("plan_prefs", plan_page.NO_PREFS), tr):
+        st.session_state.prefs_saved = True
+        st.rerun()
 
 
 def s_kids(ctx):
@@ -200,10 +222,10 @@ def s_kids(ctx):
     st.caption(tr("孩子页面不显示热量，也不做减重；按年龄段给出一般建议。", "Las páginas de niños no muestran calorías ni metas de peso."))
     with st.container(key="melist"):
         for k in sorted(kid_docs, key=lambda k: kid_docs[k].get("created", "")):
-            if st.button(kid_docs[k].get("name", "?"), key="kid_" + k, use_container_width=True):
+            if st.button(kid_docs[k].get("name", "?"), key="kid_" + k, width="stretch"):
                 st.session_state.kid_sel = k
                 st.rerun()
-        if st.button(tr("添加孩子", "Añadir niño/a"), key="kid_add", use_container_width=True):
+        if st.button(tr("添加孩子", "Añadir niño/a"), key="kid_add", width="stretch"):
             st.session_state.kid_sel = "add"
             st.rerun()
 
@@ -214,12 +236,12 @@ def s_backup(ctx):
     back(tr, tr("数据备份与恢复", "Copia de seguridad"))
     st.caption(tr("把你的资料、饮食和体重记录、孩子的记录、每周方案下载成一个文件，换手机或出问题时可以恢复。",
                   "Descarga tu perfil y todos tus registros en un archivo para restaurarlos si cambias de teléfono o algo falla."))
-    if st.button(tr("准备备份文件", "Preparar copia"), key="prep_backup", use_container_width=True):
+    if st.button(tr("准备备份文件", "Preparar copia"), key="prep_backup", width="stretch"):
         st.session_state.backup_raw = backup.export(root, me["email"])
     if st.session_state.get("backup_raw"):
         st.download_button(tr("下载备份", "Descargar copia"), st.session_state.backup_raw,
                            file_name=f"diet-backup-{ctx['today'].isoformat()}.json", mime="application/json",
-                           key="dl_backup", use_container_width=True, type="primary")
+                           key="dl_backup", width="stretch", type="primary")
     st.divider()
     up = st.file_uploader(tr("从备份恢复（只补回缺少的记录，不会覆盖现有记录）", "Restaurar (solo agrega lo que falta, no sobrescribe)"), type=["json"], key="backup_up")
     if up is not None:
@@ -239,7 +261,7 @@ def s_backup(ctx):
             if not st.checkbox(tr("备份邮箱与当前账号不同。我确认有权导入此文件，且目标账号正确。",
                                   "La copia es de otra cuenta. Confirmo la autorización y la cuenta de destino."),key="confirm_"+token):
                 return
-        if st.button(tr("确认恢复", "Restaurar"), key="do_restore", type="primary", use_container_width=True):
+        if st.button(tr("确认恢复", "Restaurar"), key="do_restore", type="primary", width="stretch"):
             try:
                 r_ = backup.restore(root, bdata)
             except Exception:
@@ -276,4 +298,4 @@ def s_admin(ctx):
     ctx["admin_panel"]()
 
 
-SUBS = dict(profile=s_profile, kids=s_kids, backup=s_backup, lang=s_lang, about=s_about, admin=s_admin, prefs=s_profile)
+SUBS = dict(profile=s_profile, kids=s_kids, backup=s_backup, lang=s_lang, about=s_about, admin=s_admin, prefs=s_prefs)

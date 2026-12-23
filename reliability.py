@@ -73,10 +73,15 @@ def save_entry(ctx, item):
     st.session_state["just_saved"] = {k: item[k] for k in ("food","kind","date","calories","burned") if k in item}
 
 
+def where(query, field, op, value):
+    from google.cloud.firestore_v1.base_query import FieldFilter
+    return query.where(filter=FieldFilter(field, op, value))
+
+
 def between(entries, low, high):
     """Entries from day low to day high as (key, query), for ahead.want and ahead.rows."""
     # a real collection reference has no .path, only documents do
-    return (entries.parent.path, low, high), entries.where("date",">=",low).where("date","<=",high)
+    return (entries.parent.path, low, high), where(where(entries,"date",">=",low),"date","<=",high)
 
 
 def window(today, page, theme):
@@ -93,6 +98,6 @@ def read_entries(entries, today, chosen, page, theme):
     low = window(today, page, theme)
     rows = {doc.id:doc.to_dict() for doc in ahead.rows(*between(entries, low.isoformat(), today.isoformat()))}
     if chosen < low:
-        extra = entries.where("date","==",chosen.isoformat())
+        extra = where(entries,"date","==",chosen.isoformat())
         rows.update({doc.id:doc.to_dict() for doc in extra.stream()})
     return rows

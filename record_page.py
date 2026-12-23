@@ -110,7 +110,7 @@ def exercise_picker(ctx, d, scope, ai_available):
     if burned == estimate:
         evidence.activity_note(tr, activity, kg, met, profile.get("age"))
     preview_credit(ctx, d, burned, manual=burned != estimate)
-    if st.button(tr("确认记下", "Guardar"), key="save_activity_"+key, type="primary", disabled=burned<=0, use_container_width=True):
+    if st.button(tr("确认记下", "Guardar"), key="save_activity_"+key, type="primary", disabled=burned<=0, width="stretch"):
         item = validate(dict(food=f"{labels[activity]} · {minutes} min", burned=burned), True)
         reliability.save_entry(ctx, dict(item, date=ctx["day"], kind="exercise", created=now_iso(),
                                          origin="met" if item["burned"]==estimate else "manual",
@@ -118,6 +118,7 @@ def exercise_picker(ctx, d, scope, ai_available):
         st.session_state.pop("draft", None)
         st.session_state.pop("draft_meta", None)
         st.session_state.version = int(version)+1
+        st.session_state.rec_kind = default_kind(ctx["hour"])     # back to food: the next thing to log is a meal
         st.rerun()
     return True
 
@@ -218,7 +219,7 @@ def render(ctx, d):
                     allow=False
                 again = st.session_state.get("draft", ("",))[0] == scope
                 label = tr("重新估算", "Estimar de nuevo") if again else tr("估算这份饭菜", "Estimar esta comida") if photos else tr("AI 估算", "Estimar con IA")
-                if action.button(label, key="estimate_"+scope, type="secondary" if again else "primary", disabled=not allow or not cfg.get(channel) or left <= 0 or not (info.strip() or photos), use_container_width=True):
+                if action.button(label, key="estimate_"+scope, type="secondary" if again else "primary", disabled=not allow or not cfg.get(channel) or left <= 0 or not (info.strip() or photos), width="stretch"):
                     if not ex and (gross or waste) and gross<=waste:
                         st.warning(tr("总重必须大于不可食部分。","El peso total debe superar la parte no comestible."))
                     else:
@@ -254,7 +255,7 @@ def render(ctx, d):
                 missing = st.session_state.get("draft_missing", ("", []))
                 with result_slot:
                     if not ex and missing[0] == scope and missing[1]:
-                        st.warning(tr("没能估算，还没算进去：", "Sin estimar, no está incluido: ") + tr("、", ", ").join(dict.fromkeys(missing[1])) + tr("。可以另外记一笔。", ". Podés registrarlo aparte."))
+                        st.warning(tr("没算进去：", "No está incluido: ") + tr("、", ", ").join(dict.fromkeys(missing[1])) + tr("，可以另记。", ". Registralo aparte."))
                     editor(ctx, editor_key, draft, kind, fold=not ex)
                     if not ex:
                         st.caption(evidence.food_note(tr, parts))
@@ -263,8 +264,8 @@ def render(ctx, d):
 
     if not ex and day == ctx["today"].isoformat():
         with st.expander(tr("不知道吃什么？看看推荐", "¿No sabes qué comer? Sugerencias")):
-            recs = nutrition.recommend(th_key, kind, d["remaining"], ctx["macros"]["protein"] - d["p"], dict(protein=d["p"], carbs=d["c"], fat=d["f"]), ctx["zone"])
-            st.caption(tr("按食谱份量估算 · USDA SR28", "Estimación por porción · USDA SR28"))
+            recs = nutrition.recommend(th_key, kind, d["remaining"], ctx["macros"]["protein"] - d["p"], dict(protein=d["p"], carbs=d["c"], fat=d["f"]), ctx["zone"], exclude=nutrition.excluded(profile))
+            st.caption(tr("按食谱的一份估算", "Estimación por porción"))
             for dish in recs:
                 n = dish["n"]
                 c1, c2 = st.columns([3, 2], vertical_alignment="center")
@@ -287,6 +288,7 @@ def render(ctx, d):
                     src = recent[pick_food]
                     keep = {k: src[k] for k in (("food", "burned") if ex else ("food", "groups", "keys") + FIELDS) if k in src}
                     reliability.save_entry(ctx,dict(keep, origin="copy", date=day, kind=kind, created=now_iso()))
+                    st.session_state.rec_kind = default_kind(ctx["hour"])
                     st.rerun()
 
     with st.container(border=True, key="card_today"):
@@ -424,7 +426,7 @@ def editor(ctx, key, r, kind, doc=None, fold=False):
             cols = st.columns(len(labels))
         for col, (f, label) in zip(cols, labels.items()):
             values[f] = col.number_input(label, 0., 50000., float(r.get(f, 0)), key=key + f)
-        save = (confirm or st).form_submit_button(tr("保存修改", "Guardar cambios") if doc else tr("确认记下", "Guardar"), use_container_width=True)
+        save = (confirm or st).form_submit_button(tr("保存修改", "Guardar cambios") if doc else tr("确认记下", "Guardar"), width="stretch")
         if save:
             try:
                 item = validate(values, exercise)
@@ -448,6 +450,8 @@ def editor(ctx, key, r, kind, doc=None, fold=False):
                 elif any(item.get(k)!=st.session_state.draft[1].get(k) for k in (("burned",) if exercise else FIELDS)):
                     extra["origin"]="manual"
                 reliability.save_entry(ctx,dict(item, **extra, date=ctx["day"], kind=kind, created=now_iso()))
+                if exercise:
+                    st.session_state.rec_kind = default_kind(ctx["hour"])
                 st.session_state.pop("draft", None)
                 st.session_state.pop("draft_meta", None)
                 st.session_state.version = st.session_state.get("version", 0) + 1

@@ -135,7 +135,33 @@ def dish_info(d):
 ALL = [dish_info(d) for d in DISHES]
 
 
-def recommend(theme, meal, remaining_kcal, protein_gap, eaten, zone="", k=3):
+# What each "I don't eat this" choice covers. Foods made with it count too: mayonnaise, croissants and the
+# egg noodles behind noodles_cooked (USDA "Noodles, egg, enriched, cooked").
+EXCLUDE_GROUPS = {
+    "beef": lambda k: k.startswith("beef"),
+    "pork": lambda k: k.startswith("pork") or k in ("ham", "sausage_pork", "morcilla"),
+    "lamb": lambda k: k.startswith("lamb"),
+    "poultry": lambda k: k.startswith(("chicken", "turkey", "duck")),
+    "seafood": lambda k: k in ("salmon", "white_fish", "tuna_canned", "shrimp", "squid", "mussels"),
+    "dairy": lambda k: k.startswith(("milk", "yogurt", "cheese")) or k in ("butter", "dulce_de_leche", "provolone", "ice_cream", "croissant", "cookies", "mashed_potato", "chocolate_dark"),
+    "egg": lambda k: k.startswith("egg") and k != "eggplant" or k in ("mayonnaise", "noodles_cooked", "dumpling_wrapper", "croissant", "cookies"),
+    "nuts": lambda k: k in ("peanuts", "walnuts", "almonds", "peanut_butter"),
+}
+MEAT = ("beef", "pork", "lamb", "poultry", "seafood")
+
+
+def allowed(dish, exclude):
+    bad = set(exclude or ())
+    if "vegetarian" in bad:
+        bad |= set(MEAT)
+    return not any(EXCLUDE_GROUPS[g](k) for g in bad if g in EXCLUDE_GROUPS for k in dish["ingredients"])
+
+
+def excluded(profile):
+    return tuple((profile.get("plan_prefs") or {}).get("exclude") or ())
+
+
+def recommend(theme, meal, remaining_kcal, protein_gap, eaten, zone="", k=3, exclude=()):
     """Pick k dishes for the next meal. eaten = dict(protein, carbs, fat) already logged today."""
     if meal not in MEAL_KCAL:
         return []
@@ -145,7 +171,7 @@ def recommend(theme, meal, remaining_kcal, protein_gap, eaten, zone="", k=3):
     local = "uy" if "Montevideo" in zone else "cn" if "Shanghai" in zone else None
     scored = []
     for d in ALL:
-        if meal not in d["meals"]:
+        if meal not in d["meals"] or not allowed(d, exclude):
             continue
         n, tags = d["n"], d["tags"]
         s = 0.0

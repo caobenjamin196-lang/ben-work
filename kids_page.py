@@ -66,7 +66,7 @@ def render(kid_id, kid, kids_col, tr, es, today):
         st.caption(tr(f"手动测量 · 距上次 {elapsed} 天，有新测量可补记。",f"Medición manual · Hace {elapsed} días. Podés agregar otra medición."))
     else:
         st.caption(tr("身高和体重需要手动测量。","La talla y el peso se registran manualmente."))
-    if st.button((tr("修改今天的身高体重","Editar talla y peso") if day in pts else tr("记录身高体重","Registrar talla y peso")),key="child_open_"+kid_id,type="primary",use_container_width=True):
+    if st.button((tr("修改今天的身高体重","Editar talla y peso") if day in pts else tr("记录身高体重","Registrar talla y peso")),key="child_open_"+kid_id,type="primary",width="stretch"):
         st.session_state.child_measure = None if st.session_state.get("child_measure")==kid_id else kid_id
     if st.session_state.get("child_measure")==kid_id:
         date = st.date_input(tr("测量日期","Fecha de medición"),today,min_value=birth,max_value=today,key="measure_"+kid_id).isoformat()
@@ -91,7 +91,7 @@ def render(kid_id, kid, kids_col, tr, es, today):
             for start in range(0, len(keys), 3):
                 for col, k in zip(st.columns(3), keys[start:start + 3]):
                     on = k in saved
-                    if col.button(options[k], key=f"{'stkon' if on else 'stkoff'}_{k}_{kid_id}", use_container_width=True):
+                    if col.button(options[k], key=f"{'stkon' if on else 'stkoff'}_{k}_{kid_id}", width="stretch"):
                         day_ref.set(dict(day_data, checks=sorted(set(saved) ^ {k})))
                         if not on:
                             st.session_state.kid_glad = kid_id

@@ -195,7 +195,7 @@ def gate(db, settings):
             password = st.text_input(tr("密码", "Contraseña"), type="password", key="in_pw", autocomplete="current-password")
             remember = st.checkbox(tr(f"在此设备保持登录 {SESSION_DAYS} 天", f"Mantener sesión por {SESSION_DAYS} días"), value=True, key="remember_login")
             st.caption(tr("勾选后，下次打开直接进入，不用再输密码。共用的手机或电脑请取消勾选。","Si lo dejás marcado, la próxima vez entrás directo, sin contraseña. Desmarcalo en equipos compartidos."))
-            go = st.form_submit_button(tr("登录", "Entrar"), type="primary", use_container_width=True)
+            go = st.form_submit_button(tr("登录", "Entrar"), type="primary", width="stretch")
         if go:
             try:
                 uid, email, verified, id_token = sign_in(key, email, password)
@@ -216,7 +216,7 @@ def gate(db, settings):
             email = st.text_input(tr("邮箱", "Correo"), key="up_email")
             password = st.text_input(tr(f"密码（至少 {MIN_PASSWORD} 位）", f"Contraseña (mínimo {MIN_PASSWORD})"), type="password", key="up_pw", autocomplete="new-password")
             again = st.text_input(tr("再次输入密码", "Repite la contraseña"), type="password", key="up_pw2", autocomplete="new-password")
-            go = st.form_submit_button(tr("注册", "Crear cuenta"), type="primary", use_container_width=True)
+            go = st.form_submit_button(tr("注册", "Crear cuenta"), type="primary", width="stretch")
         if go:
             if password != again:
                 st.warning(tr("两次输入的密码不一致。", "Las contraseñas no coinciden."))

@@ -33,7 +33,7 @@ else:
     settings = st.secrets
 import nutrition, sys
 # in dependency order
-OUR_MODULES = ("ahead", "browser", "themes", "core", "budgets", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids", "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "home_page", "record_page", "trends_page", "me_page", "plan_page")
+OUR_MODULES = ("ahead", "browser", "themes", "core", "budgets", "zones", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids", "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "home_page", "record_page", "trends_page", "me_page", "plan_page")
 def _reload_data_modules():
     """Streamlit Cloud may keep old copies of our own modules after a git pull. Reload all of them, in dependency
     order, whenever any project .py or data file changes."""
@@ -86,7 +86,7 @@ def look_ahead(account, today=None, theme=None):
         if page in ("today","trend"):
             refs.append(root.collection("checks").document(day))
             queries["weights"]=root.collection("weights")
-        if page=="today": refs.append(root.collection("weights").document(day))
+        if page=="today": refs+=[root.collection("weights").document(day),root.collection("plans").document(weekly.week_start(today).isoformat())]
         if page in ("plan","rec","trend"): refs.append(root.collection("usage").document(today.isoformat()))
         for low,high in spans:
             key,query=reliability.between(entries,low.isoformat(),high.isoformat()); queries[key]=query
@@ -102,6 +102,7 @@ selected_user = me["email"].split("@")[0]
 from themes import THEMES, USER_THEMES, pick, segment, AUTO
 import nutrition
 import ui
+import budgets, me_page, zones
 from me_page import display_name, ACT_LABEL, act_note as _act_note
 def act_note():
     _act_note(tr)
@@ -134,9 +135,9 @@ def photo_admin(db):
     elif missing:
         b1_,b2_=st.columns(2)
         batch=None
-        if b1_.button(tr(f"先试 {min(6,len(missing))} 张",f"Probar {min(6,len(missing))}"), key="gen_photos", use_container_width=True):
+        if b1_.button(tr(f"先试 {min(6,len(missing))} 张",f"Probar {min(6,len(missing))}"), key="gen_photos", width="stretch"):
             batch=missing[:6]
-        if b2_.button(tr(f"生成全部剩余 {len(missing)} 张",f"Generar las {len(missing)} restantes"), key="gen_all_photos", type="primary", use_container_width=True):
+        if b2_.button(tr(f"生成全部剩余 {len(missing)} 张",f"Generar las {len(missing)} restantes"), key="gen_all_photos", type="primary", width="stretch"):
             batch=missing
         if batch:
             st.caption(tr("生成中请保持页面打开、不要锁屏；中途断了也没关系，已生成的会保存，再点一次从缺的继续。",
@@ -205,6 +206,8 @@ root=db.collection("nutrition_v2").document(uid)
 entries=root.collection("entries")
 weights=root.collection("weights")
 profile=ahead.get(root).to_dict()
+if profile:
+    profile=budgets.safe(profile)          # older profiles may hold a budget below the floor
 import legacy as old
 @st.cache_resource
 def legacy_db():
@@ -233,36 +236,46 @@ if profile is None:
     else:
         st.html(f'''<div class="hero"><div class="top"><img class="anim-bob" src="app/static/{companions.pose("light",is_admin,"wave")}" alt="" style="width:112px;height:112px;margin:-10px">
           <div><div style="font-size:1.25rem;font-weight:650">{tr("先认识一下你","Queremos conocerte")}</div>
-          <div class="sub">{tr("填 7 项，马上算出你的每日预算和专属首页。以后都能改。","Siete datos para calcular tu meta y armar tu inicio. Podés cambiarlos después.")}</div></div></div></div>''')
+          <div class="sub">{tr("填几项资料，马上算出你的每日预算和专属首页。以后都能改。","Unos pocos datos para calcular tu meta y armar tu inicio. Podés cambiarlos después.")}</div></div></div></div>''')
     if True:
         with st.form("new_user_form"):
-            new_name = selected_user
-            users = {}
+            choose = tr("请选择","Elegí una opción")
             st.markdown(tr("**1 · 你的目标**","**1 · Tu objetivo**"))
-            goal = st.selectbox(tr("主要目标","Objetivo"), ["减脂", "营养监测/维持健康", "增肌"], format_func=lambda v: tr(v, OPT[v]))
+            goal = st.selectbox(tr("主要目标","Objetivo"), ["减脂", "营养监测/维持健康", "增肌"], index=None, placeholder=choose, format_func=lambda v: tr(v, OPT[v]))
+            st.caption(tr("怀孕、哺乳期，或有糖尿病、肾病、进食障碍等情况，先问医生，不要自己选减脂。",
+                          "Si estás embarazada o amamantando, o tenés diabetes, enfermedad renal o un trastorno alimentario, consultá primero a tu médico y no elijas bajar grasa por tu cuenta."))
             st.markdown(tr("**2 · 身体数据**","**2 · Tus datos**"))
             with st.container(key="onb_pairs"):
                 left_col, right_col = st.columns(2)
-                gender = left_col.selectbox(tr("性别","Sexo"), ["男", "女"], format_func=lambda v: tr(v, OPT[v]))
-                age = right_col.number_input(tr("年龄","Edad"), 18, 100, 25)
-                height = left_col.number_input(tr("身高 (cm)","Altura (cm)"), 100, 250, 170)
-                weight = right_col.number_input(tr("体重 (kg)","Peso (kg)"), 30.0, 200.0, 65.0, step=0.1)
+                gender = left_col.selectbox(tr("性别","Sexo"), ["男", "女"], index=None, placeholder=choose, format_func=lambda v: tr(v, OPT[v]))
+                age = right_col.number_input(tr("年龄","Edad"), 18, 100, None, placeholder="18–100")
+                height = left_col.number_input(tr("身高 (cm)","Altura (cm)"), 100, 250, None, placeholder="cm")
+                weight = right_col.number_input(tr("体重 (kg)","Peso (kg)"), 30.0, 200.0, None, step=0.1, placeholder="kg")
             st.markdown(tr("**3 · 日常生活**","**3 · Tu día a día**"))
-            activity = st.selectbox(tr("日常活动量（不含专门运动）","Actividad diaria (sin ejercicio)"), ["几乎不运动", "轻度活动", "中度活动"], format_func=lambda v: tr(*ACT_LABEL[v]))
+            activity = st.selectbox(tr("日常活动量（不含专门运动）","Actividad diaria (sin ejercicio)"), ["几乎不运动", "轻度活动", "中度活动"], index=None, placeholder=choose, format_func=lambda v: tr(*ACT_LABEL[v]))
             act_note()
-            timezone = st.selectbox(tr("所在时区","Zona horaria"), ["Asia/Shanghai", "America/Montevideo", "America/New_York", "Europe/London"],
-                                    format_func={"Asia/Shanghai":tr("中国（上海）","China (Shanghái)"),"America/Montevideo":tr("乌拉圭（蒙得维的亚）","Uruguay (Montevideo)"),
-                                                 "America/New_York":tr("美国东部（纽约）","EE. UU. (Nueva York)"),"Europe/London":tr("英国（伦敦）","Reino Unido (Londres)")}.get)
-            if st.form_submit_button(tr("生成我的专属方案","Crear mi plan"), type="primary", use_container_width=True) and new_name:
-                bmr, tdee, target, macros = calculate_metrics(gender, weight, height, age, activity, goal)
-                users[new_name] = {
-                    "gender": gender, "age": age, "height": height, "weight": weight, "activity": activity, 
-                    "goal": goal, "bmr": bmr, "tdee": tdee, "target": target, "macros": macros,
-                    "timezone": timezone,
-                    "period": {"is_active": False, "last_start": None, "last_end": None, "cycle_length": 28}
-                }
-                root.create(users[new_name])
-                st.rerun()
+            from plan_page import exclude_picker, NO_PREFS
+            exclude = exclude_picker(tr, key="onb_exclude")
+            here = zones.device()
+            timezone = st.selectbox(tr("所在时区","Zona horaria"), zones.options(here), format_func=lambda z: zones.label(z, tr))
+            if here:
+                st.caption(tr("已按你的手机自动选好。","Elegida según tu teléfono."))
+            if st.form_submit_button(tr("生成我的专属方案","Crear mi plan"), type="primary", width="stretch"):
+                missing=[name for name,value in ((tr("主要目标","objetivo"),goal),(tr("性别","sexo"),gender),(tr("年龄","edad"),age),(tr("身高","altura"),height),
+                                                 (tr("体重","peso"),weight),(tr("日常活动量","actividad diaria"),activity)) if value is None]
+                if missing:
+                    st.warning(tr("还差：","Falta: ")+tr("、",", ").join(missing))
+                elif goal=="减脂" and not budgets.may_lose(weight,height):
+                    st.warning(me_page.too_thin(tr,weight,height))
+                else:
+                    bmr, tdee, target, macros = calculate_metrics(gender, weight, height, age, activity, goal)
+                    root.create({
+                        "gender": gender, "age": age, "height": height, "weight": weight, "activity": activity,
+                        "goal": goal, "bmr": bmr, "tdee": tdee, "target": target, "macros": macros,
+                        "timezone": timezone, "plan_prefs": dict(NO_PREFS, exclude=exclude),
+                        "period": {"is_active": False, "last_start": None, "last_end": None, "cycle_length": 28}
+                    })
+                    st.rerun()
     st.stop()
 u_data=profile
 th_key=pick(profile, is_admin)
@@ -439,6 +452,7 @@ ctx["photos"]=dish_photos_cached(db) if page=="today" else {}
 is_period=False
 if page=="today":
     ctx["hero_slot"]=st.container(key="heroslot")      # the scene stays under the page head; the period panel comes after it
+    zones.ask(root,profile,tr)
 if page=="today" and u_data.get("gender")=="女":
     with st.expander(tr("生理期", "Ciclo menstrual"), expanded=bool((u_data.get("period") or {}).get("is_active"))):
         is_period = False

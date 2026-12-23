@@ -22,6 +22,7 @@ PLATE_LABEL = {"grain": ("谷物主食", "Cereales"), "protein": ("优质蛋白"
                "fruit": ("水果", "Fruta"), "dairy": ("奶和奶制品", "Lácteos")}
 
 
+import budgets
 from budgets import credit
 from reliability import save_entry
 
@@ -240,14 +241,14 @@ def m_checks(ctx, d):
     if today:
         with st.container(key="bigactions"):
             left, right = st.columns([1.7, 1])
-        if left.button(tr("我吃好了", "Ya comí"), key="nourish_log", type="primary", use_container_width=True):
+        if left.button(tr("我吃好了", "Ya comí"), key="nourish_log", type="primary", width="stretch"):
             ui.go("rec")
-        if right.button(tr("一杯水", "Un vaso"), key="quick_add_water_tile", use_container_width=True):
+        if right.button(tr("一杯水", "Un vaso"), key="quick_add_water_tile", width="stretch"):
             doc.set({"water_ml": water + CUP_ML}, merge=True)
             st.session_state["just_saved"] = dict(kind="water", date=day, ml=CUP_ML, food="")
             st.rerun()
     manual = {"dairy": tr("喝了奶/吃了豆制品", "Tomé lácteos/soja"), "veg": tr("吃了蔬菜水果", "Comí frutas y verduras")}
-    with st.popover(tr("没记录的，手动点亮", "Encender a mano"), use_container_width=True):
+    with st.popover(tr("没记录的，手动点亮", "Encender a mano"), width="stretch"):
         picked = st.pills(tr("没拍照记录的，可以在这里打勾", "Si no lo registraste, márcalo aquí"), list(manual), format_func=manual.get,
                           selection_mode="multi", default=[k for k in items if k in manual], key="checks" + day)
         if sorted(picked) != sorted(k for k in items if k in manual):
@@ -338,48 +339,85 @@ def m_meals(ctx, d):
     st.html(f'<div class="hcard" style="padding-top:12px"><div class="ht" style="margin-bottom:4px"><b>{tr("饮食明细", "Comidas registradas")}</b></div>{rows}</div>')
 
 
+def week_plan(ctx):
+    import plan_page
+    try:
+        return plan_page.this_week(ctx["root"], ctx["entries"], ctx["profile"], ctx["th_key"], ctx["today"], ctx["rows_all"].values())
+    except Exception as e:          # the suggestion must never take the home page down
+        import logging
+        logging.getLogger("nutrition").warning("week plan on home: %s", type(e).__name__)
+        return None
+
+
+def planned(week, day):
+    return next((x["meals"] for x in week or () if x["date"] == day), {})
+
+
+def put_plan_first(recs, item, room=None):
+    """Suggestions with the planned dish first. room: calories left when they matter; a planned dish well above it goes last.
+    Returns (suggestions, the planned dish if it was too much)."""
+    import weekly
+    dish = weekly.DISH.get(item["key"]) if item and not item.get("skip") else None
+    if not dish:
+        return recs, None
+    mine = dict(dish, n=dict(dish["n"], **item["n"]), factor=item["factor"], planned=True)
+    rest = [r for r in recs if r["key"] != dish["key"]]
+    if room is not None and mine["n"]["kcal"] > max(room, 0) + 80 and rest and rest[0]["n"]["kcal"] < mine["n"]["kcal"]:
+        return rest + [mine], mine
+    return [mine] + rest, None
+
+
 def m_next(ctx, d):
     tr, T = ctx["tr"], ctx["T"]
     if ctx["day"] != ctx["today"].isoformat():
         return
-    meal, tomorrow = next_meal(ctx["hour"], d["by_meal"], d["remaining"])
+    week = week_plan(ctx)
+    skipped = {m: 1 for m, x in planned(week, ctx["day"]).items() if x.get("skip")}
+    meal, tomorrow = next_meal(ctx["hour"], {**d["by_meal"], **skipped}, d["remaining"])
     if not meal:
         return
     budget = ctx["profile"]["target"] if tomorrow else d["remaining"]
+    from_plan = planned(week, (ctx["today"] + dt.timedelta(days=int(tomorrow))).isoformat()).get(meal)
     recs = N.recommend(ctx["th_key"], meal, budget,
-                       ctx["macros"]["protein"] - (0 if tomorrow else d["p"]), {} if tomorrow else dict(protein=d["p"], carbs=d["c"], fat=d["f"]), ctx["zone"], k=4)
+                       ctx["macros"]["protein"] - (0 if tomorrow else d["p"]), {} if tomorrow else dict(protein=d["p"], carbs=d["c"], fat=d["f"]), ctx["zone"], k=4, exclude=N.excluded(ctx["profile"]))
+    # the weekly plan speaks first, so home and plan show the same dish
+    recs, over = put_plan_first(recs, from_plan, budget if ctx["th_key"] in ("light", "dog") else None)
     if not recs:
         return
     seen = f"next_i_{ctx['day']}_{meal}"
     dish = recs[st.session_state.get(seen, 0) % len(recs)]
-    n = dish["n"]
+    n, factor = dish["n"], dish.get("factor", 1.0)
+    size = " · " + tr(f"{factor:g} 份", f"{factor:g} porciones") if factor != 1 else ""
     photo = ctx["photos"].get(dish["key"])
     pic = f'<img src="{photo}" alt="">' if photo else ""
     meal_name = {"breakfast": ("早餐", "Desayuno"), "lunch": ("午餐", "Almuerzo"), "dinner": ("晚餐", "Cena"), "snacks": ("加餐", "Colación")}[meal]
     if tomorrow:
-        head_txt = tr("明早可以吃", "Para mañana en el desayuno")
+        head_txt = tr("明早计划", "Tu desayuno de mañana") if dish.get("planned") else tr("明早可以吃", "Para mañana en el desayuno")
     else:
-        head_txt = tr(meal_name[0] + "推荐", "Sugerencia de " + meal_name[1].lower()) + " · " + evidence.meal_fit(tr, budget, n["kcal"], ctx["macros"]["protein"] - d["p"], n["protein"])
+        head_txt = (tr(meal_name[0] + "计划", "Tu plan · " + meal_name[1]) if dish.get("planned") else tr(meal_name[0] + "推荐", "Sugerencia de " + meal_name[1].lower())) + " · " + evidence.meal_fit(tr, budget, n["kcal"], ctx["macros"]["protein"] - d["p"], n["protein"])
     st.html(f'''<div class="dishcard">{pic}<div><div class="k">{head_txt}</div>
       <div class="n">{tr(dish["zh"], dish["es"])}</div>
-      <div class="d num">{tr("约", "≈")} {n["kcal"]:.0f} kcal · {tr("蛋白质", "proteína")} {n["protein"]:.0f} g · USDA SR28</div></div></div>''')
+      <div class="d num">{tr("约", "≈")} {n["kcal"]:.0f} kcal · {tr("蛋白质", "proteína")} {n["protein"]:.0f} g{size}</div></div></div>''')
+    if over and not dish.get("planned"):
+        st.caption(tr(f"计划里是「{over['zh']}」，约 {over['n']['kcal']:.0f} kcal，超出今天剩下的，先推荐轻一点的。",
+                      f"El plan tenía «{over['es']}» (~{over['n']['kcal']:.0f} kcal), más de lo que te queda hoy. Va algo más liviano."))
     if not tomorrow:
         # stays at the bottom of the screen until the page is scrolled to its place under the dish
         with st.container(key="nextlog"):
             log = st.button(f'{tr("记入" + meal_name[0], "Registrar " + meal_name[1].lower())} · {tr(dish["zh"], dish["es"])}',
-                            key=f"next_log_{meal}_{dish['key']}", use_container_width=True, type="primary")
+                            key=f"next_log_{meal}_{dish['key']}", width="stretch", type="primary")
     with st.container(key="meal_actions"):
         cols = st.columns(2)
-    if cols[0].button(tr("看做法", "Receta"), key="next_recipe", use_container_width=True):
-        ui.go("plan", plan_dish=dish["key"], plan_factor=1.0, plan_meal=meal)
-    if cols[1].button(tr("换一道", "Cambiar"), key="next_swap", use_container_width=True, disabled=len(recs) < 2):
+    if cols[0].button(tr("看做法", "Receta"), key="next_recipe", width="stretch"):
+        ui.go("plan", plan_from="today", plan_dish=dish["key"], plan_factor=factor, plan_meal=meal)
+    if cols[1].button(tr("换一道", "Cambiar"), key="next_swap", width="stretch", disabled=len(recs) < 2):
         st.session_state[seen] = st.session_state.get(seen, 0) + 1
         st.rerun()
     if tomorrow:
         return
     if log:
-        save_entry(ctx, dict(N.dish_entry(dish, n), food=tr(dish["zh"], dish["es"]), date=ctx["day"], kind=meal,
-                             source="dish:" + dish["key"], created=dt.datetime.now(dt.timezone.utc).isoformat()))
+        save_entry(ctx, dict(N.dish_entry(dish, n), food=tr(dish["zh"], dish["es"]) + (f" ×{factor:g}" if factor != 1 else ""), date=ctx["day"], kind=meal,
+                             source=("plan:" if dish.get("planned") else "dish:") + dish["key"], created=dt.datetime.now(dt.timezone.utc).isoformat()))
         st.rerun()
 
 
@@ -456,6 +494,8 @@ def render(ctx, d):
         MODULES[modules[0]](ctx,d)
         if just_reached(ctx,d,checks):
             show_moment(ctx,d)
+    if budgets.held(ctx["profile"]) == "under":
+        st.info(budgets.held_note(tr, ctx["profile"]))
     if estimated(checks):
         st.caption(tr("旧饮水记录按每杯 250 mL 估算，可修改总量。","Registro estimado a 250 mL por vaso. Podés editar el total."))
     def shortcuts():
