@@ -92,7 +92,7 @@ class Feedback(unittest.TestCase):
         with patch.object(stage, "st", MagicMock(session_state=ss)):
             stage.begin(); first = ss["_stage"]; self.assertIn('class="curtain"', first[1]); stage.done()
             stage.begin(); self.assertIs(ss["_stage"], first)              # a tap on the same page
-            ss["nav"] = "plan"; stage.begin(); second = ss["_stage"]; self.assertIn('class="veil"', second[1])
+            ss["nav"] = "diary"; stage.begin(); second = ss["_stage"]; self.assertIn('class="veil"', second[1])
             stage.begin(); self.assertIs(ss["_stage"], second); stage.done()   # the page ran again while building
             ss["nav"] = "me"; stage.begin(); stage.done(); third = ss["_stage"]
             ss["me_sub"] = "kids"; stage.begin(); self.assertIsNot(ss["_stage"], third)

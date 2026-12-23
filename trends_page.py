@@ -10,6 +10,7 @@ import reliability
 import budgets
 
 import loader
+import quick
 import stage
 import ui
 from core import ask, summary
@@ -59,7 +60,7 @@ def daily(rows, weights, checks, protein_goal):
         check = checks.get(day,{})
         if water_ml(check) is not None:
             d["water"] = water_ml(check)
-        if check or "protein" in d:
+        if set(check) - {"skipped"} or "protein" in d:
             items = check.get("items",[])
             flags = [d.get("protein",0)>=.8*(protein_goal or 1),
                      "dairy" in items or "dairy" in groups or any(k.startswith("tofu") or k=="soy_milk" for k in keys),
@@ -173,16 +174,12 @@ def dashboard(ctx, pts):
                                   format_func={n:tr(f"近 {n} 天",f"{n} días") for n in (7,14,30)}.get,key="trend_period") or 7
     dates = [(today-dt.timedelta(days=i)).isoformat() for i in reversed(range(period))]
     rows = [r for r in ctx["rows_all"].values() if r["date"] in dates and not r.get("removed")]
-    checks = {}
-    if theme=="nourish":
-        col = ctx["root"].collection("checks")
-        checks = {doc.id:doc.to_dict() for doc in col.order_by("__name__").start_at(
-            [col.document(dates[0])]).end_at([col.document(dates[-1])]).stream()}
-    else:
-        checks[dates[-1]] = ahead.get(ctx["root"].collection("checks").document(dates[-1])).to_dict() or {}
+    checks = {doc.id: doc.to_dict() for doc in ahead.rows(*reliability.days(ctx["root"].collection("checks"),(today-dt.timedelta(days=29)).isoformat(),dates[-1]))}
+    ctx["range_checks"] = checks
     pgoal = (ctx["profile"].get("macros") or {}).get("protein",80)
     if any(estimated(c) for c in checks.values()):
         st.caption(tr("旧饮水记录按每杯 250 mL 估算。","Se estiman 250 mL por vaso en registros anteriores."))
+    checks = {k:v for k,v in checks.items() if k in dates}
     data = daily(rows,pts,checks,pgoal)
     with quick_slot:
         quick_log(ctx,today,data.get(dates[-1],{}))
@@ -254,9 +251,11 @@ def dashboard(ctx, pts):
                 return
             st.info(tr("这段时间还没有该指标的记录。可换指标或扩大时间范围。","Sin datos. Probá otro indicador o período."))
             return
-        mean = sum(v for _,v in values)/len(values)
+        whole = set(quick.complete(rows,checks,dates[:-1],quick.habit(ctx["rows_all"].values(),dates[-1]) or ("lunch","dinner")))
+        fair = [v for x,v in values if x in whole] if active in ("calories","protein","carbs","fat") else []
+        mean = sum(fair)/len(fair) if fair else sum(v for _,v in values)/len(values)
         delta = values[-1][1]-values[0][1]
-        caption = tr("记录日均值 ","Promedio registrado ")+f"{mean:.1f} "+("mL" if active=="water" else LABEL[active][2])
+        caption = (tr(f"记全的 {len(fair)} 天日均 ",f"Promedio de {len(fair)} días completos ") if fair else tr("记录日均值 ","Promedio registrado "))+f"{mean:.1f} "+("mL" if active=="water" else LABEL[active][2])
         if len(values)>1:
             caption += tr("　·　首末变化 "," · Cambio ")+("+" if delta>0 else "")+fmt(active,delta)
         st.caption(caption)
@@ -330,11 +329,21 @@ def render(ctx):
         else:
             st.caption(tr("记两次以上体重就能看到曲线。", "Registra tu peso al menos dos veces para ver la curva."))
 
+    # ---------- how the logging itself goes ----------
+    recent = {(today - dt.timedelta(days=i)).isoformat() for i in range(7)}
+    good, entries_n, tapped = quick.share(ctx["rows_all"].values(), recent)
+    if entries_n:
+        st.html(f'''<div class="hcard"><div class="ht"><b>{tr("记录习惯", "Cómo registrás")}</b><span>{tr("近 7 天", "7 días")}</span></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;text-align:center;gap:8px"><div><b class="fig" style="font-size:1.35rem">{good}<small> / 7</small></b><br><small class="muted">{tr("记满两餐的天数", "días con dos comidas o más")}</small></div>
+          <div><b class="fig" style="font-size:1.35rem">{tapped}<small> / {entries_n}</small></b><br><small class="muted">{tr("条是一键记的", "con un toque")}</small></div></div></div>''')
     # ---------- AI review of the period chosen at the top ----------
     cfg, left = ctx["cfg"], ctx["ai_left"]()
     span = st.session_state.get("trend_period") or 7
     lo, hi = (today - dt.timedelta(days=span - 1)).isoformat(), today.isoformat()
     data = summary([r for r in ctx["rows_all"].values() if lo <= r["date"] <= hi], lo, hi)
+    dates = [(today - dt.timedelta(days=i)).isoformat() for i in range(span)]
+    whole = set(quick.complete(ctx["rows_all"].values(), ctx.get("range_checks", {}), dates, quick.habit(ctx["rows_all"].values(), hi) or ("lunch", "dinner")))
+    data = {k: dict(v, partial=True) if k not in whole else v for k, v in data.items()}
     span_name = tr(f"近 {span} 天", f"{span} días")
     with st.container(border=True, key="card_review"):
         st.markdown(tr("**AI 营养回顾**", "**Resumen con IA**"))
@@ -344,7 +353,7 @@ def render(ctx):
             stage.busy(loader.html(ctx["th_key"], [tr("汇总记录", "Reuniendo registros"), tr("分析趋势", "Analizando tendencias"), tr("写建议", "Escribiendo sugerencias")], admin=ctx["me"]["role"]=="admin", profile=profile, lang=ctx["lang"]))
             try:
                 with ctx["ai_spend"](reliability.fingerprint("review",data,ctx["lang"])):
-                    report = ask(cfg, "仅按已记录的天数总结营养趋势，说明缺失和估算局限，不做诊断。请用" + tr("中文", "西班牙语") + "回答。每日千卡及蛋白质、碳水、脂肪克数：" + json.dumps(data))
+                    report = ask(cfg, "仅按已记录的天数总结营养趋势，说明缺失和估算局限，不做诊断。partial 为 true 的日子只记了部分餐次，不要当成吃得少。请用" + tr("中文", "西班牙语") + "回答。每日千卡及蛋白质、碳水、脂肪克数：" + json.dumps(data))
                     if not report.strip():
                         raise ValueError("empty")
                 stage.idle()

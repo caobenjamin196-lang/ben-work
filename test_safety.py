@@ -3,7 +3,7 @@ import datetime as dt
 import unittest
 
 import budgets
-import home_page
+import ideas_page
 import nutrition as N
 import weekly as W
 import zones
@@ -97,7 +97,7 @@ class OneSuggestion(unittest.TestCase):
     def test_plan_leads(self):
         recs = N.recommend("light", "dinner", 700, 30, {}, k=4)
         item = W.portion(recs[2]["key"], 1.2)
-        out, over = home_page.put_plan_first(recs, item, 700)
+        out, over = ideas_page.put_plan_first(recs, item, 700)
         self.assertEqual((out[0]["key"], out[0]["factor"], out[0]["n"]["kcal"]), (item["key"], 1.2, item["n"]["kcal"]))
         self.assertEqual(len({d["key"] for d in out}), len(out))
         self.assertIsNone(over)
@@ -105,15 +105,15 @@ class OneSuggestion(unittest.TestCase):
     def test_too_much_for_today_goes_last(self):
         recs = N.recommend("light", "dinner", 250, 30, {}, k=4)
         big = max((d for d in N.ALL if "dinner" in d["meals"]), key=lambda d: d["n"]["kcal"])
-        out, over = home_page.put_plan_first(recs, W.portion(big["key"], 1.4), 250)
+        out, over = ideas_page.put_plan_first(recs, W.portion(big["key"], 1.4), 250)
         self.assertEqual(over["key"], big["key"])
         self.assertNotEqual(out[0]["key"], big["key"])
         self.assertEqual(out[-1]["key"], big["key"])
 
     def test_skipped_or_missing(self):
         recs = N.recommend("light", "dinner", 700, 30, {}, k=4)
-        self.assertEqual(home_page.put_plan_first(recs, None), (recs, None))
-        self.assertEqual(home_page.put_plan_first(recs, dict(W.portion(recs[0]["key"], 1), skip=True)), (recs, None))
+        self.assertEqual(ideas_page.put_plan_first(recs, None), (recs, None))
+        self.assertEqual(ideas_page.put_plan_first(recs, dict(W.portion(recs[0]["key"], 1), skip=True)), (recs, None))
 
     def test_plan_reaches_protein(self):
         p = dict(metrics(dict(gender="女", weight=65, height=170, age=25, activity="几乎不运动", goal="减脂")), timezone="America/Montevideo")

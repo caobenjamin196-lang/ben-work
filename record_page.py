@@ -16,6 +16,7 @@ from PIL import Image
 import loader
 import stage
 import meal_reuse
+import quick
 import nutrition
 import ui
 from core import FIELDS, BadReply, ask, num, parse_json, validate
@@ -172,7 +173,16 @@ def render(ctx, d):
         if mode in ("again", "manual") and st.session_state.get("draft", ("",))[0] == scope:
             mode = "text" if "text" in modes else "photo" if "photo" in modes else mode
     if mode == "again":
-        meal_reuse.render(ctx,kind,kinds[kind],inline=True)
+        # habits first; picking an older meal, changing portions and saved menus are one step further down
+        options = quick.usual(list(ctx["rows_all"].values()), kind, day, profile.get("meal_templates"), k=5)
+        quick.undo_row(ctx)
+        if options:
+            with st.container(key="card_quick"):
+                quick.rows(ctx, kind, options)
+            with st.expander(tr("改份量、选别的日期、存为套餐", "Porciones, otras fechas y menús")):
+                meal_reuse.render(ctx,kind,kinds[kind],inline=True)
+        else:
+            meal_reuse.render(ctx,kind,kinds[kind],inline=True)
     with st.container(border=mode != "again", key="card_log" if mode != "again" else "log_again"):
         result_slot = ctx["notice"] = st.container()        # an estimate shows up here, above the inputs, with its confirm button in view
         if mode == "again":
@@ -262,19 +272,6 @@ def render(ctx, d):
             else:
                 editor(ctx, editor_key, {"food": info}, kind)
 
-    if not ex and day == ctx["today"].isoformat():
-        with st.expander(tr("不知道吃什么？看看推荐", "¿No sabes qué comer? Sugerencias")):
-            recs = nutrition.recommend(th_key, kind, d["remaining"], ctx["macros"]["protein"] - d["p"], dict(protein=d["p"], carbs=d["c"], fat=d["f"]), ctx["zone"], exclude=nutrition.excluded(profile))
-            st.caption(tr("按食谱的一份估算", "Estimación por porción"))
-            for dish in recs:
-                n = dish["n"]
-                c1, c2 = st.columns([3, 2], vertical_alignment="center")
-                c1.markdown(f'**{tr(dish["zh"], dish["es"])}**  \n{n["kcal"]:.0f} kcal · {tr("蛋白质", "Proteína")} {n["protein"]:.0f} g')
-                if c2.button(tr("记入"+kinds[kind], "Registrar "+kinds[kind].lower()), key=f"rec_{scope}_{dish['key']}"):
-                    reliability.save_entry(ctx,dict(nutrition.dish_entry(dish, n), food=tr(dish["zh"], dish["es"]), date=day, kind=kind,
-                                                   source="dish:" + dish["key"], created=now_iso()))
-                    st.rerun()
-
     if ex:
         recent = {}
         for r in sorted(ctx["rows_all"].values(), key=lambda r: (r["date"], r.get("created", "")), reverse=True):
@@ -298,7 +295,7 @@ def render(ctx, d):
         for doc, r in d["rows"].items():
             with st.expander(f'{kinds[r["kind"]]} · {ui.plain(r["food"])[:30]} · {r.get("calories", r.get("burned", 0)):.0f} kcal'):
                 origin = r.get("origin") or ("recipe" if str(r.get("source","")).startswith(("plan:","dish:")) else "old")
-                sources = {"met":("按体重和时长估算","Estimado por peso y duración"),"manual":("手动录入或修改","Manual o editado"),"copy":("历史复制","Copia del historial"),
+                sources = {"met":("按体重和时长估算","Estimado por peso y duración"),"manual":("手动录入或修改","Manual o editado"),"copy":("历史复制","Copia del historial"),"quick":("顺手记","Un toque"),
                            "recipe":("食谱库计算","Receta calculada"),"ai":("AI 估算 · 请核对","Estimación IA · Revisar"),
                            "ai_db":("AI 估份量，含数据库匹配 · 请核对","Porción estimada con IA y base de datos · Revisar")}
                 if origin != "met" or not r.get("met_value"):

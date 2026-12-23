@@ -16,7 +16,8 @@ ICON_NAMES = ("home calendar plus trend user camera pen history chevron back inf
 
 # line icons in front of button labels: Streamlit key prefix -> icon
 BUTTON_ICONS = dict(sync_data="refresh", back_today="undo", quick_weight="scale", quick_water="droplet", quick_editwater="pen",
-                    log_="check", unlog_="undo", planundo="undo", undo="undo", open_="book", swap_="swap", next_recipe="book", next_swap="swap",
+                    log_="check", unlog_="undo", planundo="undo", undo="undo", open_="book", swap_="swap", next_swap="swap", log_idea_="plus", idea_back="back", idea_row="bulb", idea_week="calendar", plan_back="back",
+                    way_photo="camera", way_text="text", way_manual="pen", undo_quick="undo", dy_edit_="pen", dy_unskip_="undo", diary_prev="back", to_diary="back",
                     lock_="lock", fav_="heart", unfav_="heart_fill", edit_="pen", child_open_="ruler",
                     me_back="back", kid_back="back", kid_add="plus", dish_back="back", me_profile="target", me_prefs="utensils", me_kids="child",
                     me_backup="shield", me_lang="globe", me_about="info", me_admin="sliders", me_logout="logout")
@@ -480,6 +481,24 @@ def css(th_key):
     .st-key-indicators .stButton button[data-testid] {{ min-height: 90px !important; padding-bottom: .5rem !important; border-radius: 18px !important; border: 1px solid var(--line) !important; }}
     .st-key-indicators .stButton button[data-testid="stBaseButton-primary"] {{ border-color: transparent !important; }}
     {FIELDS if not night else ''}
+    /* one-tap logging */
+    .qkhead {{ display: flex; flex-direction: column; color: var(--ink); margin: .5rem 2px -.25rem; }}
+    .qkhead b {{ font-size: {'1.35rem' if big else '1.15rem'}; font-weight: 700; line-height: 1.35; }} .qkhead span {{ font-size: .86rem; color: var(--muted); }}
+    .qk {{ color: var(--ink); min-width: 0; line-height: 1.4; }} .qk b {{ display: block; font-weight: 600; font-size: .98rem; overflow-wrap: anywhere; }}
+    .qk span {{ display: block; font-size: .82rem; color: var(--muted); overflow-wrap: anywhere; }} .qk em {{ font-style: normal; font-weight: 500; font-size: .82rem; color: var(--muted); margin-left: 4px; }}
+    .qk b .ic, .qk b svg, .qk b i {{ display: inline-block !important; vertical-align: -3px; color: {T['main']}; }}
+    .st-key-card_quick, .st-key-card_gaps, .st-key-qkundo {{ background: var(--card); padding: 6px 14px !important; gap: 0 !important; border-radius: {w['card']}; }}
+    .st-key-qkundo {{ background: var(--tsoft); }}
+    :is([class*="st-key-qkrow_"], [class*="st-key-gap_"], .st-key-qkundo) {{ flex-wrap: nowrap !important; align-items: center; gap: 8px !important; min-height: 60px; }}
+    :is([class*="st-key-qkrow_"], [class*="st-key-gap_"], .st-key-qkundo) > :is(.stElementContainer, [data-testid="stElementContainer"]):first-child {{ flex: 1 1 auto !important; min-width: 0; }}
+    :is([class*="st-key-qkrow_"], [class*="st-key-gap_"], .st-key-qkundo) > :is(.stElementContainer, [data-testid="stElementContainer"]):not(:first-child) {{ flex: 0 0 auto !important; width: auto !important; }}
+    :is([class*="st-key-qkrow_"], [class*="st-key-gap_"]) .stButton button[data-testid="stBaseButton-secondary"] {{ min-height: 44px !important; padding: .3rem .95rem !important; border: 0 !important; box-shadow: none !important; background: {T['soft'] if not night else '#2A2860'} !important; }}
+    :is([class*="st-key-qkrow_"], [class*="st-key-gap_"]) .stButton button[data-testid="stBaseButton-secondary"] p {{ color: {T['dark'] if not night else '#E0E7FF'} !important; font-size: .92rem !important; font-weight: 600; white-space: nowrap; }}
+    [data-testid="stLayoutWrapper"]:has(> [class*="st-key-qkrow_"]) + [data-testid="stLayoutWrapper"], [data-testid="stLayoutWrapper"]:has(> [class*="st-key-gap_"]) + :is([data-testid="stLayoutWrapper"], .stElementContainer) {{ border-top: 1px solid var(--line); }}
+    .st-key-qkways [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap !important; gap: 8px; }} .st-key-qkways [data-testid="stColumn"] {{ min-width: 0 !important; flex: 1 1 0 !important; }}
+    .st-key-idea_row button {{ justify-content: flex-start !important; min-height: 52px !important; background: var(--card) !important; }}
+    .st-key-idea_row button > div {{ flex: 1 1 auto; justify-content: flex-start !important; text-align: left; }} .st-key-idea_row button p {{ text-align: left; }}
+    .st-key-idea_row button::after {{ content: ""; margin-left: auto; width: 16px; height: 16px; background: var(--muted); -webkit-mask: url(app/static/ui/chevron.svg) center/contain no-repeat; mask: url(app/static/ui/chevron.svg) center/contain no-repeat; }}
     /* a filled look means "chosen", so everything else stays the color of a card */
     [data-testid="stButtonGroup"] button:not([aria-checked="true"], [aria-pressed="true"]) {{ background-color: var(--card); }}
     .stMain [data-testid="stPills"] button:not([aria-checked="true"], [aria-pressed="true"]) {{ background: var(--card) !important; }}
@@ -594,7 +613,16 @@ def css(th_key):
     </style>"""
 
 
-NAV = ("today", "plan", "rec", "trend", "me")
+NAV = ("today", "diary", "rec", "trend", "me")
+BEHIND = ("idea", "plan")       # pages opened from today, without a tab of their own
+
+
+def where(ss):
+    """The page this run shows. The tab bar only knows NAV; the pages behind today are kept in ss.behind."""
+    page = ss.get("nav_next") or ss.get("nav") or ss.get("nav_last") or "today"
+    if page not in NAV:
+        page = "today"
+    return ss.get("behind") or page if page == "today" else page
 
 
 def to_root(ss):
@@ -602,16 +630,22 @@ def to_root(ss):
     page = ss.nav
     if page == "me":
         ss.me_sub = ss.kid_sel = None
-    elif page == "plan":
-        for k in ("plan_dish", "plan_factor", "plan_meal", "plan_from", "plan_date", "swap_slot"):
+    elif page == "today":
+        ss.behind = None
+        for k in ("plan_dish", "plan_factor", "plan_meal", "plan_date", "swap_slot"):
             ss.pop(k, None)
         ss.week_offset = 0
+    elif page == "diary":
+        ss.pop("diary_day", None)
+        ss.diary_week = 0
         ss.week_switch = ss.get("week_switch", 0) + 1
+    elif page == "rec":
+        ss.daysel = ss.far_day = None
     ss.nav_top = True
 
 
 def nav(tr):
-    labels = {"today": tr("今日", "Hoy"), "plan": tr("计划", "Plan"), "rec": tr("记录", "Registrar"),
+    labels = {"today": tr("今日", "Hoy"), "diary": tr("日记", "Diario"), "rec": tr("记录", "Registrar"),
               "trend": tr("趋势", "Tendencias"), "me": tr("我的", "Perfil")}
     if "nav_next" in st.session_state:
         st.session_state.nav = st.session_state.pop("nav_next")
@@ -622,22 +656,28 @@ def nav(tr):
         to_root(ss)
     if ss.get("nav") not in NAV:
         ss.nav = "today"
+    if ss.nav != "today":
+        ss.behind = None
+    if ss.get("nav_last") == "rec" and ss.nav != "rec":
+        ss.daysel = ss.far_day = None           # the record page opens on today again
     ss.nav_last = ss.nav
     if ss.pop("nav_top", False):
         show_top()
     with st.container(key="bottomnav"):
-        return st.segmented_control("nav", list(NAV), format_func=labels.get, key="nav", label_visibility="collapsed") or "today"
+        st.segmented_control("nav", list(NAV), format_func=labels.get, key="nav", label_visibility="collapsed")
+    return where(ss)
 
 
 def go(page, **state):
     """Switch page from code (the nav widget itself cannot be set after it is drawn)."""
-    st.session_state.nav_next = page
+    st.session_state.behind = page if page in BEHIND else None
+    st.session_state.nav_next = "today" if page in BEHIND else page
     for k, v in state.items():
         st.session_state[k] = v
     st.rerun()
 
 
-def day_head(today, tr, key, title):
+def day_head(today, tr, key, title, aside=None):
     """Page head plus a day button. The week strip and the date picker live inside the button, so they take no room.
     title: function(chosen date) -> (title, sub). Returns the chosen date."""
     days = [today - dt.timedelta(days=i) for i in range(6, -1, -1)]
@@ -676,7 +716,10 @@ def day_head(today, tr, key, title):
                 st.segmented_control("day", opts, format_func=lab.get, key=key, on_change=choose_strip, label_visibility="collapsed")
             st.date_input(tr("补录更早的日期", "Completar otra fecha"), value=None, max_value=today, key=key + "_far", on_change=choose_date)
     if chosen != today:
-        st.button(tr("回到今天", "Volver a hoy"), key="back_today", type="tertiary", on_click=back)
+        with st.container(horizontal=True, key="dayback"):
+            if aside:
+                aside(chosen)
+            st.button(tr("回到今天", "Volver a hoy"), key="back_today", type="tertiary", on_click=back)
     return chosen
 
 

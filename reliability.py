@@ -84,6 +84,12 @@ def between(entries, low, high):
     return (entries.parent.path, low, high), where(where(entries,"date",">=",low),"date","<=",high)
 
 
+def days(collection, low, high):
+    """Documents named by date (checks, weights) from low to high, as (key, query)."""
+    ref = collection.document(low)
+    return (ref.path, high), collection.order_by("__name__").start_at([ref]).end_at([collection.document(high)])
+
+
 def window(today, page, theme):
     """First day a page needs."""
     import datetime as dt

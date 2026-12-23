@@ -42,7 +42,7 @@ def scale(item, multiplier):
     return snapshot(data)
 
 
-def save_copy(ctx, kind, items):
+def save_copy(ctx, kind, items, origin="copy"):
     batch=ctx["db"].batch()
     now=dt.datetime.now(dt.timezone.utc).isoformat()
     refs=[]
@@ -53,7 +53,7 @@ def save_copy(ctx, kind, items):
     for i,item in enumerate(items):
         ref=ctx["entries"].document(f"copy_{token}_{i}")
         refs.append(ref)
-        batch.create(ref,dict(snapshot(item),date=ctx["day"],kind=kind,created=now,origin="copy"))
+        batch.create(ref,dict(snapshot(item),date=ctx["day"],kind=kind,created=now,origin=origin))
     results=batch.commit()
     return [(ref.id,res.update_time) for ref,res in zip(refs,results)]
 

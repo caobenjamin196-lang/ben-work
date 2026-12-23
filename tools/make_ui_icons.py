@@ -52,6 +52,7 @@ ICONS = {
     "undo": '<path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3"/>',
     "swap": '<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>',
     "repeat": '<path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H20M17 3l3 3-3 3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H4M7 21l-3-3 3-3"/>',
+    "bulb": '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.7 10.7c.6.5.9 1 .9 1.8h5.6c0-.8.3-1.3.9-1.8A6 6 0 0 0 12 3z"/>',
     "text": '<path d="M4 5h16v11H11l-4 4v-4H4zM8 9h8M8 12h5"/>',
     "mail": '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 8 8 5.5L20 8"/>',
     "ruler": '<rect x="2.5" y="8" width="19" height="8" rx="2"/><path d="M7 8v3M12 8v4M17 8v3"/>',

@@ -33,7 +33,7 @@ else:
     settings = st.secrets
 import nutrition, sys
 # in dependency order
-OUR_MODULES = ("ahead", "browser", "themes", "core", "budgets", "zones", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids", "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "home_page", "record_page", "trends_page", "me_page", "plan_page")
+OUR_MODULES = ("ahead", "browser", "themes", "core", "budgets", "zones", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids", "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "quick", "home_page", "record_page", "trends_page", "diary_page", "me_page", "plan_page", "ideas_page")
 def _reload_data_modules():
     """Streamlit Cloud may keep old copies of our own modules after a git pull. Reload all of them, in dependency
     order, whenever any project .py or data file changes."""
@@ -66,28 +66,37 @@ ahead.clear()
 def look_ahead(account, today=None, theme=None):
     """Ask for everything this run is going to read, all at once (see ahead.py)."""
     from auth import digest
-    import reliability, ui, weekly
+    import diary_page, quick, reliability, ui, weekly
     ss=st.session_state
     root=db.collection("nutrition_v2").document(account["uid"])
     refs=[db.collection("sessions").document(digest(account["token"])),root,db.collection("config").document("access"),
           db.collection("config").document("bindings"),db.collection("beta_access").document(account["uid"])]
     queries={}
     if today:
-        page=ss.get("nav_next") or ss.get("nav") or "today"
-        day=ss.get("_day",today.isoformat()) if page=="today" else today.isoformat()
+        page=ui.where(ss)
+        day=today.isoformat()
         entries=root.collection("entries")
         spans=[]
-        if page in ("today","rec","trend"):
+        if page in ("today","rec","trend","idea"):
             spans=[(reliability.window(today,page,theme),today)]
         elif page=="plan" and not ss.get("plan_dish"):
             start=weekly.week_start(today)+datetime.timedelta(weeks=ss.get("week_offset",0))
             spans=[(today-datetime.timedelta(days=7),today),(start,start+datetime.timedelta(days=6))]
             refs.append(root.collection("plans").document(start.isoformat()))
+        elif page=="diary":
+            first,last=diary_page.spans(ss,today)
+            spans=[(first-datetime.timedelta(days=14),last)]
+            key,query=reliability.days(root.collection("checks"),first.isoformat(),last.isoformat()); queries[key]=query
+        if page=="today" and theme!="dog" and (ss.get("_habit") or (None,))[0]!=quick.span(today):
+            key,query=reliability.between(entries,*quick.span(today)); queries[key]=query
+        if page=="trend":
+            key,query=reliability.days(root.collection("checks"),(today-datetime.timedelta(days=29)).isoformat(),today.isoformat()); queries[key]=query
+        if page=="idea": refs.append(root.collection("plans").document(weekly.week_start(today).isoformat()))
+        if page=="today": refs.append(root.collection("checks").document(day))
         if page in ("today","trend"):
-            refs.append(root.collection("checks").document(day))
             queries["weights"]=root.collection("weights")
-        if page=="today": refs+=[root.collection("weights").document(day),root.collection("plans").document(weekly.week_start(today).isoformat())]
-        if page in ("plan","rec","trend"): refs.append(root.collection("usage").document(today.isoformat()))
+        if page=="today": refs.append(root.collection("weights").document(day))
+        if page in ("today","plan","rec","trend"): refs.append(root.collection("usage").document(today.isoformat()))
         for low,high in spans:
             key,query=reliability.between(entries,low.isoformat(),high.isoformat()); queries[key]=query
     ahead.want(db,refs,queries)
@@ -176,7 +185,7 @@ def photo_admin(db):
 def draw_header(th_key, menu=True):
     """Theme CSS for this run (kept under the old name; the app bar is now part of each page)."""
     ss = st.session_state
-    if (ss.get("nav_next") or ss.get("nav")) == "me" and ss.get("me_sub") == "kids" and (ss.get("view_next") or ss.get("kid_sel")):
+    if ui.where(ss) == "me" and ss.get("me_sub") == "kids" and (ss.get("view_next") or ss.get("kid_sel")):
         th_key = "kids"      # a child's page keeps its own light look, whatever the parent's theme
     with st.container(key="globalcss"):
         st.markdown("\n".join(line.strip() for line in ui.css(th_key).splitlines()), unsafe_allow_html=True)
@@ -412,6 +421,11 @@ if page=="plan":
                      dict(cfg=cfg, ask=ask, left=ai_left(), spend=ai_spend), photos=dish_photos_cached(db), admin=is_admin)
     stage.done()
     st.stop()
+if page=="diary":
+    import diary_page
+    diary_page.render(ctx)
+    stage.done()
+    st.stop()
 if page=="me":
     import me_page
     me_page.render(ctx)
@@ -419,21 +433,22 @@ if page=="me":
     st.stop()
 
 # today / record / trend share the month of entries
-import home_page
+import home_page, quick
 day_key="daysel"
-if page in ("today","rec"):
-    def day_title(chosen):
-        wd=ui.WEEKDAYS[chosen.weekday()]
-        sub=tr(f"{chosen.month}月{chosen.day}日 · 周{wd[0]}", f"{chosen.day}/{chosen.month} · {wd[1]}")
-        if page=="rec":
-            return (tr("记一笔","Registrar") if chosen==today_date else tr("补录","Registro anterior")), sub
-        if chosen!=today_date:
-            return tr("饮食回顾","Resumen del día"), sub
-        nickname=display_name(profile,me["email"])
-        return tr(f"{ui.greeting(tr,hour)}，{nickname}",f"{ui.greeting(tr,hour)}, {nickname}"), sub
-    chosen=ui.day_head(today_date, tr, day_key, day_title)
+def day_sub(chosen):
+    wd=ui.WEEKDAYS[chosen.weekday()]
+    return tr(f"{chosen.month}月{chosen.day}日 · 周{wd[0]}", f"{chosen.day}/{chosen.month} · {wd[1]}")
+def to_diary(chosen):
+    if st.button(tr("回到日记","Volver al diario"),key="to_diary",type="tertiary"):
+        ui.go("diary",diary_day=chosen.isoformat(),diary_week=-((quick.monday(today_date)-quick.monday(chosen)).days//7))
+if page=="rec":
+    chosen=ui.day_head(today_date, tr, day_key, lambda x: (tr("记一笔","Registrar") if x==today_date else tr("补录","Registro anterior"), day_sub(x)), to_diary)
 else:
-    chosen=today_date
+    chosen=today_date          # past days live in the diary
+    if page=="today":
+        nickname=display_name(profile,me["email"])
+        with st.container(key="dayhead"):
+            st.html(ui.head(tr(f"{ui.greeting(tr,hour)}，{nickname}",f"{ui.greeting(tr,hour)}, {nickname}"), day_sub(today_date)))
 day=chosen.isoformat()
 ctx["day"]=day
 st.session_state["_day"]=day
@@ -447,7 +462,7 @@ except Exception:
 ctx["removed"]={k:r for k,r in rows_raw.items() if r.get("removed") and r["date"]==day}
 rows_all={k:nutrition.with_food_tags(r) for k,r in rows_raw.items() if not r.get("removed")}
 ctx["rows_all"]=rows_all
-ctx["photos"]=dish_photos_cached(db) if page=="today" else {}
+ctx["photos"]=dish_photos_cached(db) if page in ("today","idea") else {}
 
 is_period=False
 if page=="today":
@@ -536,6 +551,9 @@ d=home_page.day_data(rows_all, day, profile, target)
 
 if page=="today":
     home_page.render(ctx, d)
+elif page=="idea":
+    import ideas_page
+    ideas_page.render(ctx, d)
 elif page=="rec":
     import record_page
     record_page.render(ctx, d)

@@ -1,5 +1,5 @@
 import unittest
-from home_page import next_meal
+from ideas_page import next_meal
 
 E = {}
 def logged(*meals):

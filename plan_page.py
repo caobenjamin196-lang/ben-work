@@ -176,6 +176,8 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
     if ss.get("plan_dish"):
         return dish_detail(ss.plan_dish, ss.get("plan_factor", 1.0), ss.get("plan_meal"),
                            entries, profile, th_key, tr, lang, today, photos)
+    if st.button(tr("返回灵感","Volver a la idea"), key="plan_back"):
+        ui.go("idea")
     offset = ss.get("week_offset", 0)
     start = W.week_start(today) + dt.timedelta(weeks=offset)
     end = start + dt.timedelta(days=6)
@@ -290,7 +292,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
                 log = st.button(tr("按计划吃完","Comí lo planeado"),key="log_"+ident,type="primary",width="stretch")
             with st.container(key="planacts_"+slot, horizontal=True):
                 if st.button(tr("做法","Receta"), key="open_"+slot):
-                    ss.plan_dish, ss.plan_factor, ss.plan_meal, ss.plan_from = key, m["factor"], meal, None
+                    ss.plan_dish, ss.plan_factor, ss.plan_meal = key, m["factor"], meal
                     st.rerun()
                 if editable and not locked and st.button(tr("换菜","Cambiar"),key="swap_"+ident):
                     ss.swap_slot = None if ss.get("swap_slot")==ident else ident
@@ -388,7 +390,7 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
             with st.container(horizontal=True):
                 if W._allowed(dish,prefs.get("exclude",[])):
                     if st.button(tr(dish["zh"],dish["es"]),key="recipe_"+key):
-                        ss.plan_dish, ss.plan_factor, ss.plan_meal, ss.plan_from = key, 1., None, None
+                        ss.plan_dish, ss.plan_factor, ss.plan_meal = key, 1., None
                         st.rerun()
                 else:
                     st.caption(tr("与忌口冲突 · ","Restricción · ")+tr(dish["zh"],dish["es"]))
@@ -467,21 +469,18 @@ def render(root, entries, profile, th_key, tr, lang, today, ai, photos=None, adm
 
 
 
-def dish_detail(key, factor, meal, entries, profile, th_key, tr, lang, today, photos):
-    """Full page for one dish: photo, nutrition, why, ingredients for this portion, steps."""
+def dish_detail(key, factor, meal, entries, profile, th_key, tr, lang, today, photos, actions=None, note=""):
+    """Full page for one dish: photo, nutrition, why, ingredients for this portion, steps.
+    actions: draws the buttons under the numbers. The page that passes it has its own way back."""
     es = lang == "es"
     T = THEMES[th_key]
     dish = W.DISH.get(key)
     if not dish:
         st.session_state.plan_dish = None
         return
-    home = st.session_state.get("plan_from") == "today"
-    if st.button(tr("返回今日", "Volver a hoy") if home else tr("返回本周计划", "Volver al plan"), key="dish_back"):
+    if not actions and st.button(tr("返回本周计划", "Volver al plan"), key="dish_back"):
         for k in ("plan_dish", "plan_factor", "plan_meal"):
             st.session_state.pop(k, None)
-        if st.session_state.pop("plan_from", None) == "today":
-            import ui
-            ui.go("today")
         st.rerun()
     n = {k: v * factor for k, v in dish["n"].items()}
     rec = P.RECIPES.get(key) or {}
@@ -502,8 +501,11 @@ def dish_detail(key, factor, meal, entries, profile, th_key, tr, lang, today, ph
       <div><b class="num" style="font-size:1.1rem">{n["kcal"]:.0f}</b><br><small class="muted">kcal</small></div>
       <div><b class="num" style="font-size:1.1rem">{n["protein"]:.0f} g</b><br><small class="muted">{tr("蛋白质", "Proteína")}</small></div>
       <div><b class="num" style="font-size:1.1rem">{n["carbs"]:.0f} g</b><br><small class="muted">{tr("碳水", "Carb.")}</small></div>
-      <div><b class="num" style="font-size:1.1rem">{n["fat"]:.0f} g</b><br><small class="muted">{tr("脂肪", "Grasas")}</small></div></div>
-    <div style="background:{T["soft"]};color:{T["dark"] if not T.get("night") else "#E0E7FF"};border-radius:16px;padding:12px 14px;margin:.7rem 0;font-size:.9rem;line-height:1.55">
+      <div><b class="num" style="font-size:1.1rem">{n["fat"]:.0f} g</b><br><small class="muted">{tr("脂肪", "Grasas")}</small></div></div>'''
+            + (f'<div style="font-size:.85rem;color:var(--muted);margin-top:.5rem">{note}</div>' if note else ""))
+    if actions:
+        actions()
+    st.html(f'''<div style="background:{T["soft"]};color:{T["dark"] if not T.get("night") else "#E0E7FF"};border-radius:16px;padding:12px 14px;margin:.7rem 0;font-size:.9rem;line-height:1.55">
       <b>{tr("为什么推荐给你：", "Por qué te lo sugerimos: ")}</b>{("；" if not es else "; ").join(why)}</div>''')
     ing = "".join(f'<span class="chip" style="font-size:.85rem;padding:5px 12px">{N.FOODS[k]["es" if es else "zh"]} {g * factor:.0f} g</span>'
                   for k, g in dish["ingredients"].items() if k in N.FOODS)

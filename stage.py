@@ -87,7 +87,8 @@ def scene():
     ss = st.session_state
     if "account" not in ss:
         return ("open",)
-    page = ss.get("nav_next") or ss.get("nav") or "today"
+    import ui
+    page = ui.where(ss)
     if page == "me":
         sub = ss.get("me_sub")
         return page, sub, (ss.get("view_next") or ss.get("kid_sel")) if sub == "kids" else None
