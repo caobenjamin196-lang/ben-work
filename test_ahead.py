@@ -64,11 +64,44 @@ class RealClient(unittest.TestCase):
         refs = [root, root.collection("checks").document("2026-12-22"), db.collection("config").document("access")]
         ahead.clear()
         with patch.object(firestore.Client, "get_all", lambda self, r: [snap(x) for x in r]), \
-                patch.object(type(query), "stream", lambda self: iter([snap(entries.document("e1"))])):
+                patch.object(type(query), "stream", lambda self, *a, **k: iter([snap(entries.document("e1"))])):
             ahead.want(db, refs, {key: query, "weights": root.collection("weights")})
             self.assertEqual([ahead.get(r).to_dict()["n"] for r in refs], ["u", "2026-12-22", "access"])
+            self.assertEqual([d.id for d in ahead.rows("weights", root.collection("weights"))], ["e1"])
             for page in ("today", "rec", "trend"):
                 self.assertEqual(list(reliability.read_entries(entries, today, today, page, "dog")), ["e1"])
+
+
+class AskTwice(unittest.TestCase):
+    def run_with(self, *replies):
+        prompts, replies = [], list(replies)
+
+        def fake(cfg, prompt, images, json_mode=False):
+            prompts.append(prompt)
+            r = replies.pop(0)
+            if isinstance(r, Exception):
+                raise r
+            return r
+        with patch.object(record_page, "ask", fake):
+            try:
+                return record_page.ask_twice({}, "P", [], record_page.parse_json), prompts
+            except Exception as e:
+                return e, prompts
+
+    def test_second_try(self):
+        from core import BadReply
+        self.assertEqual(self.run_with('{"a":1}')[1], ["P"])
+        got, prompts = self.run_with(BadReply("empty answer"), '{"a":1}')
+        self.assertEqual((got, len(prompts)), ({"a": 1}, 2))
+        self.assertIn("纯数字", prompts[1])
+        got, prompts = self.run_with("???", "???")
+        self.assertIsInstance(got, BadReply)
+        self.assertEqual(len(prompts), 2)
+
+    def test_network_errors_are_not_repeated(self):
+        got, prompts = self.run_with(TimeoutError())
+        self.assertIsInstance(got, TimeoutError)
+        self.assertEqual(len(prompts), 1)
 
 
 class Photos(unittest.TestCase):

@@ -44,18 +44,28 @@ def parse_json(raw):
     """Pull the first JSON object out of a model reply (tolerates fences and text around it)."""
     import re
     text=re.sub(r"```(?:json)?","",raw or "").strip()
+    listed=re.search(r"\[\s*\{",text)
     start,end=text.find("{"),text.rfind("}")
-    if start<0 or end<start: raise ValueError("no json object")
-    return json.loads(text[start:end+1])
+    if start<0 or end<start: raise BadReply(f"no json, {len(text)} chars")
+    try:
+        if listed and listed.start()<start: return {"items":json.loads(text[listed.start():text.rfind("]")+1])}
+        return json.loads(text[start:end+1])
+    except json.JSONDecodeError as e:
+        raise BadReply(f"broken json at {e.pos} of {len(text)} chars") from None
 
 def num(v):
-    """Accept 300, 300.5, "300", "300 g", "300g"; reject anything else."""
+    """Accept 300, 300.5, "300", "300 g", "约300克" and ranges ("150-200 g" gives 175); reject anything else."""
     import re
     if type(v) in (int,float): return float(v)
     if isinstance(v,str):
-        m=re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*(?:g|克|kcal|千卡)?\s*",v)
-        if m: return float(m[1])
+        one=r"(\d+(?:\.\d+)?)\s*(?:g|gr|克|kcal|千卡|大卡)?"
+        m=re.fullmatch(rf"\s*(?:约|大约|大概|aprox\.?|unos|~|≈)?\s*{one}\s*(?:(?:-|–|—|~|～|至|到|a)\s*{one})?\s*(?:左右)?\s*",v,re.I)
+        if m: return (float(m[1])+float(m[2]))/2 if m[2] else float(m[1])
     raise ValueError("not a number")
+
+class BadReply(ValueError):
+    """The AI answered, but not with something we can use. The text says why and goes to the log: never put what the
+    person ate or wrote in it."""
 
 def ask(cfg,prompt,photos=(),send=None,json_mode=False):
     channel=cfg["vision" if photos else "text"]
@@ -65,7 +75,19 @@ def ask(cfg,prompt,photos=(),send=None,json_mode=False):
         content.append(dict(type="image_url",image_url={"url":"data:image/jpeg;base64,"+base64.b64encode(b).decode()}))
     payload=dict(model=channel["model"],messages=[dict(role="user",content=content if photos else prompt)],max_tokens=4096)
     if json_mode: payload["response_format"]={"type":"json_object"}
+    # DeepSeek thinks before answering unless told not to. The thinking uses up max_tokens too, and what is left for
+    # the answer can be nothing at all.
+    if channel["provider"]=="deepseek": payload["thinking"]={"type":"disabled"}
     req=urllib.request.Request(url,json.dumps(payload).encode(),{"Authorization":"Bearer "+channel["key"],"Content-Type":"application/json"})
     if send: return send(req)
     with urllib.request.urlopen(req,timeout=50) as res:
-        return json.load(res)["choices"][0]["message"]["content"].strip()
+        return answer(json.load(res))
+
+def answer(reply):
+    """The text of a chat reply. An empty one is an error that says how the AI stopped."""
+    choice=reply["choices"][0]; text=(choice["message"].get("content") or "").strip()
+    if not text:
+        used=reply.get("usage") or {}
+        raise BadReply(f"empty answer, finish={choice.get('finish_reason')} out={used.get('completion_tokens')} "
+                       f"thinking={(used.get('completion_tokens_details') or {}).get('reasoning_tokens')}")
+    return text

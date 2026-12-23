@@ -23,8 +23,31 @@ class NutritionTest(unittest.TestCase):
     def test_rejects_bad_input(self):
         for bad in [{}, {"items": []}, {"items": [{"key": "egg"}]}, {"items": [{"key": "egg", "grams": -5}]},
                     {"items": [{"key": "x", "grams": 10, "kcal": float("nan"), "protein": 0, "carbs": 0, "fat": 0}]},
-                    {"items": [{"key": "egg", "grams": 10}] * 21}]:
+                    {"items": [{"key": "egg", "grams": 10}] * 41}]:
             self.assertRaises(ValueError, N.from_ai, bad)
+
+    def test_one_bad_ingredient_does_not_spoil_the_meal(self):
+        left = []
+        rec, matched, n = N.from_ai({"items": [
+            {"key": "beef_liver", "name": "牛肝", "grams": "约150克"}, {"key": "mashed_potato", "grams": "180-220 g"},
+            {"key": "", "name": "秘制酱", "grams": 20, "protein": 1, "carbs": 5, "fat": 2},      # no kcal: from the macros
+            {"key": "", "name": "一瓶饮料", "kcal": 90},                                          # no weight, but energy
+            {"key": "onion", "grams": "少许"}, {"key": "", "name": "香菜", "grams": 3}, "?"]}, "zh", skipped=left)
+        self.assertEqual((matched, n), (2, 4))
+        self.assertEqual(left, ["洋葱", "香菜", "?"])
+        self.assertAlmostEqual(rec["calories"], 1.5 * 175 + 2 * 113 + (4 + 20 + 18) + 90, delta=0.2)
+
+    def test_liver_and_mash_match_usda(self):
+        liver, mash = N.FOODS["beef_liver"], N.FOODS["mashed_potato"]
+        self.assertEqual((liver["ndb"], liver["kcal"], liver["protein"], liver["iron"]), ("13327", 175.0, 26.52, 6.17))
+        self.assertEqual((mash["ndb"], mash["kcal"], mash["fat"]), ("11934", 113.0, 4.22))
+
+    def test_no_name_points_to_two_foods(self):
+        seen = {}
+        for k, f in N.FOODS.items():
+            for name in {f["zh"], f["es"], *f["alias_zh"], *f["alias_es"]}:
+                self.assertNotIn(name.lower(), seen, (name, k, seen.get(name.lower())))
+                seen[name.lower()] = k
 
     def test_catalog_has_every_food(self):
         self.assertEqual(N.catalog().count("="), len(N.FOODS))

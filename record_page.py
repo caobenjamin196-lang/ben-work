@@ -18,7 +18,7 @@ import stage
 import meal_reuse
 import nutrition
 import ui
-from core import FIELDS, ask, parse_json, validate
+from core import FIELDS, BadReply, ask, num, parse_json, validate
 
 KINDS = {"breakfast": ("早餐", "Desayuno"), "lunch": ("午餐", "Almuerzo"), "dinner": ("晚餐", "Cena"),
          "snacks": ("加餐", "Colación"), "exercise": ("运动", "Ejercicio")}
@@ -173,7 +173,7 @@ def render(ctx, d):
     if mode == "again":
         meal_reuse.render(ctx,kind,kinds[kind],inline=True)
     with st.container(border=mode != "again", key="card_log" if mode != "again" else "log_again"):
-        result_slot = st.container()        # an estimate shows up here, above the inputs, with its confirm button in view
+        result_slot = ctx["notice"] = st.container()        # an estimate shows up here, above the inputs, with its confirm button in view
         if mode == "again":
             pass
         elif not ex or not exercise_picker(ctx, d, scope, left > 0 and bool(cfg.get("text"))):
@@ -251,7 +251,10 @@ def render(ctx, d):
                     with st.expander(tr("手动填写热量", "Registrar a mano")):
                         editor(ctx, editor_key, {"food":info}, kind)
             elif draft_key == scope:
+                missing = st.session_state.get("draft_missing", ("", []))
                 with result_slot:
+                    if not ex and missing[0] == scope and missing[1]:
+                        st.warning(tr("没能估算，还没算进去：", "Sin estimar, no está incluido: ") + tr("、", ", ").join(dict.fromkeys(missing[1])) + tr("。可以另外记一笔。", ". Podés registrarlo aparte."))
                     editor(ctx, editor_key, draft, kind, fold=not ex)
                     if not ex:
                         st.caption(evidence.food_note(tr, parts))
@@ -315,9 +318,24 @@ def render(ctx, d):
                         st.rerun()
 
 
+AGAIN = ("\n注意：上一次的回答无法使用。这次务必返回完整的 JSON 对象，每一项的 grams 和 kcal 都写成纯数字（不带单位、不写范围）。"
+         "用户描述里写到的食物都要列出来；拿不准时给出最可能的估计。")
+
+
+def ask_twice(cfg, prompt, images, read):
+    """read(raw) turns the reply into a result and raises ValueError if it cannot. One more try before giving up:
+    most unusable replies are a one-off. Network and HTTP errors are not repeated here."""
+    for again in ("", AGAIN):
+        try:
+            return read(ask(cfg, prompt + again, images, json_mode=True))
+        except (ValueError, KeyError, TypeError) as e:
+            print(f"AI reply unusable ({'second' if again else 'first'} try): {e if isinstance(e, BadReply) else type(e).__name__}", file=sys.stderr, flush=True)
+            if again:
+                raise
+
+
 def estimate(ctx, info, photos, ex, scope):
     tr, cfg, profile, th_key = ctx["tr"], ctx["cfg"], ctx["profile"], ctx["th_key"]
-    raw = ""
     try:
         if not (info.strip() or photos) or len(photos) > 3:
             raise ValueError("empty input")
@@ -333,25 +351,33 @@ def estimate(ctx, info, photos, ex, scope):
             if ex:
                 body = f"用户体重 {profile['weight']} kg，{'男' if profile.get('gender') == '男' else '女'}，按此体重估算活动热量，扣除静息部分，不要按饮食目标打折或调整。"
                 prompt = "辨认运动。只返回 JSON 对象，字段：food（运动名称，用" + tr("中文", "西班牙语") + "）, burned（消耗千卡，数字）。无法判断返回 {}。" + body + "用户描述：" + info
-                raw = ask(cfg, prompt, images, json_mode=True)
-                result = validate(parse_json(raw), ex)
+                def read(raw):
+                    data = parse_json(raw)
+                    if "burned" not in data:
+                        raise BadReply("exercise without a number")
+                    return validate(dict(data, burned=num(data["burned"])), ex)
+                result = ask_twice(cfg, prompt, images, read)
                 meta["ai_burned"] = result["burned"]
                 st.session_state.std_note = None
             else:
                 prompt = ("辨认中国或乌拉圭常见饮食，拆成配料并估算每样可食部分克数。未给出生熟状态时标明假设。"
                           "只返回 JSON：{\"items\":[{\"key\":\"配料清单里的 key，没有合适的就留空\",\"name\":\"配料名\",\"grams\":数字,"
                           "\"kcal\":数字,\"protein\":数字,\"carbs\":数字,\"fat\":数字}]}。"
-                          "能对应清单的一定填 key；炒菜记得把食用油单独列出。无法判断返回 {}。"
+                          "能对应清单的一定填 key；炒菜记得把食用油单独列出（清单里注明已含油或黄油的不用再列）。"
+                          "照片和用户描述都要看：描述里另外写到的食物也要算进去，描述给出的克数以描述为准。看不准时给出最可能的估计，完全没有食物才返回 {}。"
                           "按用户说明区分生熟重。只计可食部分，去掉骨重；已去骨不重复扣除。不得把生重直接套用熟食数据，无法匹配则留空 key。配料清单（key=名称）：" + nutrition.catalog(lang) + "。用户描述：" + info)
-                raw = ask(cfg, prompt, images, json_mode=True)
-                data = parse_json(raw)
-                try:
-                    parts = []
-                    result, matched, total_items = nutrition.from_ai(data, lang, breakdown=parts)
-                except ValueError:
-                    if "calories" not in data:
-                        raise
-                    result, matched, total_items = data, 0, 0
+                def read(raw):
+                    data, parts, skipped = parse_json(raw), [], []
+                    try:
+                        found = nutrition.from_ai(data, lang, breakdown=parts, skipped=skipped)
+                    except ValueError:
+                        if "calories" not in data:
+                            raise
+                        found = {**data, **{k: num(data.get(k) or 0) for k in FIELDS}}, 0, 0
+                    validate(found[0])
+                    return (*found, parts, skipped)
+                result, matched, total_items, parts, skipped = ask_twice(cfg, prompt, images, read)
+                st.session_state.draft_missing = (scope, skipped)
                 meta = {k: result[k] for k in ("groups", "keys") if k in result} if total_items else {}
                 result = validate(result, ex)
                 st.session_state.std_note = (scope, matched, total_items, parts) if total_items else None
@@ -367,7 +393,7 @@ def estimate(ctx, info, photos, ex, scope):
             raise
         stage.idle()
         from urllib.error import HTTPError
-        print(f"AI estimate failed: {type(e).__name__}", file=sys.stderr, flush=True)
+        print(f"AI estimate failed: {type(e).__name__}{': ' + str(e) if isinstance(e, BadReply) else ''}", file=sys.stderr, flush=True)
         if isinstance(e,reliability.Repeated):
             msg = tr("刚已提交相同请求，75 秒内不会重复扣次。","Solicitud repetida. No se descontó otro uso en 75 segundos.")
         elif isinstance(e,reliability.Limit):
@@ -379,8 +405,10 @@ def estimate(ctx, info, photos, ex, scope):
         elif str(e) == "empty input":
             msg = tr("请先写一句描述或选择照片（最多三张）。", "Escribe una descripción o elige fotos (máximo tres).")
         else:
-            msg = tr("AI 这次的回答没能识别，已记录问题。可以换个说法再试，或直接手填。", "No pudimos leer la respuesta de la IA. Prueba con otra descripción o completa a mano.")
-        st.warning(msg + tr(" 已有记录未变。", " Tus registros no cambiaron."))
+            msg = tr("AI 连续两次没给出能用的结果，没有扣次数。请在说明里写上菜名和大概份量再试，或直接手填。",
+                     "La IA no dio un resultado útil en dos intentos. No se descontó ningún uso. Escribí el plato y la porción aproximada, o completá a mano.")
+        ctx["notice"].warning(msg + tr(" 已有记录未变。", " Tus registros no cambiaron."))
+        ui.show_top()
 
 
 def editor(ctx, key, r, kind, doc=None, fold=False):

@@ -207,8 +207,7 @@
 ],
 "alias_es": [
 "papa",
-"papas",
-"puré de papas"
+"papas"
 ],
 "ndb": "11367",
 "usda": "Potatoes, boiled, cooked without skin, flesh, without salt",
@@ -2981,6 +2980,156 @@
 "sodium": 107.0,
 "calcium": 18.0,
 "iron": 0.38
+},
+{
+"key": "beef_liver",
+"zh": "牛肝（熟）",
+"es": "hígado de vaca",
+"group": "protein",
+"alias_zh": [
+"牛肝",
+"煎牛肝",
+"洋葱煎牛肝"
+],
+"alias_es": [
+"hígado",
+"higado",
+"hígado a la plancha",
+"bife de hígado"
+],
+"ndb": "13327",
+"usda": "Beef, variety meats and by-products, liver, cooked, pan-fried",
+"kcal": 175.0,
+"protein": 26.52,
+"carbs": 5.16,
+"fat": 4.68,
+"fiber": 0.0,
+"sugar": 0.0,
+"sodium": 77.0,
+"calcium": 6.0,
+"iron": 6.17
+},
+{
+"key": "chicken_liver",
+"zh": "鸡肝（熟）",
+"es": "hígado de pollo",
+"group": "protein",
+"alias_zh": [
+"鸡肝"
+],
+"alias_es": [
+"higaditos",
+"hígado de pollo"
+],
+"ndb": "05661",
+"usda": "Chicken, liver, all classes, cooked, pan-fried",
+"kcal": 172.0,
+"protein": 25.78,
+"carbs": 1.11,
+"fat": 6.43,
+"fiber": 0.0,
+"sugar": 0.0,
+"sodium": 92.0,
+"calcium": 10.0,
+"iron": 12.88
+},
+{
+"key": "pork_liver",
+"zh": "猪肝（熟）",
+"es": "hígado de cerdo",
+"group": "protein",
+"alias_zh": [
+"猪肝"
+],
+"alias_es": [
+"hígado de cerdo"
+],
+"ndb": "10111",
+"usda": "Pork, fresh, variety meats and by-products, liver, cooked, braised",
+"kcal": 165.0,
+"protein": 26.02,
+"carbs": 3.76,
+"fat": 4.4,
+"fiber": 0.0,
+"sugar": 0,
+"sodium": 49.0,
+"calcium": 10.0,
+"iron": 17.92
+},
+{
+"key": "beef_tongue",
+"zh": "牛舌（熟）",
+"es": "lengua",
+"group": "protein",
+"alias_zh": [
+"牛舌"
+],
+"alias_es": [
+"lengua de vaca",
+"lengua a la vinagreta"
+],
+"ndb": "13340",
+"usda": "Beef, variety meats and by-products, tongue, cooked, simmered",
+"kcal": 284.0,
+"protein": 19.29,
+"carbs": 0.0,
+"fat": 22.3,
+"fiber": 0.0,
+"sugar": 0.0,
+"sodium": 65.0,
+"calcium": 5.0,
+"iron": 2.61
+},
+{
+"key": "beef_tripe",
+"zh": "牛肚（熟）",
+"es": "mondongo",
+"group": "protein",
+"alias_zh": [
+"牛肚",
+"牛百叶"
+],
+"alias_es": [
+"mondongo",
+"tripa"
+],
+"ndb": "23640",
+"usda": "Beef, variety meats and by-products, tripe, cooked, simmered",
+"kcal": 94.0,
+"protein": 11.71,
+"carbs": 1.99,
+"fat": 4.05,
+"fiber": 0.0,
+"sugar": 0.0,
+"sodium": 68.0,
+"calcium": 81.0,
+"iron": 0.66
+},
+{
+"key": "mashed_potato",
+"zh": "土豆泥（已含牛奶黄油）",
+"es": "puré de papas (con leche y manteca)",
+"group": "grain",
+"alias_zh": [
+"土豆泥",
+"薯泥"
+],
+"alias_es": [
+"puré de papas",
+"puré",
+"pure de papas"
+],
+"ndb": "11934",
+"usda": "Potatoes, mashed, home-prepared, whole milk and butter added",
+"kcal": 113.0,
+"protein": 1.86,
+"carbs": 16.81,
+"fat": 4.22,
+"fiber": 1.5,
+"sugar": 1.43,
+"sodium": 317.0,
+"calcium": 24.0,
+"iron": 0.26
 }
 ]
 }

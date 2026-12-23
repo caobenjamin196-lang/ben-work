@@ -49,21 +49,30 @@ def _num(v, hi):
     return x if math.isfinite(x) and 0 <= x <= hi else None
 
 
-def from_ai(data, lang="zh", *, breakdown=None):
+def from_ai(data, lang="zh", *, breakdown=None, skipped=None):
     """Turn the AI's ingredient list into a record. Known ingredients use USDA values; others keep the AI's own numbers.
 
-    Returns (record, matched_count, item_count). Raises ValueError on unusable input.
+    Returns (record, matched_count, item_count). Raises ValueError on unusable input. One ingredient without usable
+    numbers does not spoil the rest: it is left out and its name goes into skipped, for the page to say so.
     """
+    from core import BadReply
     items = data.get("items") if isinstance(data, dict) else None
-    if not isinstance(items, list) or not items or len(items) > 20:
-        raise ValueError("no items")
+    if not isinstance(items, list) or not items or len(items) > 40:
+        raise BadReply(f"no items, fields={len(data) if isinstance(data, dict) else type(data).__name__}"
+                       if not items else f"items is {type(items).__name__} of {len(items)}")
+    left_out = []
     total = dict(calories=0.0, protein=0.0, carbs=0.0, fat=0.0)
     names, matched, groups, keys = [], 0, set(), set()
     for it in items:
-        g = _num(it.get("grams"), 3000) if isinstance(it, dict) else None
-        if not g:
-            raise ValueError("bad item")
-        key = it.get("key")
+        if not isinstance(it, dict):
+            left_out.append("?")
+            continue
+        g, key = _num(it.get("grams"), 3000), it.get("key")
+        if key not in FOODS:
+            key = None
+        if not g and (key or _num(it.get("kcal"), 5000) is None):
+            left_out.append(FOODS[key]["zh" if lang == "zh" else "es"] if key else str(it.get("name") or "?")[:40])
+            continue
         if key in FOODS:
             food = FOODS[key]
             vals = dict(calories=food["kcal"] * g / 100, protein=food["protein"] * g / 100,
@@ -75,24 +84,29 @@ def from_ai(data, lang="zh", *, breakdown=None):
                 groups.add(food["group"])
         else:
             est = {k: _num(it.get(k), 5000) for k in ("kcal", "protein", "carbs", "fat")}
+            if est["kcal"] is None and any(est[k] for k in ("protein", "carbs", "fat")):
+                est["kcal"] = 4 * (est["protein"] or 0) + 4 * (est["carbs"] or 0) + 9 * (est["fat"] or 0)
             if est["kcal"] is None:
-                raise ValueError("bad estimate")
+                left_out.append(str(it.get("name") or "?")[:40])
+                continue
             vals = dict(calories=est["kcal"], protein=est["protein"] or 0, carbs=est["carbs"] or 0, fat=est["fat"] or 0)
             label = str(it.get("name") or "?")[:40]
         if breakdown is not None:
-            breakdown.append((key if key in FOODS else None, g, vals["calories"]))
+            breakdown.append((key if key in FOODS else None, g or 0, vals["calories"]))
         for k in total:
             total[k] += vals[k]
-        names.append(f"{label} {g:.0f}g")
+        names.append(f"{label} {g:.0f}g" if g else label)
     record = {"food": "、".join(names)[:400] if lang == "zh" else ", ".join(names)[:400]}
     record.update({k: round(v, 1) for k, v in total.items()})
     if record["calories"] <= 0:
-        raise ValueError("zero")
+        raise BadReply(f"nothing usable in {len(items)} items, {len(left_out)} without numbers")
+    if skipped is not None:
+        skipped.extend(left_out)
     if groups:
         record["groups"] = sorted(groups)
     if keys:
         record["keys"] = sorted(keys)
-    return record, matched, len(items)
+    return record, matched, len(items) - len(left_out)
 
 
 # the five parts of "today's plate" (balance theme), in display order

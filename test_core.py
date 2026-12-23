@@ -1,4 +1,5 @@
 import unittest
+import core
 from core import *
 class Test(unittest.TestCase):
     def test_dates(self):
@@ -31,8 +32,27 @@ class ParseTest(unittest.TestCase):
     def test_num(self):
         for v, want in [(300, 300.0), ("300", 300.0), ("150g", 150.0), (" 12.5 克 ", 12.5), ("80 kcal", 80.0)]:
             self.assertEqual(num(v), want)
-        for bad in [None, "", "abc", "1,5", True, [1]]:
+        for v, want in [("约150g", 150.0), ("150-200 g", 175.0), ("100克~120克", 110.0), ("大约 80 克左右", 80.0), ("unos 90 g", 90.0)]:
+            self.assertEqual(num(v), want, v)
+        for bad in [None, "", "abc", "1,5", True, [1], "少许", "-5", "3 个"]:
             self.assertRaises(ValueError, num, bad)
+    def test_json_list(self):
+        self.assertEqual(parse_json('[{"key":"egg","grams":50}]'), {"items": [{"key": "egg", "grams": 50}]})
+        self.assertEqual(parse_json('{"items":[{"a":1}]}'), {"items": [{"a": 1}]})
+        with self.assertRaisesRegex(core.BadReply, "broken json at"):
+            parse_json('{"items":[{"key":"egg","grams":}]}')
+    def test_empty_answer_says_why(self):
+        """What the log needs when the AI spends everything on thinking."""
+        reply = {"choices": [{"finish_reason": "length", "message": {"content": "", "reasoning_content": "..."}}],
+                 "usage": {"completion_tokens": 4096, "completion_tokens_details": {"reasoning_tokens": 4096}}}
+        with self.assertRaisesRegex(core.BadReply, "finish=length out=4096 thinking=4096"):
+            core.answer(reply)
+        self.assertEqual(core.answer({"choices": [{"message": {"content": " ok "}}]}), "ok")
+    def test_deepseek_answers_without_thinking(self):
+        for provider, want in (("deepseek", {"type": "disabled"}), ("qwen", None)):
+            cfg = {k: dict(provider=provider, key="k", model="m") for k in ("text", "vision")}
+            for photos in ((), [b"1"]):
+                self.assertEqual(json.loads(ask(cfg, "x", photos, json_mode=True, send=lambda r: r).data).get("thinking"), want)
     def test_json_mode(self):
         cfg = {k: dict(provider="deepseek", key="k", model="m") for k in ("text", "vision")}
         self.assertEqual(json.loads(ask(cfg, "x", json_mode=True, send=lambda r: r).data)["response_format"], {"type": "json_object"})
