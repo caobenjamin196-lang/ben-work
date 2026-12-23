@@ -3,8 +3,7 @@ import companions
 import json
 import datetime
 from PIL import Image
-import firebase_admin
-from firebase_admin import credentials, firestore
+import boot
 # ================= 页面配置 =================
 st.set_page_config(page_title="饮食日记 · Diario de comidas", page_icon="static/art/balance_face.svg", layout="wide", initial_sidebar_state="collapsed")
 from core import local_day,month,legacy_days,summary,validate,ask,MEALS,FIELDS
@@ -28,10 +27,8 @@ else:
         except StreamlitSecretNotFoundError: pass
         st.stop()
     # ================= ☁️ 云端数据库 (Firebase Firestore) =================
-    if not firebase_admin._apps:
-        from probe import firebase_config, normalized
-        firebase_admin.initialize_app(credentials.Certificate(firebase_config(normalized(st.secrets))))
-    db = firestore.client()
+    from probe import firebase_config, normalized
+    db = boot.database(lambda: firebase_config(normalized(st.secrets)))
     settings = st.secrets
 import nutrition, sys
 def _reload_data_modules():
@@ -53,7 +50,8 @@ def _reload_data_modules():
             import nutrition as _n
             globals()["nutrition"] = _n
         sys.modules["nutrition"]._DATA_SIG = sig
-_reload_data_modules()
+with boot.START:       # one visitor reloads, the others wait instead of using half-loaded modules
+    _reload_data_modules()
 import stage
 stage.begin()
 # ================= 登录 =================

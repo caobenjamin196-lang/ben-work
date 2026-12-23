@@ -107,7 +107,7 @@ class Feedback(unittest.TestCase):
     def test_page_modules_are_reloaded_after_deploy(self):
         """A page module missing from the reload list stays stale on Streamlit Cloud after a push."""
         src = (ROOT.parent / "app.py").read_text(encoding="utf-8")
-        self.assertLess(src.index("\n_reload_data_modules()"), src.index("from login import"), "the sign-in page must be fresh too")
+        self.assertLess(src.index("\n    _reload_data_modules()"), src.index("from login import"), "the sign-in page must be fresh too")
         listed = src.split("for name in (", 1)[1].split(")", 1)[0]
         for name in ("hydration", "evidence", "meal_reuse", "companions", "stage", "ui", "world", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
             self.assertIn(f'"{name}"', listed)

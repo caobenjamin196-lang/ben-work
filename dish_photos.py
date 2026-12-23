@@ -16,6 +16,7 @@ import threading
 import sys
 import time
 
+import boot
 import requests
 from PIL import Image
 
@@ -106,7 +107,8 @@ def sync(db, ttl=600):
     """Make sure every stored photo exists under static/dishes; return {key: url} (cached per process).
     Only the first visitor after a restart waits; later refreshes run in the background."""
     if _CACHE["urls"] is None:
-        return _load(db)
+        with boot.PHOTOS:
+            return dict(_CACHE["urls"]) if _CACHE["urls"] is not None else _load(db)
     if time.time() - _CACHE["t"] >= ttl:
         _CACHE["t"] = time.time()
         threading.Thread(target=_refresh, args=(db,), daemon=True).start()
@@ -115,7 +117,8 @@ def sync(db, ttl=600):
 
 def _refresh(db):
     try:
-        _load(db)
+        with boot.PHOTOS:
+            _load(db)
     except Exception as e:
         print("photo refresh failed", type(e).__name__, file=sys.stderr)
 
