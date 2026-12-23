@@ -8,6 +8,7 @@ import firebase_admin
 from firebase_admin import credentials, firestore
 
 import boot
+import imports
 import dish_photos
 
 
@@ -58,6 +59,23 @@ class ColdStart(unittest.TestCase):
         with patch.object(dish_photos, "_CACHE", {"t": 0.0, "urls": None}):
             out, bad = together(lambda: dish_photos.sync(DB()))
         self.assertEqual((out, bad, len(calls)), ([{}] * 12, [], 1))
+
+    def test_import_during_an_update(self):
+        """KeyError: 'stage' in the log of 2026-12-23, in the second an update was installed."""
+        tries = []
+
+        def flaky(name):
+            tries.append(name)
+            if len(tries) < 3:
+                raise KeyError(name)
+        with patch.object(imports.importlib, "import_module", flaky):
+            imports.load(["stage", "ui"], wait=0)
+            self.assertEqual(tries, ["stage", "stage", "stage", "ui"])
+        with patch.object(imports.importlib, "import_module", side_effect=KeyError("x")), self.assertRaises(KeyError):
+            imports.load(["stage"], tries=2, wait=0)
+        with patch.object(imports.importlib, "import_module", side_effect=ModuleNotFoundError("x")) as once, self.assertRaises(ModuleNotFoundError):
+            imports.load(["stage"], wait=0)
+        self.assertEqual(once.call_count, 1)
 
 
 if __name__ == "__main__":

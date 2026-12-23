@@ -4,6 +4,7 @@ import json
 import datetime
 from PIL import Image
 import boot
+import imports
 # ================= 页面配置 =================
 st.set_page_config(page_title="饮食日记 · Diario de comidas", page_icon="static/art/balance_face.svg", layout="wide", initial_sidebar_state="collapsed")
 from core import local_day,month,legacy_days,summary,validate,ask,MEALS,FIELDS
@@ -31,6 +32,8 @@ else:
     db = boot.database(lambda: firebase_config(normalized(st.secrets)))
     settings = st.secrets
 import nutrition, sys
+# in dependency order
+OUR_MODULES = ("ahead", "browser", "themes", "core", "budgets", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids", "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "home_page", "record_page", "trends_page", "me_page", "plan_page")
 def _reload_data_modules():
     """Streamlit Cloud may keep old copies of our own modules after a git pull. Reload all of them, in dependency
     order, whenever any project .py or data file changes."""
@@ -40,8 +43,7 @@ def _reload_data_modules():
     sig = tuple(sorted((p.name, p.stat().st_mtime_ns) for p in files))
     if getattr(nutrition, "_DATA_SIG", None) != sig:
         if "login" in sys.modules:      # already loaded by an earlier run, possibly from older files
-            for name in ("ahead", "browser", "themes", "core", "budgets", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids",
-                         "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
+            for name in OUR_MODULES:
                 if name in sys.modules:
                     try:
                         importlib.reload(sys.modules[name])
@@ -52,6 +54,7 @@ def _reload_data_modules():
         sys.modules["nutrition"]._DATA_SIG = sig
 with boot.START:       # one visitor reloads, the others wait instead of using half-loaded modules
     _reload_data_modules()
+    imports.load(OUR_MODULES)
 import stage
 stage.begin()
 # ================= 登录 =================
