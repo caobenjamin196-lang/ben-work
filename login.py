@@ -170,7 +170,7 @@ def gate(db, settings):
     if st.session_state.pop("cleared", False):
         browser.drop_login()
     language_picker()
-    st.html('''<style>h1{font-size:1.75rem!important;padding:.4rem 0 0!important}.block-container{max-width:480px!important;padding-top:1.2rem!important}
+    st.html('''<style>[data-testid="stRadioOption"]:not([data-selected])>div>div:first-child:not([data-testid]){background:transparent!important;box-shadow:inset 0 0 0 2px #94A3B8}[data-testid="stRadioOption"]:not([data-selected])>div>div:first-child>div{background:transparent!important}h1{font-size:1.75rem!important;padding:.4rem 0 0!important}.block-container{max-width:480px!important;padding-top:1.2rem!important}
       .brandrow{display:flex;justify-content:center;align-items:flex-end;background:#C9F0E6 url(app/static/art/scene_light.svg) center bottom/auto 230px repeat-x;border-radius:30px 30px 30px 10px;padding:34px 8px 4px;overflow:hidden}
       .brandrow img{width:21%;max-width:104px;min-width:0;margin:0 -1.2%;animation:hello 2.6s ease-in-out infinite}.brandrow img:nth-child(3){width:30%;max-width:146px;z-index:1}
       .brandrow img:nth-child(odd){animation-delay:.5s}@keyframes hello{0%,100%{transform:none}50%{transform:translateY(-5px)}}
