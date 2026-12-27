@@ -80,8 +80,21 @@ def ask(cfg,prompt,photos=(),send=None,json_mode=False):
     if channel["provider"]=="deepseek": payload["thinking"]={"type":"disabled"}
     req=urllib.request.Request(url,json.dumps(payload).encode(),{"Authorization":"Bearer "+channel["key"],"Content-Type":"application/json"})
     if send: return send(req)
-    with urllib.request.urlopen(req,timeout=50) as res:
-        return answer(json.load(res))
+    import time
+    started = time.monotonic()
+    reply = {}
+    try:
+        with urllib.request.urlopen(req,timeout=50) as res:
+            reply = json.load(res)
+        return answer(reply)
+    finally:
+        if cfg.get("_meter"):
+            try:
+                from nutrition_quality import usage_event
+                cfg["_meter"](usage_event(channel, reply, bool(photos), time.monotonic()-started))
+            except Exception:
+                # Accounting must never cause an estimate to be retried or a meal to be lost.
+                print("AI usage meter unavailable")
 
 def answer(reply):
     """The text of a chat reply. An empty one is an error that says how the AI stopped."""
@@ -91,3 +104,4 @@ def answer(reply):
         raise BadReply(f"empty answer, finish={choice.get('finish_reason')} out={used.get('completion_tokens')} "
                        f"thinking={(used.get('completion_tokens_details') or {}).get('reasoning_tokens')}")
     return text
+

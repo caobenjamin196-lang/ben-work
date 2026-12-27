@@ -273,9 +273,26 @@ def render(ctx, d):
                     editor(ctx, editor_key, draft, kind, fold=not ex, require_review=bool(not ex and review_scope == scope and reasons))
                     if not ex:
                         st.caption(evidence.food_note(tr, parts))
+                        import nutrition_quality as quality
+                        if parts and quality.enabled("food_sources"):
+                            with st.expander(tr("逐项查看营养来源", "Fuentes por ingrediente")):
+                                for line in quality.source_lines(parts, nutrition.FOODS, ctx.get("lang","zh")=="zh"):
+                                    st.text(line)
+                                st.caption(tr("数据库提供每百克数值，份量仍需核对。手动修改后这里保留原估算。", "Los gramos son estimados. Al editar se conserva aquí el cálculo original."))
+                        event = st.session_state.get("last_ai_usage")
+                        if event and quality.enabled("model_meter", ctx["me"]["role"]=="admin"):
+                            with st.expander(tr("最近一次模型调用 · 管理员", "Última llamada · Admin")):
+                                st.text(f"{event['returned_model']} · {event['route']} · {event['ms']} ms")
+                                st.text(f"Tokens IN {event['incoming']} / OUT {event['outgoing']} / Cache {event['hit']}")
+                                if "low_usd" in event:
+                                    st.caption(f"USD {event['low_usd']:.7f} – {event['high_usd']:.7f} · " + tr("单次参考区间，非账单", "Estimación por llamada"))
+                                if event.get("unsynced"):
+                                    st.warning(tr("调用量未同步", "No se guardó el consumo"))
             else:
                 editor(ctx, editor_key, {"food": info}, kind)
 
+    if not ex and ctx["me"]["role"]=="admin" and cfg.get("text"):
+        model_check(ctx)
     if ex:
         recent = {}
         for r in sorted(ctx["rows_all"].values(), key=lambda r: (r["date"], r.get("created", "")), reverse=True):
@@ -318,6 +335,58 @@ AGAIN = ("\n注意：上一次的回答无法使用。这次务必返回完整�
          "用户描述里写到的食物都要列出来；拿不准时给出最可能的估计。")
 
 
+def food_prompt(info, lang):
+    return ("辨认中国或乌拉圭常见饮食，拆成配料并估算每样可食部分克数。未给出生熟状态时标明假设。"
+                          "只返回 JSON：{\"items\":[{\"key\":\"配料清单里的 key，没有合适的就留空\",\"name\":\"配料名\",\"grams\":数字,"
+                          "\"kcal\":数字,\"protein\":数字,\"carbs\":数字,\"fat\":数字}]}。"
+                          "仅名称与配料完全相符才填 key。芝士蛋糕、六黑粉等清单外成品保留原名，key 留空，营养值填整份，不得重复拆算。三明治、咖喱饭拆出主食和配料，饮品分别计入奶、粉和酒精。炒菜记得把食用油单独列出（清单里注明已含油或黄油的不用再列）。"
+                          "照片和用户描述都要看：描述里另外写到的食物也要算进去，描述给出的克数以描述为准。看不准时给出最可能的估计，完全没有食物才返回 {}。"
+                          "按用户说明区分生熟重。只计可食部分，去掉骨重；已去骨不重复扣除。不得把生重直接套用熟食数据，无法匹配则留空 key。配料清单（key=名称）：" + nutrition.catalog(lang) + "。用户描述：" + info)
+
+
+def model_check(ctx):
+    import food_benchmark as bench
+    tr = ctx["tr"]
+    with st.expander(tr("管理员 · 识别抽测与成本", "Admin · Pruebas y costos")):
+        st.caption(tr("仅用模拟文字，逐例扣 AI 次数，不保存为饮食。比较已知食材、重量和库内参考热量。", "Textos simulados. Consume cuotas sin guardar comidas."))
+        group = st.selectbox(tr("抽测组", "Grupo"), [0,1,2], format_func=lambda i: ("A","B","C")[i],key="qa_group")
+        batch = [bench.SEEDS[i] for i in ((0,5,7,10),(1,3,6,9),(2,4,8,11))[group]]
+        if st.button(tr("运行 4 条文字抽测","Probar 4 textos"),disabled=ctx["ai_left"]()<4,key="run_food_check"):
+            samples, results, events = [], [], []
+            cfg = dict(ctx["cfg"])
+            meter = cfg.get("_meter")
+            def collect(event):
+                events.append(event)
+                if meter:
+                    meter(event)
+            cfg["_meter"]=collect
+            for case in batch:
+                name = case[1]
+                response = None
+                try:
+                    with ctx["ai_spend"](reliability.fingerprint("food_qa",name)):
+                        response = parse_json(ask(cfg,food_prompt(name,"zh"),json_mode=True))
+                except Exception:
+                    st.warning(tr("抽测中断，请检查额度和连接。","Prueba interrumpida. Revisá tu cuota y conexión."))
+                    samples.append((case,None))
+                    break
+                samples.append((case,response))
+                score = bench.score([(case,response)])
+                results.append({"样例 / Texto":name, "匹配 / Exacto":bool(score["exact"]),
+                                "偏差 % / Error %":score["mape_pct"],"复核 / Revisar":bool(score["review"])})
+            totals=bench.score(samples)
+            st.write(totals)
+            if results:
+                st.dataframe(results,hide_index=True)
+            for event in events:
+                st.text(f"{event['returned_model']} · {event['incoming']} / {event['outgoing']} tokens · {event['ms']} ms")
+            priced=[e for e in events if "low_usd" in e]
+            if priced:
+                st.text(f"USD {sum(e['low_usd'] for e in priced):.7f} – {sum(e['high_usd'] for e in priced):.7f} ({len(priced)}/{len(events)})")
+            if any(e.get("unsynced") for e in events):
+                st.warning(tr("用量汇总未同步","No se guardó el consumo"))
+
+
 def ask_twice(cfg, prompt, images, read):
     """read(raw) turns the reply into a result and raises ValueError if it cannot. One more try before giving up:
     most unusable replies are a one-off. Network and HTTP errors are not repeated here."""
@@ -356,12 +425,7 @@ def estimate(ctx, info, photos, ex, scope):
                 meta["ai_burned"] = result["burned"]
                 st.session_state.std_note = None
             else:
-                prompt = ("辨认中国或乌拉圭常见饮食，拆成配料并估算每样可食部分克数。未给出生熟状态时标明假设。"
-                          "只返回 JSON：{\"items\":[{\"key\":\"配料清单里的 key，没有合适的就留空\",\"name\":\"配料名\",\"grams\":数字,"
-                          "\"kcal\":数字,\"protein\":数字,\"carbs\":数字,\"fat\":数字}]}。"
-                          "仅名称与配料完全相符才填 key。芝士蛋糕、六黑粉等清单外成品保留原名，key 留空，营养值填整份，不得重复拆算。三明治、咖喱饭拆出主食和配料，饮品分别计入奶、粉和酒精。炒菜记得把食用油单独列出（清单里注明已含油或黄油的不用再列）。"
-                          "照片和用户描述都要看：描述里另外写到的食物也要算进去，描述给出的克数以描述为准。看不准时给出最可能的估计，完全没有食物才返回 {}。"
-                          "按用户说明区分生熟重。只计可食部分，去掉骨重；已去骨不重复扣除。不得把生重直接套用熟食数据，无法匹配则留空 key。配料清单（key=名称）：" + nutrition.catalog(lang) + "。用户描述：" + info)
+                prompt = food_prompt(info,lang)
                 def read(raw):
                     data, parts, skipped = parse_json(raw), [], []
                     data, review = nutrition.review_foods(data, info, lang)

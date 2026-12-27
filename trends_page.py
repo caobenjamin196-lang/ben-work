@@ -324,6 +324,29 @@ def render(ctx):
     pts = {doc.id: doc.to_dict().get("kg") for doc in ahead.rows("weights", ctx["weights"])}
     pts = {k: v for k, v in pts.items() if v}
     dashboard(ctx, pts)
+    import nutrition_quality as quality
+    if quality.enabled("rolling"):
+        with st.expander(tr("7 / 30 / 90 天 · 记录完整度与体重趋势", "7 / 30 / 90 días · Cobertura y peso")):
+            st.caption(tr("截至昨天。三餐都有记录的日子才计入平均值，零食一并计入。缺记不计为零。", "Hasta ayer. El promedio incluye colaciones y solo días con las tres comidas."))
+            if st.button(tr("计算三个周期", "Calcular los tres períodos"),key="quality_windows"):
+                try:
+                    lo = (today-dt.timedelta(days=90)).isoformat()
+                    hi = (today-dt.timedelta(days=1)).isoformat()
+                    _, query = reliability.between(ctx["entries"],lo,hi)
+                    rows = [doc.to_dict() for doc in query.stream()]
+                except Exception:
+                    st.warning(tr("近期记录暂时无法读取。", "No se pudo consultar el historial."))
+                else:
+                    for n in quality.WINDOWS:
+                        v=quality.window_stats(rows,pts,today,n)
+                        avg=str(v["mean"]) if v["mean"] is not None else "—"
+                        st.markdown(tr(f"**{n} 天** · 有饮食 {v['logged']} 天 · 三餐齐 {v['complete']} 天 · 日均 {avg} kcal · 称重 {v['weigh_ins']} 天",
+                                       f"**{n} días** · Con comidas {v['logged']} · Tres comidas {v['complete']} · Media {avg} kcal · Pesajes {v['weigh_ins']}"))
+                        if v["change"] is not None:
+                            st.caption(tr("首尾两周各自的体重中位数之差", "Cambio de mediana entre primera y última semana")+f" {v['change']:+.2f} kg")
+                        if v["stable_intake"]:
+                            st.caption(tr("体重相对稳定期的记录摄入参考", "Ingesta registrada en período estable")+f" {avg} kcal/d")
+                    st.caption(tr("此处只比较记录，不测量代谢或更改目标。三餐不规律时均值可能有偏差。", "No mide el metabolismo ni cambia metas. El promedio puede tener sesgo con horarios irregulares."))
     with st.expander(tr("体重历史 · 最近 60 次","Historial de peso · Últimos 60 registros")):
         st.markdown(tr("**体重**", "**Peso**"))
         if len(pts) >= 2:
@@ -373,3 +396,4 @@ def render(ctx):
         if st.session_state.get("review_text"):
             st.markdown("**"+st.session_state.get("review_span", span_name)+"**")
             st.markdown(st.session_state.review_text)
+

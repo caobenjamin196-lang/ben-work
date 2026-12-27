@@ -33,7 +33,7 @@ else:
     settings = st.secrets
 import nutrition, sys
 # in dependency order
-OUR_MODULES = ("ahead", "warm", "browser", "themes", "core", "budgets", "zones", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "weekly", "dish_photos", "kids", "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "quick", "home_page", "record_page", "trends_page", "diary_page", "me_page", "plan_page", "ideas_page")
+OUR_MODULES = ("ahead", "warm", "browser", "themes", "nutrition_quality", "core", "budgets", "zones", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "food_benchmark", "weekly", "dish_photos", "kids", "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "quick", "home_page", "record_page", "trends_page", "diary_page", "me_page", "plan_page", "ideas_page")
 def _reload_data_modules():
     """Streamlit Cloud may keep old copies of our own modules after a git pull. Reload all of them, in dependency
     order, whenever any project .py or data file changes."""
@@ -326,6 +326,24 @@ if ai_settings.get("DEEPSEEK_API_KEY"):
     cfg=config(ai_settings["DEEPSEEK_API_KEY"])
 AI_LIMIT=int(settings.get("AI_DAILY_LIMIT",30))
 usage_doc=root.collection("usage").document(today_str)
+def meter(event):
+    from google.cloud.firestore import Increment
+    import re
+    # Count attempts, including retries and responses lacking token details.
+    model = re.sub("[^a-zA-Z0-9_-]", "_", str(event["returned_model"]))[:80]
+    key = "meter_" + event["route"] + "_" + model
+    stats = {k: Increment(event[k]) for k in ("incoming","outgoing","hit","ms","low_usd","high_usd")
+             if event.get(k) is not None}
+    stats.update(attempts=Increment(1), unpriced=Increment(int("low_usd" not in event)))
+    if event.get("rate_date"):
+        stats["rate_date"] = event["rate_date"]
+    try:
+        usage_doc.set({key:stats}, merge=True, timeout=3, retry=None)
+    except Exception:
+        event["unsynced"] = True
+    st.session_state["last_ai_usage"] = event
+
+cfg = dict(cfg or {}, _meter=meter)
 def ai_left():
     return max(AI_LIMIT-(ahead.get(usage_doc).to_dict() or {}).get("ai",0),0)
 def ai_spend(key):
@@ -567,3 +585,4 @@ else:
     trends_page.render(ctx)
 stage.done()
 warm.slow(page,_started)
+
