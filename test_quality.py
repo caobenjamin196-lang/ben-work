@@ -50,3 +50,11 @@ class QualityTest(unittest.TestCase):
         result=list(q.source_lines([("milk_whole",100,61),(None,50,20)],nutrition.FOODS,True))
         self.assertIn("01077",result[0])
         self.assertIn("核对",result[1])
+    def test_cut_and_one_day(self):
+        data={"items":[dict(key="beef_asado",name="asado",grams=150)]}
+        self.assertTrue(nutrition.review_foods(data,"Asado cocido 150 g")[1])
+        reviewed, warnings=nutrition.review_foods(data,"Asado de T-bone cocido 150 g")
+        self.assertFalse(warnings)
+        self.assertEqual(reviewed["items"][0]["key"],"beef_asado")
+        rows=[dict(kind=k,date="2026-12-26",calories=500) for k in core.MEALS]
+        self.assertIsNone(q.window_stats(rows,{},self.today,7)["mean"])

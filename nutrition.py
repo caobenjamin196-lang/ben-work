@@ -254,6 +254,14 @@ def review_foods(data, description, lang="zh"):
     items = data.get("items") if isinstance(data, dict) else None
     if not isinstance(items, list):
         return data, ["请核对整餐估算" if zh else "Revisá el total sin desglose"]
+    # In Rioplatense Spanish "asado" alone identifies no specific cut.
+    description_lower = (description or "").casefold()
+    unspecified = re.search(r"\basado\b|烤牛肉", description_lower) and not re.search(
+        r"asado de tira|tira de asado|t[- ]?bone|costilla|vac[ií]o|colita|entraña|牛肋|丁骨|菲力|眼肉",
+        description_lower)
+    if unspecified and any(isinstance(it,dict) and str(it.get("key","")).startswith("beef_") for it in items):
+        reasons.append("烤牛肉部位未明确，请确认是牛排还是肋条，并核对去骨熟重" if zh else
+                       "Confirmá el corte del asado y el peso cocido sin hueso")
     checked = []
     for item in items:
         if not isinstance(item, dict):
@@ -279,7 +287,7 @@ def review_foods(data, description, lang="zh"):
             label = str(item["name"]).strip().casefold()
             candidates = {k for k, f in FOODS.items() if label in {
                 str(v).casefold() for v in (f["zh"], f["es"], *f.get("alias_zh", []), *f.get("alias_es", []))}}
-            if len(candidates) == 1 and key not in candidates:
+            if label != "asado" and len(candidates) == 1 and key not in candidates:
                 item["key"] = next(iter(candidates))
                 reasons.append(("已按名称更正，请核对：" if zh else "Corregido por nombre: ") + label[:40])
         checked.append(item)

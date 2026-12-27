@@ -64,7 +64,7 @@ def window_stats(rows, weights, today, span):
     meals = {d:sum(a.values()) for d,a in by_day.items() if {"breakfast","lunch","dinner"} <= a.keys()}
     w = {d:weights[d] for d in days if type(weights.get(d)) in (float,int) and 0 < weights[d] < 500}
     result = dict(span=span, logged=sum(bool(a) for a in by_day.values()), complete=len(meals),
-                  weigh_ins=len(w), mean=round(statistics.mean(meals.values())) if meals else None,
+                  weigh_ins=len(w), mean=round(statistics.mean(meals.values())) if len(meals) >= 2 else None,
                   change=None, stable_intake=None)
     if span < 30:
         return result

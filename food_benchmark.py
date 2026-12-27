@@ -10,7 +10,7 @@ SEEDS = [
  ("cn","水煮蛋100克、熟白米饭150克",{"egg_boiled":100,"rice_cooked":150},350),
  ("cn","烤红薯200克",{"sweet_potato":200},180),
  ("cn","全脂牛奶200克，水煮蛋100克",{"milk_whole":200,"egg_boiled":100},277),
- ("latam","Asado cocido 150 g y boniato al horno 200 g",{"beef_asado":150,"sweet_potato":200},621),
+ ("latam","Asado de T-bone cocido 150 g y boniato al horno 200 g",{"beef_asado":150,"sweet_potato":200},621),
  ("latam","Una naranja de 150 g sin cáscara",{"orange":150},70.5),
  ("latam","Arroz blanco cocido 150 g y huevo duro 100 g",{"rice_cooked":150,"egg_boiled":100},350),
  ("recipe","熟瘦猪肉150克，胡萝卜100克，橄榄油5克，熟米饭100克",{"pork_lean":150,"carrot":100,"olive_oil":5,"rice_cooked":100},485.2),
