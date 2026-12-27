@@ -78,5 +78,33 @@ class NutritionTest(unittest.TestCase):
         uy = N.recommend("balance", "lunch", 700, 30, {}, zone="America/Montevideo", k=5)
         self.assertTrue(any(d["cuisine"] == "uy" for d in uy))
 
+
+
+class FoodChecks(unittest.TestCase):
+    def test_cake(self):
+        for name in ("芝士蛋糕", "起司蛋糕", "Cheesecake", "tarta de queso", "乳酪蛋糕"):
+            item = dict(key="cheese_cheddar", name=name, grams=110)
+            data, warnings = N.review_foods({"items": [item]}, name)
+            self.assertTrue(warnings)
+            record, matched, _ = N.from_ai(data)
+            self.assertEqual((matched, record["calories"], record["protein"]), (0, 353.1, round(6.05, 1)))
+            self.assertEqual(item["key"], "cheese_cheddar")
+
+    def test_mixed_meal(self):
+        data = {"items": [dict(key="cheese_mozzarella", name="马苏里拉", grams=40),
+                          dict(key="cheese_cheddar", name="硬奶酪", grams=110)]}
+        result, warnings = N.review_foods(data, "火腿奶酪三明治和一角芝士蛋糕")
+        self.assertEqual(result, data)
+        self.assertTrue(warnings)
+        self.assertFalse(N.review_foods(data, "火腿奶酪三明治")[1])
+
+    def test_drinks(self):
+        milk = dict(key="milk_whole", name="牛奶", grams=270)
+        self.assertTrue(N.review_foods({"items": [milk]}, "奶咖和六黑粉牛奶")[1])
+        data, warnings = N.review_foods({"items": [dict(milk, name="六黑粉", kcal=140)]}, "六黑粉")
+        self.assertTrue(warnings)
+        self.assertEqual(N.from_ai(data)[0]["calories"], 140)
+
+
 if __name__ == "__main__":
     unittest.main()

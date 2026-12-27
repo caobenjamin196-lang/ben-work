@@ -2,6 +2,7 @@
 import json
 import math
 import os
+import re
 
 from themes import macro_balance
 
@@ -198,7 +199,6 @@ def recommend(theme, meal, remaining_kcal, protein_gap, eaten, zone="", k=3, exc
 
 
 def _food_index():
-    import re
     names = {}
     for key, food in FOODS.items():
         for label in (food["zh"], food["es"]):
@@ -215,7 +215,6 @@ _GENERIC_GROUPS = {**dict.fromkeys(("牛肉","猪肉","鸡肉","鱼肉","carne v
 
 def with_food_tags(row):
     """Enrich untagged manual foods on read. Never replace recorded nutrients."""
-    import re
     if row.get("kind")=="exercise" or row.get("keys") or row.get("groups"):
         return row
     keys, groups = set(), set()
@@ -229,3 +228,63 @@ def with_food_tags(row):
         return row
     groups.update(FOODS[k]["group"] for k in keys if FOODS[k].get("group") in PLATE)
     return dict(row, keys=sorted(keys), groups=sorted(groups))
+
+
+# Check compound names before a database key can replace the model's label.
+def _compound(value, target=None):
+    import unicodedata
+    s = unicodedata.normalize("NFKC", str(value or "")).casefold()
+    for kind, pattern in (
+        ("cake", r"(芝士|起司|乳酪|奶酪)\s*蛋糕|cheese[ -]?cake|(?:tarta|pastel|torta) de queso"),
+        ("creamcake", r"奶油蛋糕|cream cake|torta de crema"),
+        ("powder", r"六黑粉|6黑粉"),
+        ("sandwich", r"三明治|s[aá]ndwich"),
+        ("burger", r"汉堡|hamburguesa|burger"),
+        ("latte", r"奶咖|拿铁|咖啡牛奶|cortado|café con leche|cafe con leche|\blatte\b"),
+    ):
+        if (target is None or kind == target) and re.search(pattern, s):
+            return kind
+    return None
+
+
+def review_foods(data, description, lang="zh"):
+    """Return a copy and review prompts. Never infer which cheese belongs to which dish."""
+    zh = lang == "zh"
+    reasons = []
+    items = data.get("items") if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        return data, ["请核对整餐估算" if zh else "Revisá el total sin desglose"]
+    checked = []
+    for item in items:
+        if not isinstance(item, dict):
+            checked.append(item)
+            continue
+        item = item.copy()
+        key = item.get("key")
+        if not isinstance(key, str):
+            item["key"] = key = ""
+        kind = _compound(item.get("name"))
+        grams = _num(item.get("grams"), 3000)
+        if kind == "cake" and grams and key in FOODS and _compound(FOODS[key]["zh"]) != kind:
+            # USDA SR Legacy 18147, commercially prepared cheesecake, per 100 g.
+            item.update(key="", name="芝士蛋糕（普通款估算）" if zh else "Cheesecake (estimado)")
+            for field, value in zip(("kcal", "protein", "carbs", "fat"), (321, 5.5, 25.5, 22.5)):
+                item[field] = round(grams * value / 100, 2)
+            reasons.append("芝士蛋糕按普通款估算，请核对份量" if zh else "Revisá la porción de cheesecake estándar")
+        elif kind and key in FOODS and _compound(FOODS[key]["zh"]) != kind:
+            reasons.append(str(item["name"])[:40] + " ≠ " + FOODS[key]["zh" if zh else "es"])
+            item["key"] = ""
+        elif key in FOODS and item.get("name"):
+            # Exact catalog synonyms can disprove the chosen key without fuzzy guessing.
+            label = str(item["name"]).strip().casefold()
+            candidates = {k for k, f in FOODS.items() if label in {
+                str(v).casefold() for v in (f["zh"], f["es"], *f.get("alias_zh", []), *f.get("alias_es", []))}}
+            if len(candidates) == 1 and key not in candidates:
+                item["key"] = next(iter(candidates))
+                reasons.append(("已按名称更正，请核对：" if zh else "Corregido por nombre: ") + label[:40])
+        checked.append(item)
+    for kind, title in (("cake", "芝士蛋糕" if zh else "Cheesecake"), ("powder", "六黑粉" if zh else "Mezcla de cereales negros")):
+        if _compound(description, kind) and not any(
+                _compound(i.get("name"), kind) for i in checked if isinstance(i, dict)):
+            reasons.append(title + ("可能漏算或被拆分，请核对配料" if zh else ": revisá si falta o está desglosado"))
+    return {**data, "items": checked}, list(dict.fromkeys(reasons))

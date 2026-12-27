@@ -266,7 +266,11 @@ def render(ctx, d):
                 with result_slot:
                     if not ex and missing[0] == scope and missing[1]:
                         st.warning(tr("没算进去：", "No está incluido: ") + tr("、", ", ").join(dict.fromkeys(missing[1])) + tr("，可以另记。", ". Registralo aparte."))
-                    editor(ctx, editor_key, draft, kind, fold=not ex)
+                    review_scope, reasons = st.session_state.get("food_review", (None, []))
+                    if not ex and review_scope == scope and reasons:
+                        st.warning(" · ".join(reasons))
+                        st.caption(tr("请对照原文核对食物、份量和营养值，必要时修改后再确认。", "Revisá los alimentos, las porciones y los nutrientes antes de guardar."))
+                    editor(ctx, editor_key, draft, kind, fold=not ex, require_review=bool(not ex and review_scope == scope and reasons))
                     if not ex:
                         st.caption(evidence.food_note(tr, parts))
             else:
@@ -355,20 +359,22 @@ def estimate(ctx, info, photos, ex, scope):
                 prompt = ("辨认中国或乌拉圭常见饮食，拆成配料并估算每样可食部分克数。未给出生熟状态时标明假设。"
                           "只返回 JSON：{\"items\":[{\"key\":\"配料清单里的 key，没有合适的就留空\",\"name\":\"配料名\",\"grams\":数字,"
                           "\"kcal\":数字,\"protein\":数字,\"carbs\":数字,\"fat\":数字}]}。"
-                          "能对应清单的一定填 key；炒菜记得把食用油单独列出（清单里注明已含油或黄油的不用再列）。"
+                          "仅名称与配料完全相符才填 key。芝士蛋糕、六黑粉等清单外成品保留原名，key 留空，营养值填整份，不得重复拆算。三明治、咖喱饭拆出主食和配料，饮品分别计入奶、粉和酒精。炒菜记得把食用油单独列出（清单里注明已含油或黄油的不用再列）。"
                           "照片和用户描述都要看：描述里另外写到的食物也要算进去，描述给出的克数以描述为准。看不准时给出最可能的估计，完全没有食物才返回 {}。"
                           "按用户说明区分生熟重。只计可食部分，去掉骨重；已去骨不重复扣除。不得把生重直接套用熟食数据，无法匹配则留空 key。配料清单（key=名称）：" + nutrition.catalog(lang) + "。用户描述：" + info)
                 def read(raw):
                     data, parts, skipped = parse_json(raw), [], []
+                    data, review = nutrition.review_foods(data, info, lang)
                     try:
                         found = nutrition.from_ai(data, lang, breakdown=parts, skipped=skipped)
                     except ValueError:
-                        if "calories" not in data:
+                        if review or "calories" not in data:
                             raise
                         found = {**data, **{k: num(data.get(k) or 0) for k in FIELDS}}, 0, 0
                     validate(found[0])
-                    return (*found, parts, skipped)
-                result, matched, total_items, parts, skipped = ask_twice(cfg, prompt, images, read)
+                    return (*found, parts, skipped, review)
+                result, matched, total_items, parts, skipped, review = ask_twice(cfg, prompt, images, read)
+                st.session_state.food_review = (scope, review)
                 st.session_state.draft_missing = (scope, skipped)
                 meta = {k: result[k] for k in ("groups", "keys") if k in result} if total_items else {}
                 result = validate(result, ex)
@@ -423,7 +429,7 @@ def one_entry(ctx, doc, r):
         st.rerun()
 
 
-def editor(ctx, key, r, kind, doc=None, fold=False):
+def editor(ctx, key, r, kind, doc=None, fold=False, require_review=False):
     """fold: an AI estimate. The confirm button comes first and the numbers sit in a closed panel under it."""
     tr, entries = ctx["tr"], ctx["entries"]
     exercise = kind == "exercise"
@@ -436,7 +442,13 @@ def editor(ctx, key, r, kind, doc=None, fold=False):
             cols = st.columns(len(labels))
         for col, (f, label) in zip(cols, labels.items()):
             values[f] = col.number_input(label, 0., 50000., float(r.get(f, 0)), key=key + f)
+        reviewed = True
+        if require_review:
+            reviewed = (confirm or st).checkbox(tr("已核对食物及营养值", "Revisé alimentos y nutrientes"), key=key+"review")
         save = (confirm or st).form_submit_button(tr("保存修改", "Guardar cambios") if doc else tr("确认记下", "Guardar"), width="stretch")
+        if save and not reviewed:
+            st.warning(tr("请先核对标记的食物。", "Revisá los alimentos marcados."))
+            return
         if save:
             try:
                 item = validate(values, exercise)
@@ -470,3 +482,4 @@ def editor(ctx, key, r, kind, doc=None, fold=False):
                 for k in [k for k in st.session_state if str(k).startswith("shots_")]:
                     del st.session_state[k]
             st.rerun()
+
