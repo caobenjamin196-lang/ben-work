@@ -1,0 +1,48 @@
+# 饮食日记 · Agent 接入第一版
+
+适用 ben-work 的 nutrition-phase1-test 分支。在仓库根目录运行。不要把本地测试服务公开，也不要在测试对话里提供真实用户数据。
+
+## OpenClaw 本地演示
+
+先在独立虚拟环境中完成下方验证。openclaw-demo.example.json 是配置片段，只合并 mcp.servers.nutrition_demo，保留其他服务。将两个绝对路径替换为实际虚拟环境解释器和仓库脚本路径。官方文档见 https://docs.openclaw.ai/tools/mcp 。默认只展示预览和汇总工具。演示进程启动临时 SQLite 和本机随机端口，不访问日记云库，重启清空。仅在模拟测试时扩展工具白名单。配置示例未在用户机器上实测。
+
+## 验证
+使用 Python 3.11 或 3.12 和独立虚拟环境。
+
+```sh
+python -m pip install -r requirements-agent.txt
+python -m unittest test_nutrition test_agent
+python smoke_agent.py
+```
+
+最后一项启动临时 SQLite、回环地址 API 和 stdio MCP 客户端，结束后关闭并删除样例数据。请保持 8765 端口空闲。不要用 python -O。
+
+测试不连接真实用户。## 本地试点
+
+只在可信的单用户环境运行。独立进程启动命令为 uvicorn agent_api:configured --factory --host 127.0.0.1 --port 8765 --no-access-log。不要把端口公开。服务端 AGENT_STORE 设为 demo，AGENT_DEMO_DB 指向私有 SQLite 文件。AGENT_GRANTS 是 JSON 对象，键为每个 Agent 独有的高熵随机令牌的 SHA-256 小写十六进制摘要，值为如下格式。用 secrets.token_urlsafe(32) 生成随机令牌。只在私有配置中保存，禁止提交到仓库。删除授权后重启服务使其失效。
+
+```json
+{"uid":"demo","agent":"openclaw","expires":"2027-01-01T00:00:00+00:00","scopes":["preview","summary:read"]}
+```
+
+支持 stdio 的客户端使用虚拟环境中 Python 的绝对路径作为 command，args 仅放 agent_mcp.py 绝对路径。仅向该子进程提供 DIARY_TOKEN 原始令牌。试点先只读。单独开启 meals:write、exercise:write 后才可分别写入。不同账号、不同 Agent 分配不同令牌。一个请求使用一个 UUID，重试复用原 UUID。描述或分量变化使用新 UUID。不同 UUID 不能自动识别为同一顿。
+
+| MCP | HTTP | 约定 |
+|---|---|---|
+| preview_meal | POST /v1/preview | 结构化食材，重量为克，未收录食物填写整份热量和三大营养素 |
+| log_meal | POST /v1/meals | 加 day、kind、request_id，需复核时先展示用户，得到确认才传 reviewed=true |
+| log_exercise | POST /v1/exercise | activity、burned 净活动千卡、day、request_id |
+| daily_summary | GET /v1/summary/{day} | 当地日期 YYYY-MM-DD，分别返回摄入和运动，未计算全天总消耗 |
+| period_summary | GET /v1/range/{start}/{end} | 最多31日，空白日期不能推断为未进食 |
+| revise_entry | POST /v1/revise | 原 request_id 和 expected_version，提交完整 replacement 修改，显式传 null 移入回收站 |
+
+修改使用 entries:edit 和对应写权限，撤销使用 entries:undo。仅限本 Agent 自己的记录。初始版本 1，修改成功递增。未经用户明确要求不得修改或撤销。
+
+目前 Agent 负责理解用户口述、选择正确日期和查对份量，API 不单独调用模型。食材 key 见 data/foods.json。已知食材按数据库每百克值换算，未知食材必须给出整份估计值。核对标志属于客户端声明，不等于本人签名。纠错按精确别名和部分复合食品规则进行，无法保证检出所有错漏。未引入跨用户训练。
+
+## 接入顺序和验收
+
+1. 本地演示已验证。合并后先在测试站检查中西语、照片、文字、漏算提示、手工修改、勾选确认和保存结果。
+2. 仅在隔离测试项目安装 google-cloud-firestore，使用最小权限的应用默认凭据。显式配置 AGENT_PROJECT、AGENT_DATABASE、AGENT_STORE=firestore，绑定测试 uid。读写 nutrition_v2/{uid}/entries。核对两账号隔离、重复保存、回收站、刷新和预算折算。云端适配器尚未实测。Streamlit 部署不会自动启动独立 API。
+3. OpenClaw 沙盒先试只读，再用模拟账号试两类写入。上线前补充用户自主授权和撤销、可信的人机确认、速率限制、独立审计记录、删除与数据导出、隐私合规评估。现有版本仅供内部试验。
+4. 下一阶段先建立个人食品纠错收藏，可回看、编辑、撤销，再做七日趋势、可关闭的提醒、品牌标签。试点按食材纠错率、漏项率、首次记录耗时、重复记录率和七日留存评估，不收集原始健康描述做业务统计。

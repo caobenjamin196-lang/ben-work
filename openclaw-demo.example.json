@@ -1,0 +1,12 @@
+{
+  "mcp": {
+    "servers": {
+      "nutrition_demo": {
+        "command": "/absolute/path/to/.venv/bin/python",
+        "args": ["/absolute/path/to/openclaw_demo.py"],
+        "enabled": true,
+        "toolFilter": {"include": ["preview_meal", "daily_summary", "period_summary"]}
+      }
+    }
+  }
+}

@@ -1,0 +1,75 @@
+import asyncio, hashlib, tempfile, unittest, uuid
+from concurrent.futures import ThreadPoolExecutor
+from fastapi.testclient import TestClient
+from agent_api import Demo, make_app
+from agent_mcp import mcp
+
+class AgentTests(unittest.TestCase):
+    def setUp(self):
+        temp=tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.store=Demo(temp.name+"/test.db")
+        grants={}
+        def account(uid,scopes,year="2099"):
+            token=uuid.uuid4().hex
+            grants[hashlib.sha256(token.encode()).hexdigest()]=dict(uid=uid,agent="qa",scopes=scopes,expires=year+"-01-01T00:00:00+00:00")
+            return {"Authorization":"Bearer "+token}
+        self.a=account("a",["entries:undo","entries:edit","meals:write","preview","exercise:write","summary:read"])
+        self.b=account("b",["summary:read"])
+        self.expired=account("a",["summary:read"],"2001")
+        self.c=TestClient(make_app(self.store,grants))
+        self.day="2026-01-01"
+        self.url="/v1/summary/"+self.day
+        self.meal=dict(description="芝士蛋糕",items=[dict(name="芝士蛋糕",grams=110,key="cheese_cheddar")])
+        self.exercise=dict(day=self.day,request_id=str(uuid.uuid4()),activity="walk",burned=200)
+    def post(self,data,auth=None,path="/v1/exercise"):
+        return self.c.post(path,json=data,headers=auth or self.a)
+    def test_access(self):
+        self.assertEqual(self.c.get(self.url).status_code,401)
+        self.assertEqual(self.c.get(self.url,headers=self.expired).status_code,401)
+        self.assertEqual(self.post(self.exercise,self.b).status_code,403)
+        self.assertEqual(self.post(dict(self.exercise,uid="b")).status_code,422)
+    def test_retry(self):
+        with ThreadPoolExecutor(4) as workers:
+            results=list(workers.map(lambda _:self.post(self.exercise).json()["created"],range(6)))
+        self.assertEqual(sum(results),1)
+        self.assertEqual(self.post(dict(self.exercise,burned=202)).status_code,409)
+        self.assertEqual(self.c.get(self.url,headers=self.b).json()["count"],0)
+        self.assertEqual(self.c.get(self.url,headers=self.a).json()["burned"],200)
+    def test_review(self):
+        preview=self.post(self.meal,path="/v1/preview").json()
+        self.assertTrue(preview["review"])
+        entry=dict(self.meal,day=self.day,kind="lunch",request_id=str(uuid.uuid4()))
+        self.assertEqual(self.post(entry,path="/v1/meals").status_code,409)
+        self.assertEqual(self.c.get(self.url,headers=self.a).json()["count"],0)
+        self.assertTrue(self.post(dict(entry,reviewed=True),path="/v1/meals").json()["created"])
+        self.assertEqual(self.c.get(self.url,headers=self.a).json()["calories"],353.1)
+    def test_wrong_key(self):
+        meal=dict(description="全脂牛奶",items=[dict(name="全脂牛奶",key="coffee",grams=100)])
+        result=self.post(meal,path="/v1/preview").json()
+        self.assertTrue(result["review"])
+        self.assertEqual(result["record"]["calories"],61)
+    def test_partial(self):
+        self.meal["items"].append(dict(name="六黑粉",grams=30))
+        self.assertEqual(self.post(self.meal,path="/v1/preview").status_code,422)
+    def test_tools(self):
+        self.assertEqual({x.name for x in asyncio.run(mcp.list_tools())},{"period_summary","revise_entry","daily_summary","log_meal","log_exercise","preview_meal"})
+    def test_range(self):
+        self.post(self.exercise)
+        url="/v1/range/"+self.day+"/"
+        r=self.c.get(url+"2026-01-03",headers=self.a).json()
+        self.assertEqual((r["days_with_entries"],r["days_with_meals"],r["totals"]["burned"]),(1,0,200))
+        self.assertEqual(self.c.get(url+"2026-02-15",headers=self.a).status_code,422)
+    def test_revision(self):
+        self.post(self.exercise)
+        edit=dict(request_id=self.exercise["request_id"],expected_version=1,replacement=dict(self.exercise,burned=222))
+        def revise(payload):
+            return self.post(payload,path="/v1/revise")
+        self.assertEqual(self.post(edit,self.b,"/v1/revise").status_code,403)
+        self.assertEqual(revise(edit).json()["version"],2)
+        self.assertEqual(revise(edit).json()["version"],2)
+        self.assertEqual(self.c.get(self.url,headers=self.a).json()["burned"],222)
+        self.assertEqual(revise(dict(edit,replacement=None)).status_code,409)
+        self.assertTrue(revise(dict(edit,replacement=None,expected_version=2)).json()["removed"])
+        self.assertEqual(self.c.get(self.url,headers=self.a).json()["count"],0)
+        self.assertEqual(self.post(self.exercise).status_code,409)
