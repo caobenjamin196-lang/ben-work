@@ -48,8 +48,8 @@ def source_lines(parts, foods, zh):
         yield f"{label} · {grams:g} g · {kcal:.1f} kcal · {ref}"
 
 
-def window_stats(rows, weights, today, span):
-    """Completed calendar days only. A day with three meals is a proxy, not a verified intake."""
+def window_stats(rows, weights, today, span, checks=None):
+    """Completed calendar days only. Require food and explicit records for each meal; never infer skipped meals."""
     if span not in WINDOWS:
         raise ValueError("Unsupported window")
     days = [(today-dt.timedelta(days=i)).isoformat() for i in range(span,0,-1)]
@@ -61,10 +61,21 @@ def window_stats(rows, weights, today, span):
         value = r.get("calories")
         if type(value) in (int,float) and math.isfinite(value) and value > 0:
             by_day[d][k] = by_day[d].get(k,0)+value
-    meals = {d:sum(a.values()) for d,a in by_day.items() if {"breakfast","lunch","dinner"} <= a.keys()}
+    required = {"breakfast","lunch","dinner"}
+    meals, skipped_days = {}, 0
+    for d, actual in by_day.items():
+        if not actual:
+            continue
+        missing = required.difference(actual)
+        skipped = ((checks or {}).get(d) or {}).get("skipped") or []
+        if not isinstance(skipped, (list,tuple,set)):
+            skipped = []
+        if missing.issubset(skipped):
+            meals[d] = sum(actual.values())
+            skipped_days += int(bool(missing))
     w = {d:weights[d] for d in days if type(weights.get(d)) in (float,int) and 0 < weights[d] < 500}
     result = dict(span=span, logged=sum(bool(a) for a in by_day.values()), complete=len(meals),
-                  weigh_ins=len(w), mean=round(statistics.mean(meals.values())) if len(meals) >= 2 else None,
+                  skipped_days=skipped_days, weigh_ins=len(w), mean=round(statistics.mean(meals.values())) if len(meals) >= 2 else None,
                   change=None, stable_intake=None)
     if span < 30:
         return result

@@ -327,21 +327,23 @@ def render(ctx):
     import nutrition_quality as quality
     if quality.enabled("rolling"):
         with st.expander(tr("7 / 30 / 90 天 · 记录完整度与体重趋势", "7 / 30 / 90 días · Cobertura y peso")):
-            st.caption(tr("截至昨天。三餐都有记录的日子才计入平均值，零食一并计入。不足两天不显示均值，缺记不计为零。", "Hasta ayer. El promedio incluye colaciones y solo días con las tres comidas (mínimo dos días)."))
+            st.caption(tr("截至昨天。三餐均已记录或明确标为「没吃」，且至少有一笔饮食，才纳入均值。加餐计入。不足两天不显示均值，缺记不计为零。", "Hasta ayer. Se requieren tres comidas registradas o marcadas como omitidas y al menos una ingesta. Incluye colaciones. Mínimo dos días."))
             if st.button(tr("计算三个周期", "Calcular los tres períodos"),key="quality_windows"):
                 try:
                     lo = (today-dt.timedelta(days=90)).isoformat()
                     hi = (today-dt.timedelta(days=1)).isoformat()
                     _, query = reliability.between(ctx["entries"],lo,hi)
                     rows = [doc.to_dict() for doc in query.stream()]
+                    _, check_query = reliability.days(root.collection("checks"),lo,hi)
+                    period_checks = {doc.id:doc.to_dict() for doc in check_query.stream()}
                 except Exception:
                     st.warning(tr("近期记录暂时无法读取。", "No se pudo consultar el historial."))
                 else:
                     for n in quality.WINDOWS:
-                        v=quality.window_stats(rows,pts,today,n)
+                        v=quality.window_stats(rows,pts,today,n,period_checks)
                         avg=str(v["mean"]) if v["mean"] is not None else "—"
-                        st.markdown(tr(f"**{n} 天** · 有饮食 {v['logged']} 天 · 三餐齐 {v['complete']} 天 · 三餐记录日均值 {avg} kcal · 称重 {v['weigh_ins']} 天",
-                                       f"**{n} días** · Con comidas {v['logged']} · Tres comidas {v['complete']} · Media en días con tres comidas {avg} kcal · Pesajes {v['weigh_ins']}"))
+                        st.markdown(tr(f"**{n} 天** · 有饮食 {v['logged']} 天 · 完整 {v['complete']} 天（含主动跳餐 {v['skipped_days']} 天） · 完整日均值 {avg} kcal · 称重 {v['weigh_ins']} 天",
+                                       f"**{n} días** · Con comidas {v['logged']} · Completos {v['complete']} (con omisiones declaradas {v['skipped_days']}) · Media en días completos {avg} kcal · Pesajes {v['weigh_ins']}"))
                         if v["change"] is not None:
                             st.caption(tr("首尾两周各自的体重中位数之差", "Cambio de mediana entre primera y última semana")+f" {v['change']:+.2f} kg")
                         if v["stable_intake"]:

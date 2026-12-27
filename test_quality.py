@@ -58,3 +58,17 @@ class QualityTest(unittest.TestCase):
         self.assertEqual(reviewed["items"][0]["key"],"beef_asado")
         rows=[dict(kind=k,date="2026-12-26",calories=500) for k in core.MEALS]
         self.assertIsNone(q.window_stats(rows,{},self.today,7)["mean"])
+    def test_explicit_skips_and_missing(self):
+        rows=[dict(kind="lunch",date=d,calories=800) for d in ("2026-12-25","2026-12-26")]
+        rows.append(dict(kind="snacks",date="2026-12-26",calories=100))
+        checks={"2026-12-25":{"skipped":["breakfast"]},
+                "2026-12-26":{"skipped":["breakfast","dinner"]},
+                "2026-12-24":{"skipped":["breakfast","lunch","dinner"]}}
+        for n in (7,30,90):
+            v=q.window_stats(rows,{},self.today,n,checks)
+            self.assertEqual((v["logged"],v["complete"],v["skipped_days"],v["mean"]),(2,1,1,None))
+        checks["2026-12-25"]["skipped"].append("dinner")
+        self.assertEqual(q.window_stats(rows,{},self.today,30,checks)["mean"],850)
+        rows.extend(dict(kind=k,date="2026-12-25",calories=200) for k in ("breakfast","dinner"))
+        v=q.window_stats(rows,{},self.today,30,checks)
+        self.assertEqual((v["mean"],v["skipped_days"]),(1050,1))
