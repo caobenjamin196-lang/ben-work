@@ -3,7 +3,6 @@ import hashlib
 import io
 import re
 from decimal import Decimal
-from PIL import Image, ImageOps
 from label_eval import Label
 from core import ask, parse_json, validate
 
@@ -14,6 +13,7 @@ protein、carbs、fat 为同列蛋白质、碳水、总脂肪克数。不要把�
 缺失、看不清或小于某阈值的字段填 null。不要混用冲调后和干粉列。"""
 
 def jpeg(data):
+    from PIL import Image, ImageOps
     if len(data)>10*1024*1024:
         raise ValueError("size")
     with Image.open(io.BytesIO(data)) as src:

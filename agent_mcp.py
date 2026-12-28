@@ -2,7 +2,7 @@
 import os
 import httpx
 from mcp.server.fastmcp import FastMCP
-from agent_api import Meal, MealEntry, Exercise, Revision
+from agent_api import Meal, MealEntry, Exercise, Revision, LabelQuery
 from datetime import date
 
 mcp=FastMCP("Nutrition diary")
@@ -12,6 +12,11 @@ def call(path, payload=None):
                       headers={"Authorization":"Bearer "+os.environ["DIARY_TOKEN"]}) as client:
         response=client.get(path) if payload is None else client.post(path,json=payload.model_dump(mode="json"))
         return {"status":response.status_code,"result":response.json()}
+
+@mcp.tool()
+def lookup_food_label(request:LabelQuery)->dict:
+    """Before estimating packaged food, look up full brand + product or GTIN, amount and g/ml. Use personal only with consent and labels:read. Only matched returns nutrition. Clarify other results with the user. Never writes."""
+    return call("/v1/labels/lookup",request)
 
 @mcp.tool()
 def preview_meal(meal:Meal)->dict:

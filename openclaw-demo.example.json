@@ -5,7 +5,7 @@
         "command": "/absolute/path/to/.venv/bin/python",
         "args": ["/absolute/path/to/openclaw_demo.py"],
         "enabled": true,
-        "toolFilter": {"include": ["preview_meal", "daily_summary", "period_summary"]}
+        "toolFilter": {"include": ["lookup_food_label", "preview_meal", "daily_summary", "period_summary"]}
       }
     }
   }

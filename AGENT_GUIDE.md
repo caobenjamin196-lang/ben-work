@@ -4,7 +4,7 @@
 
 ## OpenClaw 本地演示
 
-先在独立虚拟环境中完成下方验证。openclaw-demo.example.json 是配置片段，只合并 mcp.servers.nutrition_demo，保留其他服务。将两个绝对路径替换为实际虚拟环境解释器和仓库脚本路径。官方文档见 https://docs.openclaw.ai/tools/mcp 。默认只展示预览和汇总工具。演示进程启动临时 SQLite 和本机随机端口，不访问日记云库，重启清空。仅在模拟测试时扩展工具白名单。配置示例未在用户机器上实测。
+先在独立虚拟环境中完成下方验证。openclaw-demo.example.json 是配置片段，只合并 mcp.servers.nutrition_demo，保留其他服务。将两个绝对路径替换为实际虚拟环境解释器和仓库脚本路径。官方文档见 https://docs.openclaw.ai/tools/mcp 。默认只展示厂商标签查询、预览和汇总工具。演示进程启动临时 SQLite 和本机随机端口，不访问日记云库，重启清空。仅在模拟测试时扩展工具白名单。配置示例未在用户机器上实测。
 
 ## 验证
 使用 Python 3.11 或 3.12 和独立虚拟环境。
@@ -29,6 +29,7 @@ python smoke_agent.py
 
 | MCP | HTTP | 约定 |
 |---|---|---|
+| lookup_food_label | POST /v1/labels/lookup | 包装食品先查标签。默认使用 preview 权限，个人库另需 labels:read |
 | preview_meal | POST /v1/preview | 结构化食材，重量为克，未收录食物填写整份热量和三大营养素 |
 | log_meal | POST /v1/meals | 加 day、kind、request_id，需复核时先展示用户，得到确认才传 reviewed=true |
 | log_exercise | POST /v1/exercise | activity、burned 净活动千卡、day、request_id |
@@ -46,3 +47,9 @@ python smoke_agent.py
 2. 仅在隔离测试项目安装 google-cloud-firestore，使用最小权限的应用默认凭据。显式配置 AGENT_PROJECT、AGENT_DATABASE、AGENT_STORE=firestore，绑定测试 uid。读写 nutrition_v2/{uid}/entries。核对两账号隔离、重复保存、回收站、刷新和预算折算。云端适配器尚未实测。Streamlit 部署不会自动启动独立 API。
 3. OpenClaw 沙盒先试只读，再用模拟账号试两类写入。上线前补充用户自主授权和撤销、可信的人机确认、速率限制、独立审计记录、删除与数据导出、隐私合规评估。现有版本仅供内部试验。
 4. 下一阶段先建立个人食品纠错收藏，可回看、编辑、撤销，再做七日趋势、可关闭的提醒、品牌标签。试点按食材纠错率、漏项率、首次记录耗时、重复记录率和七日留存评估，不收集原始健康描述做业务统计。
+
+## 包装食品查询
+
+MCP 示例 `{"request":{"query":"Conaprole 常温全脂奶","amount":300,"unit":"ml"}}`。HTTP 直接发送 request 内的对象。单位只接受 g 或 ml。仅 matched 可展示换算结果，附来源及基准量。clarify 请用户从候选中确认，unit_mismatch 请补充正确单位的用量，not_found 请补充包装照片。查询不调用模型，也不写日记。不要把毫升直接当克提交到 log_meal。
+
+用户同意且已有 labels:read 时可传 personal=true。按授权用户的完整名称或条码查询个人收藏，未命中再查厂商。带条码收藏请用条码查询。个人收藏表示用户核对，厂商信息附原始链接。个人库不可用返回 503，演示库仅支持厂商查询。

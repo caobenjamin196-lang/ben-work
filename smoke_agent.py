@@ -1,4 +1,4 @@
-"""Start an isolated demo sidecar and call all six tools via MCP stdio."""
+"""Start an isolated demo sidecar and call all seven tools via MCP stdio."""
 import asyncio, datetime, hashlib, json, os, secrets, socket, subprocess, sys, tempfile, uuid
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -13,6 +13,8 @@ async def run(token):
             data=json.loads(response.content[0].text)
             assert data["status"]==200
             return data["result"]
+        label=await invoke("lookup_food_label",request=dict(query="Conaprole 常温全脂奶",amount=300,unit="ml"))
+        assert label["record"]["calories"]==186
         day="2026-01-01"
         meal=dict(description="全脂牛奶",items=[dict(name="全脂牛奶",grams=200,key="milk_whole")])
         assert (await invoke("preview_meal",meal=meal))["record"]["calories"]==122

@@ -15,6 +15,7 @@ class AgentTests(unittest.TestCase):
             grants[hashlib.sha256(token.encode()).hexdigest()]=dict(uid=uid,agent="qa",scopes=scopes,expires=year+"-01-01T00:00:00+00:00")
             return {"Authorization":"Bearer "+token}
         self.a=account("a",["entries:undo","entries:edit","meals:write","preview","exercise:write","summary:read"])
+        self.reader=account("a",["labels:read"])
         self.b=account("b",["summary:read"])
         self.expired=account("a",["summary:read"],"2001")
         self.c=TestClient(make_app(self.store,grants))
@@ -52,8 +53,40 @@ class AgentTests(unittest.TestCase):
     def test_partial(self):
         self.meal["items"].append(dict(name="六黑粉",grams=30))
         self.assertEqual(self.post(self.meal,path="/v1/preview").status_code,422)
+    def test_lookup(self):
+        def lookup(q, unit="ml", **extra):
+            return self.c.post("/v1/labels/lookup", headers=self.a,
+                               json=dict(query=q,unit=unit,amount=300,**extra))
+        result=lookup("Conaprole 常温全脂奶").json()
+        self.assertEqual(result["record"]["calories"],186)
+        self.assertEqual(result["source"],"manufacturer")
+        self.assertEqual(lookup("Conaprole Leche larga vida entera","g").json()["status"],"unit_mismatch")
+        self.assertEqual(len(lookup("Conaprole").json()["candidates"]),4)
+        self.assertEqual(lookup("山姆六黑粉","g").json()["status"],"not_found")
+        self.assertEqual(lookup("12345678").status_code,422)
+        self.assertEqual(lookup("Conaprole",personal=True).status_code,403)
+        self.assertEqual(lookup("Conaprole",uid="b").status_code,422)
+
+    def test_private_lookup(self):
+        from personal_foods import identity
+        body=dict(query="Conaprole 常温全脂奶",unit="ml",amount=300,personal=True)
+        def query():
+            return self.c.post("/v1/labels/lookup",headers=self.reader,json=body)
+        self.assertEqual(query().status_code,503)
+        food=dict(name=body["query"],barcode="",unit="ml",base=200,values=[120,6,10,6])
+        def get(uid,key):
+            self.assertEqual(uid,"a")
+            return food if key==identity(food) else None
+        self.store.personal_label=get
+        self.assertEqual(query().json()["record"]["calories"],180)
+        food["barcode"]="4006381333931"
+        body["query"]="04006381333931"
+        self.assertEqual(query().json()["source"],"user_confirmed")
+        body["query"]="4006381333932"
+        self.assertEqual(query().status_code,422)
+
     def test_tools(self):
-        self.assertEqual({x.name for x in asyncio.run(mcp.list_tools())},{"period_summary","revise_entry","daily_summary","log_meal","log_exercise","preview_meal"})
+        self.assertEqual({x.name for x in asyncio.run(mcp.list_tools())},{"lookup_food_label","period_summary","revise_entry","daily_summary","log_meal","log_exercise","preview_meal"})
     def test_range(self):
         self.post(self.exercise)
         url="/v1/range/"+self.day+"/"

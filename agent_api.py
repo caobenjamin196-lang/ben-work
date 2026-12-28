@@ -17,6 +17,57 @@ import core
 class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, str_strip_whitespace=True)
 
+class LabelQuery(Strict):
+    query: str = Field(min_length=2, max_length=120)
+    amount: float = Field(gt=0, le=3000)
+    unit: Literal["g", "ml"]
+    personal: bool = False
+
+
+def lookup_label(store, uid, request):
+    from label_eval import LABELS
+    from personal_foods import barcode, identity, portion
+    name = " ".join(request.query.split())
+    numeric = re.fullmatch(r"[0-9 -]+", name)
+    try:
+        code = barcode(name) if numeric else ""
+        if numeric and not code:
+            raise ValueError
+    except ValueError:
+        raise HTTPException(422, "Invalid barcode") from None
+
+    def calculate(product, source, url=None):
+        info = dict(name=product["name"], source=source, unit=product["unit"],
+                    base=product["base"], url=url)
+        if product["unit"] != request.unit:
+            return dict(info, status="unit_mismatch")
+        return dict(info, status="matched", amount=request.amount,
+                    record=portion(product, request.amount))
+
+    if request.personal:
+        if not hasattr(store, "personal_label"):
+            raise HTTPException(503, "Personal library unavailable")
+        key = identity(dict(name=name, barcode=code))
+        try:
+            product = store.personal_label(uid, key)
+            if product is not None:
+                if identity(product) != key:
+                    raise ValueError
+                return calculate(product, "user_confirmed")
+        except Exception:
+            raise HTTPException(503, "Personal label could not be verified") from None
+    candidates = []
+    for label in LABELS:
+        product = "Conaprole " + label.name
+        aliases = [product.casefold(), ("Conaprole " + label.zh).casefold()]
+        if name.casefold() in aliases:
+            return calculate(dict(name=product, unit=label.unit, base=label.base,
+                                  values=label.values), "manufacturer", label.url)
+        if any(name.casefold() in alias for alias in aliases):
+            candidates.append(dict(name=product, zh=label.zh, unit=label.unit))
+    return dict(status="clarify" if candidates else "not_found", candidates=candidates)
+
+
 class Ingredient(Strict):
     name: str = Field(min_length=1, max_length=80)
     key: str = Field(default="", max_length=80)
@@ -112,6 +163,10 @@ class Firestore:
     def __init__(self):
         from google.cloud import firestore
         self.db=firestore.Client(project=os.environ["AGENT_PROJECT"],database=os.environ["AGENT_DATABASE"])
+    def personal_label(self, uid, key):
+        return (self.db.collection("nutrition_v2").document(uid)
+                .collection("personal_foods").document(key).get().to_dict())
+
     def entries(self,uid):
         return self.db.collection("nutrition_v2").document(uid).collection("entries")
     def create(self,uid,key,row):
@@ -162,6 +217,14 @@ def make_app(store, grants):
         if old is not None and (old.get("agent_request")!=fingerprint or old.get("removed")):
             raise HTTPException(409,"Request ID conflict or removed entry")
         return {"id":key,"created":old is None,"version":(old or {}).get("agent_version",1)}
+    @app.post("/v1/labels/lookup")
+    def lookup(request:LabelQuery, authorization:str=Header(default="")):
+        grant=identity(authorization,"labels:read" if request.personal else "preview")
+        try:
+            return lookup_label(store, grant["uid"], request)
+        except ValueError:
+            raise HTTPException(422, "Portion outside supported range") from None
+
     @app.post("/v1/preview")
     def estimate(meal:Meal,authorization:str=Header(default="")):
         identity(authorization,"preview")
