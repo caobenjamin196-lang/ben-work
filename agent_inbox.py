@@ -76,8 +76,11 @@ def cards(ctx, more=False):
         st.caption(tr("确认前不计入今天的热量。", "No suman hasta que confirmes."))
         for key, item in items:
             row = item["entry"]
-            title = tr("改成", "Cambiar a") + " · " if item["op"] == "edit" else ""
-            st.html(f'<div class="qk"><b>{ui.escape(title + when(tr, row))} <em class="num">{amount(row)}</em></b><span>{ui.escape(row["food"])}</span></div>')
+            title, text, before = when(tr, row), row["food"], item.get("before")
+            if before:
+                title = tr("想修改", "Quiere cambiar") + " · " + title
+                text = f'{before["food"]} · {amount(before)} → {text}'
+            st.html(f'<div class="qk"><b>{ui.escape(title)} <em class="num">{amount(row)}</em></b><span>{ui.escape(text)}</span></div>')
             for reason in item.get("reasons", [])[:4]:
                 st.text("· " + reason)
             with st.container(horizontal=True, key="agent_row_" + key[-12:]):

@@ -63,6 +63,8 @@ class Inbox(unittest.TestCase):
                 self.act(ledger.submit, key + lang, row(food, 165), ["“炸鸡”按“鸡胸肉”计算，请核对"])
             at = self.open(lang)
             self.assertIn("165 kcal", "".join(h.proto.body for h in at.get("html")))
+            page = "".join(h.proto.body for h in at.get("html"))
+            self.assertLess(page.index("1,800"), page.index("165 kcal"))      # below the scene, which would cover it
             self.assertNotIn("<b>x</b>", "".join(h.proto.body for h in at.get("html")))
             self.assertNotIn("炸鸡" + lang, self.entries())
             self.ok(at.button(key="agent_yes_炸鸡" + lang).click().run())

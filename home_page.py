@@ -397,8 +397,8 @@ def render(ctx, d):
     ctx["log_card"]=lambda: quick.card(ctx,d)
     import agent_inbox
     with ctx.get("hero_slot") or st.container():
+        MODULES[modules[0]](ctx,d)          # its scene spreads over the page edge: nothing may stand above it
         agent_inbox.cards(ctx,more=True)
-        MODULES[modules[0]](ctx,d)
         if just_reached(ctx,d,checks):
             show_moment(ctx,d)
         place_log(ctx)          # unless the hero already did, above its own controls

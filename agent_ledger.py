@@ -85,7 +85,7 @@ def revise(tx, key, agent, tag, expected, replacement, reasons=()):
     if reasons:
         # what is in the diary stays as it is until the person has agreed
         tx.put(WAITING, key, dict(state="waiting", op="add" if old is None else "edit", entry=new, reasons=list(reasons), agent=agent,
-                                  request=row["agent_request"], tag=tag, base=None if old is None else _version(old), at=stamp()))
+                                  request=row["agent_request"], tag=tag, base=None if old is None else _version(old), before=old, at=stamp()))
         return dict(status="pending", version=_version(new if old is None else old), removed=False, review=list(reasons))
     tx.put(ENTRIES, key, new)
     if wait is not None:
