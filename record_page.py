@@ -196,14 +196,22 @@ def render(ctx, d):
             library=st.radio(tr("标签来源","Origen"),["catalog","usda","barcode","mine","new"],
                              format_func=lambda k:{"barcode":tr("条码查询","Código"),"catalog":tr("厂商","Fabricante"),"usda":tr("基础食材","USDA"),"mine":tr("我的食品","Mis alimentos"),"new":tr("新增","Nuevo")}[k],
                              horizontal=True,key="label_source")
+            from food_markets import MARKETS
+            market=None
+            if library in ("barcode","usda","catalog"):
+                market=st.selectbox(tr("销售市场","Mercado de venta"),[""]+list(MARKETS),
+                        format_func=lambda m:m+" · "+tr(*MARKETS[m][:2]) if m else tr("全部地区","Todos los países"),
+                        key="food_market") or None
             if library=="barcode":
                 import barcode_preview
-                barcode_preview.panel(st,tr)
+                barcode_preview.panel(st,tr,market)
             elif library=="usda":
                 import usda_catalog as usda
                 from label_eval import Label
                 st.caption(tr("美国农业部 FoodData Central · SR Legacy 2018。按可食部分克重换算。请核对英文原名、生熟和部位。",
                               "USDA FoodData Central · SR Legacy 2018. Peso comestible. Revisá corte y cocción."))
+                if market:
+                    st.caption(tr("试试这些关键词 · ","Probá con · ")+MARKETS[market][3])
                 query=st.text_input(tr("查食材（如鸡胸肉、熟牛肉、rice）","Buscar alimento (pollo, boniato, rice)"),
                                     max_chars=100,key="usda_search")
                 if len(query.strip())>=2:
@@ -244,31 +252,35 @@ def render(ctx, d):
                     st.rerun()
             else:
                 from label_eval import CATALOG
-                st.caption(tr("按厂商公布的营养值换算，请核对地区、版本和单位。","Verificá el país, la versión y la unidad."))
-                sku = st.selectbox(tr("选择产品","Elegí el producto"),range(len(CATALOG)),
-                                   format_func=lambda i:CATALOG[i].market+" · "+CATALOG[i].title+tr(" · "+CATALOG[i].zh,""),
-                                   key="label_sku_"+scope)
-                product = CATALOG[sku]
-                serving = product.unit == "serving"
-                unit = tr("份","porción") if serving else product.unit
-                prefix = "label_" + scope + str(sku) + "_" + str(st.session_state.get("saves",0))
-                st.link_button(tr("厂商营养表","Ficha del fabricante"),product.url)
-                st.caption(tr("每份","Porción")+f" {product.base} {unit} · {product.portion(product.base)['calories']:g} kcal")
-                amount = st.number_input(tr("实际用量","Cantidad consumida")+" ("+unit+")",
-                                         min_value=0.1,max_value=20.0 if serving else 3000.0,
-                                         value=float(product.base),step=0.5 if serving else 1.0,key=prefix+"_amount")
-                values = product.portion(amount)
-                st.write(f"{values['calories']:g} kcal · "+tr("蛋白质","Proteína")+f" {values['protein']:g} g · "+
-                         tr("碳水","Carbohidratos")+f" {values['carbs']:g} g · "+tr("脂肪","Grasas")+f" {values['fat']:g} g")
-                if st.button(tr("确认记下","Guardar"),key=prefix+"_save",type="primary"):
-                    food=f"{product.title} {amount:g} {unit}"
-                    item=validate(dict(food=food,**values))
-                    reliability.save_entry(ctx,dict(item,origin="label_"+product.market.lower(),label_url=product.url,
-                                                     date=day,kind=kind,created=now_iso()))
-                    for key in ("draft","draft_meta","std_note","food_review"):
-                        st.session_state.pop(key,None)
-                    st.session_state.saves=st.session_state.get("saves",0)+1
-                    st.rerun()
+                choices=[i for i,p in enumerate(CATALOG) if not market or p.market==market]
+                if not choices:
+                    st.info(tr("该市场还没有已核实的厂商条目。请用条码查询或新增包装标签。","Aún no hay fichas verificadas para este país. Consultá el código o agregá la etiqueta."))
+                else:
+                    st.caption(tr("按厂商公布的营养值换算，请核对地区、版本和单位。","Verificá el país, la versión y la unidad."))
+                    sku = st.selectbox(tr("选择产品","Elegí el producto"),choices,
+                                       format_func=lambda i:CATALOG[i].market+" · "+CATALOG[i].title+tr(" · "+CATALOG[i].zh,""),
+                                       key="label_sku_"+scope+str(market))
+                    product = CATALOG[sku]
+                    serving = product.unit == "serving"
+                    unit = tr("份","porción") if serving else product.unit
+                    prefix = "label_" + scope + str(sku) + "_" + str(st.session_state.get("saves",0))
+                    st.link_button(tr("厂商营养表","Ficha del fabricante"),product.url)
+                    st.caption(tr("每份","Porción")+f" {product.base} {unit} · {product.portion(product.base)['calories']:g} kcal")
+                    amount = st.number_input(tr("实际用量","Cantidad consumida")+" ("+unit+")",
+                                             min_value=0.1,max_value=20.0 if serving else 3000.0,
+                                             value=float(product.base),step=0.5 if serving else 1.0,key=prefix+"_amount")
+                    values = product.portion(amount)
+                    st.write(f"{values['calories']:g} kcal · "+tr("蛋白质","Proteína")+f" {values['protein']:g} g · "+
+                             tr("碳水","Carbohidratos")+f" {values['carbs']:g} g · "+tr("脂肪","Grasas")+f" {values['fat']:g} g")
+                    if st.button(tr("确认记下","Guardar"),key=prefix+"_save",type="primary"):
+                        food=f"{product.title} {amount:g} {unit}"
+                        item=validate(dict(food=food,**values))
+                        reliability.save_entry(ctx,dict(item,origin="label_"+product.market.lower(),label_url=product.url,
+                                                         date=day,kind=kind,created=now_iso()))
+                        for key in ("draft","draft_meta","std_note","food_review"):
+                            st.session_state.pop(key,None)
+                        st.session_state.saves=st.session_state.get("saves",0)+1
+                        st.rerun()
         elif not ex or not exercise_picker(ctx, d, scope, left > 0 and bool(cfg.get("text"))):
             info = ""
             field_key = scope + str(st.session_state.get("saves", 0))   # a new key empties the inputs after saving

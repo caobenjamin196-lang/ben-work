@@ -77,3 +77,9 @@ python smoke_agent.py
 返回 preview 仅供对照。显示 Open Food Facts 来源链接、[ODbL](https://opendatacommons.org/licenses/odbl/1-0/) 与社区数据提示，逐项核对包装和单位。values 数组按每百克或百毫升列出 kcal、蛋白质、碳水、脂肪，portion 为请求用量换算。不得自动保存、合库或用其覆盖厂商和个人数据。check_package、unverified、unit_mismatch 等状态均需核实，禁止猜测。每进程两秒最多一次，HTTP 429 暂停 60 秒。多实例部署前统一出口限流并复核许可。
 
 执行 python search_benchmark.py 可复跑中西语查询。首组按候选 FDC 编号，另组按前五条英文名称中的类别词评分。全部已用于调试，不能当作独立准确率。来源 https://support.openfoodfacts.org/help/en-gb/12-api-data-reuse/94-are-there-conditions-to-use-the-api
+
+## 八个销售市场
+
+可选 market 字段为 CN、UY、AR、MX、BR、CO、PE、CL。按用户说明的销售市场过滤厂商目录，外部条码只发送条码本身。外部社区资料未列出目标销售市场时返回 check_market，不换算。listed 仅代表社区销售标签匹配，配方仍需核实。个人收藏和 USDA 通用数据不按市场过滤。不能从界面语言、条码前缀或购买者国籍推断销售地。
+
+python test_markets.py 执行离线检查。python test_markets.py --live 按市场查询八个公开样本，输出状态和原始商品链接。样本仅用于检查流程，不作市场覆盖率。2026-12-27 初测 AR、MX、PE 可预览，CL 缺计量资料，CN 只有新加坡销售标记，BR、CO、UY 返回 404。不得以单次未命中推定该国无数据。

@@ -22,6 +22,8 @@ def parse(data, code):
         return {"status":"unverified"}
     result=dict(status="check_package",source="Open Food Facts",license=LICENSE,
                 url="https://world.openfoodfacts.org/product/"+code,code=code)
+    if isinstance(p.get("countries_tags"),list):
+        result["_sales"]=p["countries_tags"]
     if not isinstance(p.get("product_name"),str) or not p["product_name"].strip():
         return result
     result["name"]=" · ".join(str(p[k])[:120] for k in ("brands","product_name","quantity") if p.get(k))
@@ -88,7 +90,8 @@ def portion(item,amount,unit):
     return Label(item["name"],"","",unit,100,item["values"],0).portion(amount)
 
 
-def panel(st,tr):
+def panel(st,tr,market=None):
+    from food_markets import restrict
     st.caption(tr("仅在点击查询时将条码发给 Open Food Facts。社区数据仅供核对，不保存。请核实包装、每百克或每百毫升单位。","Solo se envía el código al consultar. Datos comunitarios sin guardar. Verificá el envase y la unidad por 100 g o ml."))
     st.markdown("[Open Food Facts](https://world.openfoodfacts.org/) · [ODbL 1.0]("+LICENSE+")")
     raw=st.text_input(tr("包装条码","Código de barras"),max_chars=24,key="off_code")
@@ -101,13 +104,15 @@ def panel(st,tr):
     saved=st.session_state.get("off_preview")
     if not saved or saved[0]!=raw:
         return
-    item=saved[1]
+    item=restrict(saved[1],market)
     if "name" in item:
         st.text(item["name"])
     if "url" in item:
         st.link_button("Open Food Facts · "+item["code"],item["url"])
+    if item.get("market_status")=="listed":
+        st.caption(tr("销售地标签匹配，配方仍需核对。","País listado. Verificá la fórmula."))
     if item["status"]!="preview":
-        messages={"rate_limit":tr("查询过快，请稍后再试。","Esperá antes de reintentar."),
+        messages={"check_market":tr("未确认该销售市场，请核对当地包装。","Mercado sin confirmar. Verificá el envase local."),"rate_limit":tr("查询过快，请稍后再试。","Esperá antes de reintentar."),
                   "unavailable":tr("查询服务暂不可用。","Servicio no disponible."),
                   "not_found":tr("未找到条码，可到「新增」核对包装。","Sin resultados. Revisá la etiqueta en Nuevo.")}
         st.info(messages.get(item["status"],tr("资料不完整或有冲突，请核对实物标签。","Datos incompletos o inconsistentes. Revisá el envase.")))

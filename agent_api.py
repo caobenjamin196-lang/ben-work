@@ -23,6 +23,7 @@ class LabelQuery(Strict):
     unit: Literal["g", "ml", "serving"]
     personal: bool = False
     external: bool = False
+    market: Literal["CN","UY","AR","MX","BR","CO","PE","CL"] | None = None
 
 
 def lookup_label(store, uid, request):
@@ -61,7 +62,8 @@ def lookup_label(store, uid, request):
         if not code:
             raise HTTPException(422,"External lookup requires a valid barcode")
         import barcode_preview as off
-        item=off.fetch(code)
+        from food_markets import restrict
+        item=restrict(off.fetch(code),request.market)
         if item["status"]=="preview":
             if item["unit"]!=request.unit:
                 item["status"]="unit_mismatch"
@@ -81,6 +83,8 @@ def lookup_label(store, uid, request):
         return calculate(food,"USDA SR Legacy",food["url"])
     candidates = []
     for label in CATALOG:
+        if request.market and label.market != request.market:
+            continue
         product = label.title
         aliases = [product.casefold(), (label.brand + " " + label.zh).casefold(), (label.brand+label.zh).casefold()]
         if name.casefold() in aliases:

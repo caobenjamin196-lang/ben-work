@@ -77,7 +77,32 @@ def norm(s):
 
 TERMS = {}
 for line in """beef 牛肉 carne_de_res carne_vacuna vacuno
-pork 猪肉 cerdo
+avocados_raw aguacate palta abacate
+sweet_corn elote choclo milho_verde mazorca
+beans_black_cooked feijao_preto_cozido porotos_negros_cocidos frijoles_negros_cocidos frijol_negro_cocido
+beans_pinto_cooked frijoles_pintos_cocidos
+cassava_raw yuca_cruda mandioca_crua aipim_cru
+plantains_green_raw platano_verde
+quinoa_cooked quinua_cocida quinoa_cocida quinoa_cozida
+sweet_potato camote batata_doce
+pumpkin_cooked zapallo_cocido abobora_cozida
+peanuts mani cacahuate amendoim
+tortillas_corn tortilla_de_maiz tortillas_de_maiz
+rice_white_cooked arroz_cozido arroz_branco_cozido
+egg_whole_hard_boiled ovo_cozido ovos_cozidos
+chicken_breast peito_de_frango
+chicken_breast_cooked peito_de_frango_cozido
+chicken frango
+beef carne_bovina carne_de_boi
+beef_cooked carne_bovina_cozida
+milk_whole leite_integral
+milk leite
+cheese queijo
+coffee_brewed cafe_preto cafe_coado
+bread pao
+oats aveia
+oranges laranja
+pork 猪肉 cerdo carne_de_porco
 chicken 鸡肉 pollo
 chicken_breast 鸡胸肉 鸡胸 pechuga_de_pollo
 cheesecake 芝士蛋糕 奶酪蛋糕
