@@ -85,9 +85,9 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(find("巨无霸").json()["status"],"clarify")
         self.assertEqual(find("麦当劳中国 巨无霸","g").json()["status"],"unit_mismatch")
         self.assertEqual(find("麦当劳中国 巨无霸",amount=21).status_code,422)
-        self.assertEqual(find("Schneck 熟火腿","g").json()["status"],"clarify")
-        self.assertEqual(find("Schneck Jamón Cocido Extra","g",40).json()["record"]["calories"],92)
-        self.assertEqual(find("Schneck 咸血肠","g",50).json()["status"],"not_found")
+        self.assertEqual(find("Conaprole Dulce","g").json()["status"],"clarify")
+        for name in ("Schneck Jamón Cocido Extra","Schneck 熟火腿Extra版","Schneck 咸血肠"):     # no source to check any more
+            self.assertNotIn("record",find(name,"g",40).json())
 
     def test_usda(self):
         def lookup(name,unit="g",auth=None):

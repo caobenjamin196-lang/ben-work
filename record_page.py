@@ -446,7 +446,7 @@ def label_check(ctx):
         st.caption(tr("每组 4 次，使用同款产品。文字组不提供营养表，读图组提供模拟表格，均不写入日记。","4 consultas por grupo. Texto sin etiqueta o tabla simulada en imagen. No se guarda comida."))
         group=st.selectbox(tr("对照组","Grupo de referencia"),[0,1],key="label_group",
                            format_func=lambda i: (tr("牛奶与奶粉","Leche"),tr("焦糖酱与肉制品","Dulce y fiambres"))[i])
-        batch=le.LABELS if group==0 else le.CATALOG[4:8]
+        batch=le.LABELS if group==0 else le.READING
         run_key="label_test_"+str(group)+"_"
         text_run=st.button(tr("仅按品名测 4 条","Probar 4 nombres"),disabled=ctx["ai_left"]()<4)
         photo_run=st.button(tr("读标签图测 4 条","Probar 4 imágenes"),disabled=ctx["ai_left"]()<4 or not ctx["cfg"].get("vision"))

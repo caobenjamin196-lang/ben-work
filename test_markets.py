@@ -80,8 +80,8 @@ class Markets(unittest.TestCase):
         from agent_api import lookup_label,LabelQuery
         def run(m,q,external=False):
             return lookup_label(None,"demo",LabelQuery(market=m,query=q,external=external,unit="g",amount=40))
-        self.assertEqual(run("UY","Schneck Jamón Cocido")["status"],"matched")
-        self.assertNotEqual(run("AR","Schneck Jamón Cocido")["status"],"matched")
+        self.assertEqual(run("UY","Conaprole Dulce de Leche Clásico 970g")["status"],"matched")
+        self.assertNotEqual(run("AR","Conaprole Dulce de Leche Clásico 970g")["status"],"matched")
         with patch.object(off,"fetch",return_value=dict(status="preview",code=SAMPLES[0][1],
                 name="demo",_sales=["en:argentina"],unit="g",values=[100,5,20,0])) as fetch:
             self.assertEqual(run("AR",SAMPLES[0][1],True)["portion"]["calories"],40)

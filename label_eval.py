@@ -58,15 +58,22 @@ def cn_menu(name, zh, path, kj, protein, carbs, fat):
 CATALOG = LABELS + (
     Label("Dulce de Leche Clásico 970g", "经典牛奶焦糖酱970克",
           "https://www.conaprole.uy/producto/dulce-leche-clasico-970g/", "g", 20, (65,1.6,11,1.6), 30),
+    cn_menu("Big Mac", "巨无霸", "Big-Mac%26eqid%3D9b7e633500010c3b0000000264619d12", 2146,27,42,26),
+    cn_menu("Spicy Chicken Filet", "麦辣鸡腿汉堡", "Spicy-Chicken-Filet%26", 2029,24,42,24),
+)
+
+
+# Not offered to users. Checked 2026-12-27: the maker's pages show an error where the nutrition table was, so the
+# values cannot be verified any more. They only feed the admin's reading test, which draws its own table.
+RETIRED = (
     Label("Jamón Cocido", "熟火腿普通版", "https://www.schneck.com.uy/productos/detalle/jamonCocido14",
           "g", 40, (72,4.4,2,5.2), 80, "Schneck"),
     Label("Jamón Cocido Extra", "熟火腿Extra版", "https://www.schneck.com.uy/productos/detalle/jamonCocidoExtra15",
           "g", 40, (92,8.4,0,6.5), 80, "Schneck"),
     Label("Morcilla Dulce", "甜血肠", "https://www.schneck.com.uy/productos/detalle/morcillaDulce90",
           "g", 50, (139,5.1,8.1,9.6), 75, "Schneck"),
-    cn_menu("Big Mac", "巨无霸", "Big-Mac%26eqid%3D9b7e633500010c3b0000000264619d12", 2146,27,42,26),
-    cn_menu("Spicy Chicken Filet", "麦辣鸡腿汉堡", "Spicy-Chicken-Filet%26", 2029,24,42,24),
 )
+READING = (CATALOG[4],) + RETIRED
 
 
 def card(label):
