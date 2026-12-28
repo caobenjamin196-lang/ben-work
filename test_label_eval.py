@@ -8,6 +8,13 @@ class Labels(unittest.TestCase):
         self.assertEqual(le.LABELS[3].portion(27)["protein"],9.2)
         self.assertRaises(ValueError,le.LABELS[0].portion,0)
 
+    def test_catalog(self):
+        self.assertEqual(len(set(x.url for x in le.CATALOG)),len(le.CATALOG))
+        self.assertEqual([x.portion(x.sample)["calories"] for x in le.CATALOG[4:]],
+                         [97.5,144,184,208.5,512.9,484.9])
+        self.assertEqual(le.CATALOG[-1].portion(0.5)["protein"],12)
+        self.assertEqual(le.CATALOG[-2].portion(2)["calories"],1025.8)
+
     def test_modalities(self):
         for x in le.LABELS:
             a,b=le.request(x,False)

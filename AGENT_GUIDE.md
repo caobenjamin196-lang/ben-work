@@ -50,6 +50,6 @@ python smoke_agent.py
 
 ## 包装食品查询
 
-MCP 示例 `{"request":{"query":"Conaprole 常温全脂奶","amount":300,"unit":"ml"}}`。HTTP 直接发送 request 内的对象。单位只接受 g 或 ml。仅 matched 可展示换算结果，附来源及基准量。clarify 请用户从候选中确认，unit_mismatch 请补充正确单位的用量，not_found 请补充包装照片。查询不调用模型，也不写日记。不要把毫升直接当克提交到 log_meal。
+MCP 示例 `{"request":{"query":"Conaprole 常温全脂奶","amount":300,"unit":"ml"}}`。HTTP 直接发送 request 内的对象。单位为 g、ml 或 serving（标准份，最多 20 份，可用小数）。中国菜单按标准份，查询时写明地区，例如麦当劳中国 巨无霸。不要把份数作为克数提交。仅 matched 可展示换算结果，附来源及基准量。clarify 请用户从候选中确认，unit_mismatch 请补充正确单位的用量，not_found 请补充包装照片。查询不调用模型，也不写日记。不要把毫升直接当克提交到 log_meal。
 
 用户同意且已有 labels:read 时可传 personal=true。按授权用户的完整名称或条码查询个人收藏，未命中再查厂商。带条码收藏请用条码查询。个人收藏表示用户核对，厂商信息附原始链接。个人库不可用返回 503，演示库仅支持厂商查询。

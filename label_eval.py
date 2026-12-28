@@ -1,4 +1,4 @@
-"""Uruguay manufacturer references, separate from USDA and the model's context."""
+"""Manufacturer references, separate from USDA and the model's context."""
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 import io
@@ -16,19 +16,27 @@ class Label:
     base: int
     values: tuple
     sample: int
+    brand: str = "Conaprole"
+    market: str = "UY"
+
+    @property
+    def title(self):
+        return self.brand + " " + self.name
 
     @property
     def url(self):
+        if self.slug.startswith("https://"):
+            return self.slug
         return "https://www.conaprole.uy/producto/producto-leche-leche-" + self.slug + "/"
 
     def portion(self, amount):
-        if not 0 < amount <= 3000:
+        if not 0 < amount <= (20 if self.unit == "serving" else 3000):
             raise ValueError("invalid amount")
         return {k: float((Decimal(str(x))*Decimal(str(amount))/self.base).quantize(
             Decimal("0.1"), rounding=ROUND_HALF_UP)) for k,x in zip(FIELDS,self.values)}
 
     def description(self):
-        return f"Conaprole {self.name} {self.sample} {self.unit}"
+        return f"{self.title} {self.sample} {self.unit}"
 
 
 # Checked 2026-12-27. Prefer explicit kcal over inconsistent kJ on the UHT page.
@@ -40,13 +48,34 @@ LABELS = (
 )
 
 
+# Keep the original four-product benchmark stable across catalog releases.
+# Sources checked 2026-12-27. CN menu energy is published in kJ per standard serving.
+def cn_menu(name, zh, path, kj, protein, carbs, fat):
+    return Label(name, zh, "https://www.mcdonalds.com.cn/product/"+path, "serving", 1,
+                 (Decimal(kj)/Decimal("4.184"), protein, carbs, fat), 1, "麦当劳中国", "CN")
+
+
+CATALOG = LABELS + (
+    Label("Dulce de Leche Clásico 970g", "经典牛奶焦糖酱970克",
+          "https://www.conaprole.uy/producto/dulce-leche-clasico-970g/", "g", 20, (65,1.6,11,1.6), 30),
+    Label("Jamón Cocido", "熟火腿普通版", "https://www.schneck.com.uy/productos/detalle/jamonCocido14",
+          "g", 40, (72,4.4,2,5.2), 80, "Schneck"),
+    Label("Jamón Cocido Extra", "熟火腿Extra版", "https://www.schneck.com.uy/productos/detalle/jamonCocidoExtra15",
+          "g", 40, (92,8.4,0,6.5), 80, "Schneck"),
+    Label("Morcilla Dulce", "甜血肠", "https://www.schneck.com.uy/productos/detalle/morcillaDulce90",
+          "g", 50, (139,5.1,8.1,9.6), 75, "Schneck"),
+    cn_menu("Big Mac", "巨无霸", "Big-Mac%26eqid%3D9b7e633500010c3b0000000264619d12", 2146,27,42,26),
+    cn_menu("Spicy Chicken Filet", "麦辣鸡腿汉堡", "Spicy-Chicken-Filet%26", 2029,24,42,24),
+)
+
+
 def card(label):
     """Synthetic, high-contrast numerical table. Not a package or a real meal."""
     from PIL import Image, ImageDraw, ImageFont
     img = Image.new("RGB",(920,480),"white")
     pen = ImageDraw.Draw(img)
     font = ImageFont.load_default(size=32)
-    pen.text((32,25),"Conaprole "+label.name,fill="black",font=font)
+    pen.text((32,25),label.title,fill="black",font=font)
     pen.text((32,90),f"Porcion: {label.base} {label.unit}",fill="black",font=font)
     for i,(k,v) in enumerate(zip(("Energia","Proteinas","Carbohidratos","Grasas totales"),label.values)):
         y=160+72*i

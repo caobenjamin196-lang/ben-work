@@ -61,11 +61,23 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(result["record"]["calories"],186)
         self.assertEqual(result["source"],"manufacturer")
         self.assertEqual(lookup("Conaprole Leche larga vida entera","g").json()["status"],"unit_mismatch")
-        self.assertEqual(len(lookup("Conaprole").json()["candidates"]),4)
+        self.assertEqual(len(lookup("Conaprole").json()["candidates"]),5)
         self.assertEqual(lookup("山姆六黑粉","g").json()["status"],"not_found")
         self.assertEqual(lookup("12345678").status_code,422)
         self.assertEqual(lookup("Conaprole",personal=True).status_code,403)
         self.assertEqual(lookup("Conaprole",uid="b").status_code,422)
+
+    def test_market_and_units(self):
+        def find(name,unit="serving",amount=1):
+            return self.c.post("/v1/labels/lookup",headers=self.a,
+                json=dict(query=name,unit=unit,amount=amount))
+        self.assertEqual(find("麦当劳中国巨无霸",amount=.5).json()["record"]["calories"],256.5)
+        self.assertEqual(find("巨无霸").json()["status"],"clarify")
+        self.assertEqual(find("麦当劳中国 巨无霸","g").json()["status"],"unit_mismatch")
+        self.assertEqual(find("麦当劳中国 巨无霸",amount=21).status_code,422)
+        self.assertEqual(find("Schneck 熟火腿","g").json()["status"],"clarify")
+        self.assertEqual(find("Schneck Jamón Cocido Extra","g",40).json()["record"]["calories"],92)
+        self.assertEqual(find("Schneck 咸血肠","g",50).json()["status"],"not_found")
 
     def test_private_lookup(self):
         from personal_foods import identity

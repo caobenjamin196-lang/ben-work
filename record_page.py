@@ -207,24 +207,27 @@ def render(ctx, d):
                     st.session_state.saves=st.session_state.get("saves",0)+1
                     st.rerun()
             else:
-                from label_eval import LABELS
-                st.caption(tr("乌拉圭 · 按厂商营养标签换算，无需 AI。请核对手中包装版本。","Uruguay · Sin IA. Verificá que coincida con tu envase."))
-                sku = st.selectbox(tr("选择产品","Elegí el producto"),range(len(LABELS)),
-                                   format_func=lambda i:"Conaprole "+LABELS[i].name+tr(" · "+LABELS[i].zh,""),
+                from label_eval import CATALOG
+                st.caption(tr("按厂商公布的营养值换算，请核对地区、版本和单位。","Verificá el país, la versión y la unidad."))
+                sku = st.selectbox(tr("选择产品","Elegí el producto"),range(len(CATALOG)),
+                                   format_func=lambda i:CATALOG[i].market+" · "+CATALOG[i].title+tr(" · "+CATALOG[i].zh,""),
                                    key="label_sku_"+scope)
-                product = LABELS[sku]
+                product = CATALOG[sku]
+                serving = product.unit == "serving"
+                unit = tr("份","porción") if serving else product.unit
                 prefix = "label_" + scope + str(sku) + "_" + str(st.session_state.get("saves",0))
                 st.link_button(tr("厂商营养表","Ficha del fabricante"),product.url)
-                st.caption(tr("每份","Porción")+f" {product.base} {product.unit} · {product.values[0]} kcal")
-                amount = st.number_input(tr("实际用量","Cantidad consumida")+" ("+product.unit+")",
-                                         min_value=1,max_value=3000,value=product.base,key=prefix+"_amount")
+                st.caption(tr("每份","Porción")+f" {product.base} {unit} · {product.portion(product.base)['calories']:g} kcal")
+                amount = st.number_input(tr("实际用量","Cantidad consumida")+" ("+unit+")",
+                                         min_value=0.1,max_value=20.0 if serving else 3000.0,
+                                         value=float(product.base),step=0.5 if serving else 1.0,key=prefix+"_amount")
                 values = product.portion(amount)
                 st.write(f"{values['calories']:g} kcal · "+tr("蛋白质","Proteína")+f" {values['protein']:g} g · "+
                          tr("碳水","Carbohidratos")+f" {values['carbs']:g} g · "+tr("脂肪","Grasas")+f" {values['fat']:g} g")
                 if st.button(tr("确认记下","Guardar"),key=prefix+"_save",type="primary"):
-                    food=f"Conaprole {product.name} {amount} {product.unit}"
+                    food=f"{product.title} {amount:g} {unit}"
                     item=validate(dict(food=food,**values))
-                    reliability.save_entry(ctx,dict(item,origin="label_uy",label_url=product.url,
+                    reliability.save_entry(ctx,dict(item,origin="label_"+product.market.lower(),label_url=product.url,
                                                      date=day,kind=kind,created=now_iso()))
                     for key in ("draft","draft_meta","std_note","food_review"):
                         st.session_state.pop(key,None)
@@ -393,6 +396,10 @@ def label_check(ctx):
     tr=ctx["tr"]
     with st.expander(tr("管理员 · 品牌与读图对照","Admin · Marcas y lectura visual")):
         st.caption(tr("每组 4 次，使用同款产品。文字组不提供营养表，读图组提供模拟表格，均不写入日记。","4 consultas por grupo. Texto sin etiqueta o tabla simulada en imagen. No se guarda comida."))
+        group=st.selectbox(tr("对照组","Grupo de referencia"),[0,1],key="label_group",
+                           format_func=lambda i: (tr("牛奶与奶粉","Leche"),tr("焦糖酱与肉制品","Dulce y fiambres"))[i])
+        batch=le.LABELS if group==0 else le.CATALOG[4:8]
+        run_key="label_test_"+str(group)+"_"
         text_run=st.button(tr("仅按品名测 4 条","Probar 4 nombres"),disabled=ctx["ai_left"]()<4)
         photo_run=st.button(tr("读标签图测 4 条","Probar 4 imágenes"),disabled=ctx["ai_left"]()<4 or not ctx["cfg"].get("vision"))
         if text_run or photo_run:
@@ -404,7 +411,7 @@ def label_check(ctx):
                 if meter:
                     meter(event)
             cfg["_meter"]=collect
-            for product in le.LABELS:
+            for product in batch:
                 question, photos=le.request(product,photo_run)
                 reply=None
                 try:
@@ -413,14 +420,18 @@ def label_check(ctx):
                 except Exception:
                     st.warning(tr("请求未完成或无法解析，请核对额度。","Consulta fallida o sin JSON. Revisá cuota."))
                 results.append(le.score(product,reply))
-            st.session_state["label_test_"+str(photo_run)]=(results,le.costs(events,{}),[e["returned_model"] for e in events])
+            st.session_state[run_key+str(photo_run)]=(results,le.costs(events,{}),[e["returned_model"] for e in events])
         for image in (False,True):
-            result=st.session_state.get("label_test_"+str(image))
+            result=st.session_state.get(run_key+str(image))
             if not result:
                 continue
             rows, cost, models=result
             st.write(tr("标签图","Imagen") if image else tr("品名","Texto"),", ".join(sorted(set(models))))
-            for r in rows:
+            errors=[r["error_pct"] for r in rows if r["error_pct"] is not None]
+            mean=f"{sum(errors)/len(errors):.2f}%" if errors else "—"
+            st.caption(tr("平均绝对百分比误差","Error porcentual absoluto medio")+f" {mean} · "+
+                       tr("有效结果","Resultados válidos")+f" {len(errors)}/{len(rows)}")
+            for r in sorted(rows,key=lambda x: -1 if x["error_pct"] is None else x["error_pct"],reverse=True):
                 st.text(f"{r['product']} | {r['reported']} / {r['target']} kcal | {r['error_pct']}% | base={r['base_ok']} fields={r['fields_ok']} math={r['math_ok']}")
             st.caption(tr("依次为模型值、标签换算值、偏差、每份规格、整表一致、换算正确。","Modelo / referencia, error, porción, tabla y cálculo."))
             st.text("USD %.7f – %.7f (%d/%d)" % (*cost["model_usd"],cost["attempts"]-cost["unpriced"],cost["attempts"]))

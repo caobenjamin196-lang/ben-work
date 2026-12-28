@@ -20,12 +20,12 @@ class Strict(BaseModel):
 class LabelQuery(Strict):
     query: str = Field(min_length=2, max_length=120)
     amount: float = Field(gt=0, le=3000)
-    unit: Literal["g", "ml"]
+    unit: Literal["g", "ml", "serving"]
     personal: bool = False
 
 
 def lookup_label(store, uid, request):
-    from label_eval import LABELS
+    from label_eval import CATALOG
     from personal_foods import barcode, identity, portion
     name = " ".join(request.query.split())
     numeric = re.fullmatch(r"[0-9 -]+", name)
@@ -38,7 +38,7 @@ def lookup_label(store, uid, request):
 
     def calculate(product, source, url=None):
         info = dict(name=product["name"], source=source, unit=product["unit"],
-                    base=product["base"], url=url)
+                    base=product["base"], url=url, market=product.get("market"))
         if product["unit"] != request.unit:
             return dict(info, status="unit_mismatch")
         return dict(info, status="matched", amount=request.amount,
@@ -57,14 +57,14 @@ def lookup_label(store, uid, request):
         except Exception:
             raise HTTPException(503, "Personal label could not be verified") from None
     candidates = []
-    for label in LABELS:
-        product = "Conaprole " + label.name
-        aliases = [product.casefold(), ("Conaprole " + label.zh).casefold()]
+    for label in CATALOG:
+        product = label.title
+        aliases = [product.casefold(), (label.brand + " " + label.zh).casefold(), (label.brand+label.zh).casefold()]
         if name.casefold() in aliases:
             return calculate(dict(name=product, unit=label.unit, base=label.base,
-                                  values=label.values), "manufacturer", label.url)
+                                  values=label.values,market=label.market), "manufacturer", label.url)
         if any(name.casefold() in alias for alias in aliases):
-            candidates.append(dict(name=product, zh=label.zh, unit=label.unit))
+            candidates.append(dict(name=product, zh=label.zh, unit=label.unit, market=label.market))
     return dict(status="clarify" if candidates else "not_found", candidates=candidates)
 
 
