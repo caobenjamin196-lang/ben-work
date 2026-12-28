@@ -111,6 +111,19 @@ class Feedback(unittest.TestCase):
         listed = src.split("OUR_MODULES = (", 1)[1].split(")", 1)[0]
         for name in ("hydration", "evidence", "meal_reuse", "companions", "stage", "ui", "world", "home_page", "record_page", "trends_page", "me_page", "plan_page"):
             self.assertIn(f'"{name}"', listed)
+        # everything the pages import, however deep and however late
+        import ast
+        seen, todo = set(), ["app"]
+        while todo:
+            tree = ast.parse((ROOT.parent / (todo.pop() + ".py")).read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""] if isinstance(node, ast.ImportFrom) else []
+                for name in names:
+                    if name not in seen and (ROOT.parent / (name + ".py")).exists():
+                        seen.add(name)
+                        todo.append(name)
+        start_only = {"boot", "imports", "probe", "preview", "qa_local", "app"}      # used once, before the reload or without a login
+        self.assertEqual({n for n in seen - start_only if f'"{n}"' not in listed}, set())
 
     def test_plan_puts_the_coming_meal_first(self):
         from plan_page import meal_order

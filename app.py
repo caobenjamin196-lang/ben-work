@@ -33,13 +33,13 @@ else:
     settings = st.secrets
 import nutrition, sys
 # in dependency order
-OUR_MODULES = ("ahead", "warm", "browser", "themes", "nutrition_quality", "core", "budgets", "zones", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "food_benchmark", "weekly", "dish_photos", "kids", "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "quick", "home_page", "record_page", "trends_page", "diary_page", "me_page", "plan_page", "ideas_page")
+OUR_MODULES = ("ahead", "warm", "browser", "themes", "nutrition_quality", "core", "budgets", "zones", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "food_benchmark", "label_eval", "food_markets", "usda_catalog", "personal_foods", "barcode_preview", "weekly", "dish_photos", "kids", "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "quick", "home_page", "record_page", "trends_page", "diary_page", "me_page", "plan_page", "ideas_page")
 def _reload_data_modules():
     """Streamlit Cloud may keep old copies of our own modules after a git pull. Reload all of them, in dependency
     order, whenever any project .py or data file changes."""
     import importlib, pathlib
     here = pathlib.Path(__file__).parent
-    files = list(here.glob("*.py")) + list((here / "data").glob("*.json"))
+    files = list(here.glob("*.py")) + [p for p in (here / "data").glob("*.*") if p.is_file()]
     sig = tuple(sorted((p.name, p.stat().st_mtime_ns) for p in files))
     if getattr(nutrition, "_DATA_SIG", None) != sig:
         if "login" in sys.modules:      # already loaded by an earlier run, possibly from older files
