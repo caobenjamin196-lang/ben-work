@@ -43,10 +43,9 @@ class AgentTests(unittest.TestCase):
         preview=self.post(self.meal,path="/v1/preview").json()
         self.assertTrue(preview["review"])
         entry=dict(self.meal,day=self.day,kind="lunch",request_id=str(uuid.uuid4()))
-        self.assertEqual(self.post(entry,path="/v1/meals").status_code,409)
-        self.assertEqual(self.c.get(self.url,headers=self.a).json()["count"],0)
-        self.assertTrue(self.post(dict(entry,reviewed=True),path="/v1/meals").json()["created"])
-        self.assertEqual(self.c.get(self.url,headers=self.a).json()["calories"],353.1)
+        for body in (entry,dict(entry,reviewed=True)):       # the Agent's word that it was checked is not enough
+            self.assertEqual(self.post(body,path="/v1/meals").json()["status"],"pending")
+            self.assertEqual(self.c.get(self.url,headers=self.a).json()["count"],0)
     def test_wrong_key(self):
         meal=dict(description="全脂牛奶",items=[dict(name="全脂牛奶",key="coffee",grams=100)])
         result=self.post(meal,path="/v1/preview").json()
@@ -58,8 +57,8 @@ class AgentTests(unittest.TestCase):
     def test_notes_do_not_block(self):
         def log(name,key):
             entry=dict(description=name,items=[dict(name=name,key=key,grams=100)],day=self.day,kind="lunch",request_id=str(uuid.uuid4()))
-            return self.post(entry,path="/v1/meals").status_code
-        self.assertEqual((log("法棍","bread_white"),log("炸鸡","chicken_breast")),(200,409))
+            return self.post(entry,path="/v1/meals").json()["status"]
+        self.assertEqual((log("法棍","bread_white"),log("炸鸡","chicken_breast")),("saved","pending"))
         meal=dict(description="法棍",items=[dict(name="法棍",key="bread_white",grams=100)])
         self.assertTrue(self.post(meal,path="/v1/preview").json()["notes"])
     def test_zero_energy_drink(self):

@@ -25,17 +25,17 @@ def preview_meal(meal:Meal)->dict:
 
 @mcp.tool()
 def log_meal(entry:MealEntry)->dict:
-    """Log an authorized meal. Reuse the same UUID on retries. Only mark reviewed after user verification."""
+    """Log an authorized meal. Reuse the same UUID on retries. status "pending" means it is NOT counted yet: tell the user what review says and ask them to confirm it in the app. You cannot confirm it yourself."""
     return call("/v1/meals",entry)
 
 @mcp.tool()
 def log_exercise(entry:Exercise)->dict:
-    """Log completed activity with net kcal. Reuse the same UUID on retries."""
+    """Log completed activity with net kcal. Reuse the same UUID on retries. status "pending" waits for the user in the app."""
     return call("/v1/exercise",entry)
 
 @mcp.tool()
 def daily_summary(day:date)->dict:
-    """Read food and activity totals for the specified local date."""
+    """Read food and activity totals for the specified local date. "pending" counts entries that wait for the user and are not in the totals."""
     return call("/v1/summary/"+day.isoformat())
 
 @mcp.tool()
@@ -45,7 +45,7 @@ def period_summary(start:date, end:date)->dict:
 
 @mcp.tool()
 def revise_entry(edit:Revision)->dict:
-    """Only on explicit user request. Full replacement with same UUID, or null to move own entry to trash."""
+    """Only on explicit user request. Full replacement with same UUID, or null to move own entry to trash. status "pending" means the diary keeps the old version until the user agrees in the app."""
     return call("/v1/revise",edit)
 
 if __name__=="__main__":

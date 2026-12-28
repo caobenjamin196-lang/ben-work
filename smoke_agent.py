@@ -29,6 +29,10 @@ async def run(token):
         assert period["days_with_meals"]==1
         undo=await invoke("revise_entry",edit=dict(request_id=entry["request_id"],expected_version=1,replacement=None))
         assert undo["removed"] and (await invoke("daily_summary",day=day))["count"]==1
+        doubtful=dict(description="炸鸡",items=[dict(name="炸鸡",grams=100,key="chicken_breast")],day=day,kind="lunch",request_id=str(uuid.uuid4()),reviewed=True)
+        assert (await invoke("log_meal",entry=doubtful))["status"]=="pending"
+        after=await invoke("daily_summary",day=day)
+        assert (after["count"],after["pending"])==(1,1)
         print("MCP demo OK",summary)
 
 if __name__=="__main__":

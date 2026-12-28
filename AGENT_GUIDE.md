@@ -11,13 +11,15 @@
 
 ```sh
 python -m pip install -r requirements-agent.txt
-python -m unittest test_nutrition test_agent
+python -m unittest test_nutrition test_agent test_agent_ledger test_agent_inbox
 python smoke_agent.py
 ```
 
 最后一项启动临时 SQLite、回环地址 API 和 stdio MCP 客户端，结束后关闭并删除样例数据。请保持 8765 端口空闲。不要用 python -O。
 
-测试不连接真实用户。## 本地试点
+测试不连接真实用户。
+
+## 本地试点
 
 只在可信的单用户环境运行。独立进程启动命令为 uvicorn agent_api:configured --factory --host 127.0.0.1 --port 8765 --no-access-log。不要把端口公开。服务端 AGENT_STORE 设为 demo，AGENT_DEMO_DB 指向私有 SQLite 文件。AGENT_GRANTS 是 JSON 对象，键为每个 Agent 独有的高熵随机令牌的 SHA-256 小写十六进制摘要，值为如下格式。用 secrets.token_urlsafe(32) 生成随机令牌。只在私有配置中保存，禁止提交到仓库。删除授权后重启服务使其失效。
 
@@ -31,21 +33,31 @@ python smoke_agent.py
 |---|---|---|
 | lookup_food_label | POST /v1/labels/lookup | 包装食品先查标签。默认使用 preview 权限，个人库另需 labels:read |
 | preview_meal | POST /v1/preview | 结构化食材，重量为克，未收录食物填写整份热量和三大营养素 |
-| log_meal | POST /v1/meals | 加 day、kind、request_id，需复核时先展示用户，得到确认才传 reviewed=true |
+| log_meal | POST /v1/meals | 加 day、kind、request_id。status 为 saved 已计入，为 pending 表示有疑问、等用户在 App 里确认，此时不计入汇总 |
 | log_exercise | POST /v1/exercise | activity、burned 净活动千卡、day、request_id |
-| daily_summary | GET /v1/summary/{day} | 当地日期 YYYY-MM-DD，分别返回摄入和运动，未计算全天总消耗 |
+| daily_summary | GET /v1/summary/{day} | 当地日期 YYYY-MM-DD，分别返回摄入和运动，未计算全天总消耗。pending 是等用户确认的条数，不含在合计里 |
 | period_summary | GET /v1/range/{start}/{end} | 最多31日，空白日期不能推断为未进食 |
 | revise_entry | POST /v1/revise | 原 request_id 和 expected_version，提交完整 replacement 修改，显式传 null 移入回收站 |
 
-修改使用 entries:edit 和对应写权限，撤销使用 entries:undo。仅限本 Agent 自己的记录。初始版本 1，修改成功递增。未经用户明确要求不得修改或撤销。
+修改使用 entries:edit 和对应写权限，撤销使用 entries:undo。仅限本 Agent 自己的记录。初始版本 1，修改成功递增。有疑问的修改同样进入 pending，日记保留原内容。未经用户明确要求不得修改或撤销。
 
-目前 Agent 负责理解用户口述、选择正确日期和查对份量，API 不单独调用模型。食材 key 见 data/foods.json。已知食材按数据库每百克值换算，未知食材必须给出整份估计值。核对标志属于客户端声明，不等于本人签名。纠错按精确别名和部分复合食品规则进行，无法保证检出所有错漏。review 需要用户核对后才能保存。notes 只说明陌生叫法按哪种食材计算，应转告用户，不阻止保存。未引入跨用户训练。
+目前 Agent 负责理解用户口述、选择正确日期和查对份量，API 不单独调用模型。食材 key 见 data/foods.json。已知食材按数据库每百克值换算，未知食材必须给出整份估计值。纠错按精确别名和部分复合食品规则进行，无法保证检出所有错漏。review 是需要用户核对的原因。notes 只说明陌生叫法按哪种食材计算，应转告用户，不阻止保存。未引入跨用户训练。
+
+## 本人确认、留痕和限额
+
+- **本人确认**：有疑问的记录存入 agent_pending，只有用户在 App 首页或“我的 → Agent 的记录”里点确认才写入日记。API 和 MCP 都没有确认接口，Agent 不能替用户确认。旧字段 reviewed 仍可传，但不起作用。
+- **要求每条都确认**：在该 Agent 的授权里加 `"confirm":"all"`。默认 `"doubt"` 只拦有疑问的。
+- **等待期间**：同一 Agent 可用原 request_id 和版本号更正或撤回。用户选“不计入”后，同一 UUID 再提交返回 409，不要换 UUID 重试。
+- **用户优先**：用户在 App 里改过、删过或撤回过的记录，Agent 再修改返回 409。
+- **留痕**：每次新增、修改、删除、确认、恢复都在 agent_log 追加一条，含时间、来源、改前和改后内容。用户可在 App 撤回。若之后又有新改动，则不覆盖。agent_log 随用户备份导出。
+- **限额**：每个凭证每分钟 60 次，超出返回 429 和 Retry-After，等待后用原 UUID 重试。环境变量 AGENT_PER_MINUTE 可设 1 到 600。请求体上限 100 KB，超出返回 413。无效凭证共用一份额度。计数在单个进程内存里，多实例部署前要换成统一计数。
+- **503**：并发冲突或云库繁忙，用原 UUID 重试。
 
 ## 接入顺序和验收
 
 1. 本地演示已验证。合并后先在测试站检查中西语、照片、文字、漏算提示、手工修改、勾选确认和保存结果。
-2. 仅在隔离测试项目安装 google-cloud-firestore，使用最小权限的应用默认凭据。显式配置 AGENT_PROJECT、AGENT_DATABASE、AGENT_STORE=firestore，绑定测试 uid。读写 nutrition_v2/{uid}/entries。核对两账号隔离、重复保存、回收站、刷新和预算折算。云端适配器尚未实测。Streamlit 部署不会自动启动独立 API。
-3. OpenClaw 沙盒先试只读，再用模拟账号试两类写入。上线前补充用户自主授权和撤销、可信的人机确认、速率限制、独立审计记录、删除与数据导出、隐私合规评估。现有版本仅供内部试验。
+2. 仅在隔离测试项目安装 google-cloud-firestore，使用最小权限的应用默认凭据。显式配置 AGENT_PROJECT、AGENT_DATABASE、AGENT_STORE=firestore，绑定测试 uid。读写 nutrition_v2/{uid} 下的 entries、agent_pending、agent_log。核对两账号隔离、重复保存、回收站、刷新和预算折算。云端适配器已用本地替身 fake_firestore.py 跑过全部规则，尚未连接真实云库实测。Streamlit 部署不会自动启动独立 API。
+3. OpenClaw 沙盒先试只读，再用模拟账号试两类写入。上线前补充用户自主授权和撤销、删除与数据导出、隐私合规评估。现有版本仅供内部试验。
 4. 下一阶段先建立个人食品纠错收藏，可回看、编辑、撤销，再做七日趋势、可关闭的提醒、品牌标签。试点按食材纠错率、漏项率、首次记录耗时、重复记录率和七日留存评估，不收集原始健康描述做业务统计。
 
 ## 包装食品查询
