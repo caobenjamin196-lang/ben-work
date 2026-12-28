@@ -189,29 +189,47 @@ def render(ctx, d):
         if mode == "again":
             pass
         elif mode == "label":
-            from label_eval import LABELS
-            st.caption(tr("乌拉圭 · 按厂商营养标签换算，无需 AI。请核对手中包装版本。","Uruguay · Sin IA. Verificá que coincida con tu envase."))
-            sku = st.selectbox(tr("选择产品","Elegí el producto"),range(len(LABELS)),
-                               format_func=lambda i:"Conaprole "+LABELS[i].name+tr(" · "+LABELS[i].zh,""),
-                               key="label_sku_"+scope)
-            product = LABELS[sku]
-            prefix = "label_" + scope + str(sku) + "_" + str(st.session_state.get("saves",0))
-            st.link_button(tr("厂商营养表","Ficha del fabricante"),product.url)
-            st.caption(tr("每份","Porción")+f" {product.base} {product.unit} · {product.values[0]} kcal")
-            amount = st.number_input(tr("实际用量","Cantidad consumida")+" ("+product.unit+")",
-                                     min_value=1,max_value=3000,value=product.base,key=prefix+"_amount")
-            values = product.portion(amount)
-            st.write(f"{values['calories']:g} kcal · "+tr("蛋白质","Proteína")+f" {values['protein']:g} g · "+
-                     tr("碳水","Carbohidratos")+f" {values['carbs']:g} g · "+tr("脂肪","Grasas")+f" {values['fat']:g} g")
-            if st.button(tr("确认记下","Guardar"),key=prefix+"_save",type="primary"):
-                food=f"Conaprole {product.name} {amount} {product.unit}"
-                item=validate(dict(food=food,**values))
-                reliability.save_entry(ctx,dict(item,origin="label_uy",label_url=product.url,
-                                                 date=day,kind=kind,created=now_iso()))
-                for key in ("draft","draft_meta","std_note","food_review"):
-                    st.session_state.pop(key,None)
-                st.session_state.saves=st.session_state.get("saves",0)+1
-                st.rerun()
+            import personal_foods
+            saved_product=st.session_state.pop("pf_saved",None)
+            if saved_product:
+                st.success(tr("已收藏，未计入饮食。到「我的食品」选择实际用量。","Guardado sin sumar a la dieta. Elegí la cantidad en Mis alimentos."))
+            library=st.radio(tr("标签来源","Origen"),["catalog","mine","new"],
+                             format_func=lambda k:{"catalog":tr("厂商","Fabricante"),"mine":tr("我的食品","Mis alimentos"),"new":tr("新增","Nuevo")}[k],
+                             horizontal=True,key="label_source")
+            if library=="new":
+                personal_foods.add(ctx,st)
+            elif library=="mine":
+                personal_item=personal_foods.choose(ctx,st,scope)
+                if personal_item:
+                    reliability.save_entry(ctx,dict(personal_item,date=day,kind=kind,created=now_iso()))
+                    for key in ("draft","draft_meta","std_note","food_review"):
+                        st.session_state.pop(key,None)
+                    st.session_state.saves=st.session_state.get("saves",0)+1
+                    st.rerun()
+            else:
+                from label_eval import LABELS
+                st.caption(tr("乌拉圭 · 按厂商营养标签换算，无需 AI。请核对手中包装版本。","Uruguay · Sin IA. Verificá que coincida con tu envase."))
+                sku = st.selectbox(tr("选择产品","Elegí el producto"),range(len(LABELS)),
+                                   format_func=lambda i:"Conaprole "+LABELS[i].name+tr(" · "+LABELS[i].zh,""),
+                                   key="label_sku_"+scope)
+                product = LABELS[sku]
+                prefix = "label_" + scope + str(sku) + "_" + str(st.session_state.get("saves",0))
+                st.link_button(tr("厂商营养表","Ficha del fabricante"),product.url)
+                st.caption(tr("每份","Porción")+f" {product.base} {product.unit} · {product.values[0]} kcal")
+                amount = st.number_input(tr("实际用量","Cantidad consumida")+" ("+product.unit+")",
+                                         min_value=1,max_value=3000,value=product.base,key=prefix+"_amount")
+                values = product.portion(amount)
+                st.write(f"{values['calories']:g} kcal · "+tr("蛋白质","Proteína")+f" {values['protein']:g} g · "+
+                         tr("碳水","Carbohidratos")+f" {values['carbs']:g} g · "+tr("脂肪","Grasas")+f" {values['fat']:g} g")
+                if st.button(tr("确认记下","Guardar"),key=prefix+"_save",type="primary"):
+                    food=f"Conaprole {product.name} {amount} {product.unit}"
+                    item=validate(dict(food=food,**values))
+                    reliability.save_entry(ctx,dict(item,origin="label_uy",label_url=product.url,
+                                                     date=day,kind=kind,created=now_iso()))
+                    for key in ("draft","draft_meta","std_note","food_review"):
+                        st.session_state.pop(key,None)
+                    st.session_state.saves=st.session_state.get("saves",0)+1
+                    st.rerun()
         elif not ex or not exercise_picker(ctx, d, scope, left > 0 and bool(cfg.get("text"))):
             info = ""
             field_key = scope + str(st.session_state.get("saves", 0))   # a new key empties the inputs after saving
@@ -542,7 +560,7 @@ def one_entry(ctx, doc, r):
     """Where the numbers of one logged entry came from, and the form to change or remove it."""
     tr, entries = ctx["tr"], ctx["entries"]
     origin = r.get("origin") or ("recipe" if str(r.get("source","")).startswith(("plan:","dish:")) else "old")
-    sources = {"label_uy":("厂商标签换算","Etiqueta del fabricante"),"met":("按体重和时长估算","Estimado por peso y duración"),"manual":("手动录入或修改","Manual o editado"),"copy":("历史复制","Copia del historial"),"quick":("顺手记","Un toque"),
+    sources = {"personal_label":("个人核对标签","Etiqueta verificada por vos"),"label_uy":("厂商标签换算","Etiqueta del fabricante"),"met":("按体重和时长估算","Estimado por peso y duración"),"manual":("手动录入或修改","Manual o editado"),"copy":("历史复制","Copia del historial"),"quick":("顺手记","Un toque"),
                "recipe":("食谱库计算","Receta calculada"),"ai":("AI 估算 · 请核对","Estimación IA · Revisar"),
                "ai_db":("AI 估份量，含数据库匹配 · 请核对","Porción estimada con IA y base de datos · Revisar")}
     if origin != "met" or not r.get("met_value"):
