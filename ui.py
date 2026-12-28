@@ -149,8 +149,9 @@ def css(th_key):
         f'.st-key-bottomnav [role="radiogroup"] button:nth-of-type({i + 1})::before{{-webkit-mask-image:url(app/static/ui/{n}.svg);mask-image:url(app/static/ui/{n}.svg)}}'
         for i, n in enumerate(("home", "calendar", "plus", "trend", "user")))
     es = st.session_state.get("lang") == "es"
-    pick_txt = "Elegir archivo" if es else "选择备份文件"
+    pick_txt = "Elegir archivo" if es else "选择文件"
     limit_txt = "Archivo .json" if es else "之前下载的 .json 文件"
+    backup_pick = "Elegir copia" if es else "选择备份文件"
     solid = T['main'] if night else T['dark']
     nav_icons += "".join(
         f'.st-key-bottomnav [role="radiogroup"] button[aria-checked="true"]:nth-of-type({i})::before{{-webkit-mask-image:url(app/static/ui/{n}_fill.svg)!important;mask-image:url(app/static/ui/{n}_fill.svg)!important}}'
@@ -347,7 +348,8 @@ def css(th_key):
     [data-testid="stElementToolbar"] {{ display: none !important; }}
     [data-testid="stFileUploaderDropzone"] {{ justify-content: center; flex-direction: column; align-items: center; gap: 8px; padding: 18px !important; }}
     [data-testid="stFileUploaderDropzone"] small, [data-testid="stFileUploaderDropzoneInstructions"] {{ display: none !important; }}
-    [data-testid="stFileUploaderDropzone"]::after {{ content: "{limit_txt}"; font-size: .8rem; color: var(--muted); }}
+    .st-key-backup_up [data-testid="stFileUploaderDropzone"] button::after {{ content: "{backup_pick}"; }}
+    .st-key-backup_up [data-testid="stFileUploaderDropzone"]::after {{ content: "{limit_txt}"; font-size: .8rem; color: var(--muted); }}
     [data-testid="stFileUploaderDropzone"] button {{ background: {solid} !important; border: none !important; border-radius: 14px !important; min-height: 48px; padding: 0 22px !important;
         font-size: 0 !important; display: inline-flex; align-items: center; gap: 8px; }}
     [data-testid="stFileUploaderDropzone"] button * {{ display: none !important; }}
@@ -801,3 +803,4 @@ def follow_today(state, today):
         if state.get("plan_date") == previous and not state.get("week_offset"):
             state["plan_date"] = today
             state["week_switch"] = state.get("week_switch", 0) + 1
+
