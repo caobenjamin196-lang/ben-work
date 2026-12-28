@@ -135,6 +135,7 @@ def render(ctx):
              ("about", tr("关于、数据来源与隐私", "Acerca de, datos y privacidad"))]
     if me["role"] == "admin":
         rows2.insert(2, ("admin", tr("管理后台", "Administración")))
+        rows2.insert(2, ("agent", tr("Agent 的记录（测试）", "Registros del Agente (prueba)")))
     for key, rows in (("melist", rows1), ("melist2", rows2)):
         with st.container(key=key):
             for k, label in rows:
@@ -247,7 +248,7 @@ def s_backup(ctx):
             st.warning(tr("这个文件不是本 App 的备份文件。", "Este archivo no es una copia de esta app."))
             return
         names = {"entries": tr("饮食记录", "comidas"), "weights": tr("体重", "peso"), "checks": tr("打卡", "controles"),
-                 "plans": tr("每周方案", "planes"), "kids": tr("孩子档案", "niños")}
+                 "plans": tr("每周方案", "planes"), "kids": tr("孩子档案", "niños"), "agent_log": tr("Agent 改动", "cambios del Agente")}
         cnt = backup.summary(bdata)
         st.write(tr(f"备份时间：{bdata.get('exported_at', '')[:16].replace('T', ' ')}", f"Fecha: {bdata.get('exported_at', '')[:16].replace('T', ' ')}")
                  + " · " + "、".join(f"{names.get(k, k)} {v}" for k, v in cnt.items()))
@@ -294,4 +295,13 @@ def s_admin(ctx):
     ctx["admin_panel"]()
 
 
-SUBS = dict(profile=s_profile, kids=s_kids, backup=s_backup, lang=s_lang, about=s_about, admin=s_admin, prefs=s_prefs)
+def s_agent(ctx):
+    import agent_inbox
+    tr = ctx["tr"]
+    back(tr, tr("Agent 的记录", "Registros del Agente"))
+    st.caption(tr("Agent 拿不准的记录先放在这里，你确认后才计入。它不能替你确认。", "Lo que el Agente no tiene claro espera acá hasta que confirmes. No puede confirmar por vos."))
+    agent_inbox.cards(ctx)
+    agent_inbox.history(ctx)
+
+
+SUBS = dict(agent=s_agent, profile=s_profile, kids=s_kids, backup=s_backup, lang=s_lang, about=s_about, admin=s_admin, prefs=s_prefs)

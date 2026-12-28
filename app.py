@@ -33,7 +33,7 @@ else:
     settings = st.secrets
 import nutrition, sys
 # in dependency order
-OUR_MODULES = ("ahead", "warm", "browser", "themes", "nutrition_quality", "core", "budgets", "zones", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "food_benchmark", "label_eval", "food_markets", "usda_catalog", "personal_foods", "barcode_preview", "weekly", "dish_photos", "kids", "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "quick", "home_page", "record_page", "trends_page", "diary_page", "me_page", "plan_page", "ideas_page")
+OUR_MODULES = ("ahead", "warm", "browser", "themes", "nutrition_quality", "core", "budgets", "zones", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "food_benchmark", "label_eval", "food_markets", "usda_catalog", "personal_foods", "barcode_preview", "weekly", "dish_photos", "kids", "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "quick", "home_page", "record_page", "trends_page", "diary_page", "me_page", "plan_page", "ideas_page", "agent_ledger", "agent_inbox")
 def _reload_data_modules():
     """Streamlit Cloud may keep old copies of our own modules after a git pull. Reload all of them, in dependency
     order, whenever any project .py or data file changes."""
@@ -95,6 +95,9 @@ def look_ahead(account, today=None, theme=None):
             key,query=reliability.days(root.collection("checks"),(today-datetime.timedelta(days=29)).isoformat(),today.isoformat()); queries[key]=query
         if page=="idea": refs.append(root.collection("plans").document(weekly.week_start(today).isoformat()))
         if page=="today": refs.append(root.collection("checks").document(day))
+        if page=="today" or page=="me" and ss.get("me_sub")=="agent":
+            import agent_inbox
+            queries["agent_waiting"]=agent_inbox.waiting_query(root)
         if page in ("today","trend"):
             queries["weights"]=root.collection("weights")
         if page=="today": refs.append(root.collection("weights").document(day))

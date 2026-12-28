@@ -395,7 +395,9 @@ def render(ctx, d):
     if theme=="power" and "permeal" in visible and "sets" not in visible:      # layouts saved before the gym
         visible=["sets" if k=="permeal" else k for k in visible if k!="meals"]
     ctx["log_card"]=lambda: quick.card(ctx,d)
+    import agent_inbox
     with ctx.get("hero_slot") or st.container():
+        agent_inbox.cards(ctx,more=True)
         MODULES[modules[0]](ctx,d)
         if just_reached(ctx,d,checks):
             show_moment(ctx,d)

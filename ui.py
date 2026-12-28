@@ -20,7 +20,7 @@ BUTTON_ICONS = dict(sync_data="refresh", back_today="undo", quick_weight="scale"
                     way_photo="camera", way_text="text", way_manual="pen", undo_quick="undo", dy_edit_="pen", dy_unskip_="undo", diary_prev="back", to_diary="back",
                     lock_="lock", fav_="heart", unfav_="heart_fill", edit_="pen", child_open_="ruler",
                     me_back="back", kid_back="back", kid_add="plus", dish_back="back", me_profile="target", me_prefs="utensils", me_kids="child",
-                    me_backup="shield", me_lang="globe", me_about="info", me_admin="sliders", me_logout="logout")
+                    me_backup="shield", me_agent="pen", me_lang="globe", me_about="info", me_admin="sliders", me_logout="logout")
 POPOVER_ICONS = dict(daypop="calendar", me_edit="pen")
 REC_MODES = dict(photo="camera", text="text", again="repeat", manual="pen")
 
