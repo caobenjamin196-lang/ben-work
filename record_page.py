@@ -193,10 +193,13 @@ def render(ctx, d):
             saved_product=st.session_state.pop("pf_saved",None)
             if saved_product:
                 st.success(tr("已收藏，未计入饮食。到「我的食品」选择实际用量。","Guardado sin sumar a la dieta. Elegí la cantidad en Mis alimentos."))
-            library=st.radio(tr("标签来源","Origen"),["catalog","usda","mine","new"],
-                             format_func=lambda k:{"catalog":tr("厂商","Fabricante"),"usda":tr("基础食材","USDA"),"mine":tr("我的食品","Mis alimentos"),"new":tr("新增","Nuevo")}[k],
+            library=st.radio(tr("标签来源","Origen"),["catalog","usda","barcode","mine","new"],
+                             format_func=lambda k:{"barcode":tr("条码查询","Código"),"catalog":tr("厂商","Fabricante"),"usda":tr("基础食材","USDA"),"mine":tr("我的食品","Mis alimentos"),"new":tr("新增","Nuevo")}[k],
                              horizontal=True,key="label_source")
-            if library=="usda":
+            if library=="barcode":
+                import barcode_preview
+                barcode_preview.panel(st,tr)
+            elif library=="usda":
                 import usda_catalog as usda
                 from label_eval import Label
                 st.caption(tr("美国农业部 FoodData Central · SR Legacy 2018。按可食部分克重换算。请核对英文原名、生熟和部位。",

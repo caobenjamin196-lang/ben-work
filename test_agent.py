@@ -15,6 +15,7 @@ class AgentTests(unittest.TestCase):
             grants[hashlib.sha256(token.encode()).hexdigest()]=dict(uid=uid,agent="qa",scopes=scopes,expires=year+"-01-01T00:00:00+00:00")
             return {"Authorization":"Bearer "+token}
         self.a=account("a",["entries:undo","entries:edit","meals:write","preview","exercise:write","summary:read"])
+        self.external=account("a",["preview","barcode:external"])
         self.reader=account("a",["labels:read"])
         self.b=account("b",["summary:read"])
         self.expired=account("a",["summary:read"],"2001")
@@ -95,6 +96,38 @@ class AgentTests(unittest.TestCase):
         self.assertNotIn("leaves",lookup("红薯").json()["candidates"][0]["name"])
         self.assertTrue(lookup("boniato").json()["candidates"])
         self.assertEqual(lookup("4006381333931").json()["status"],"not_found")
+
+    def test_barcode_permission(self):
+        from unittest.mock import patch
+        def lookup(query,auth,**kw):
+            return self.c.post("/v1/labels/lookup",headers=auth,
+                               json=dict(query=query,amount=15,unit="g",**kw))
+        with patch("barcode_preview.fetch",return_value=dict(status="preview",unit="g",name="demo",values=[100,5,20,0])) as call:
+            code="4006381333931"
+            self.assertEqual(lookup(code,self.a,external=True).status_code,403)
+            self.assertEqual(lookup(code,self.external).json()["status"],"not_found")
+            self.assertEqual(lookup("rice",self.external,external=True).status_code,422)
+            self.assertEqual(lookup(code,self.external,external=True,personal=True).status_code,403)
+            call.assert_not_called()
+            result=lookup(code,self.external,external=True).json()
+            self.assertTrue(result["requires_package_check"])
+            self.assertEqual(result["portion"]["calories"],15)
+            call.assert_called_once_with(code)
+
+    def test_barcode_data(self):
+        import barcode_preview as off
+        code="4006381333931"
+        n={"energy-kcal_100g":100,"proteins_100g":5,"carbohydrates_100g":20,"fat_100g":0}
+        p=dict(product_name="Demo",code=code,nutriments=n,product_quantity_unit="g",nutrition_data_per="100g")
+        def parse(**kw):
+            return off.parse(dict(product=dict(p,**kw)),code)
+        self.assertEqual(parse()["status"],"preview")
+        self.assertEqual(parse(code="wrong")["status"],"unverified")
+        self.assertRaises(ValueError,off.portion,parse(),20,"ml")
+        for bad in [dict(nutriments={}),dict(product_quantity_unit=""),dict(nutrition_data_per="serving"),
+                    dict(data_quality_errors_tags=["bad"]),dict(nutriments=dict(n,fat_100g=float("nan"))),
+                    dict(nutriments=dict(n,fat_100g=38)),dict(nutriments=dict(n,fat_modifier="<"))]:
+            self.assertEqual(parse(**bad)["status"],"check_package")
 
     def test_private_lookup(self):
         from personal_foods import identity

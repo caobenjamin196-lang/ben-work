@@ -69,3 +69,11 @@ python smoke_agent.py
 ```
 
 首批 7793 个 FDC ID，压缩文件 sr_legacy.json.gz 与模块同目录。原包 SHA256 为 b80817294b8850530aaedf2e515c02593b1824f763a0ff356e5c2081643e6fd0。冲突值、缺失营养素、越界值不进入结果。结构检查无法验证食品选择或实际份量。
+
+## 外部条码预览
+
+默认不联网。只有用户明确同意将条码发送给 Open Food Facts 时才使用 external=true。需要 barcode:external 和 preview 权限，personal=true 时以 labels:read 取代 preview 并先查个人库。未授予外部权限时不要自行修改授权。请求仅向固定域名发出条码 GET，不转发账号、日记、份量、凭据和照片。
+
+返回 preview 仅供对照。显示 Open Food Facts 来源链接、[ODbL](https://opendatacommons.org/licenses/odbl/1-0/) 与社区数据提示，逐项核对包装和单位。values 数组按每百克或百毫升列出 kcal、蛋白质、碳水、脂肪，portion 为请求用量换算。不得自动保存、合库或用其覆盖厂商和个人数据。check_package、unverified、unit_mismatch 等状态均需核实，禁止猜测。每进程两秒最多一次，HTTP 429 暂停 60 秒。多实例部署前统一出口限流并复核许可。
+
+执行 python search_benchmark.py 可复跑中西语查询。首组按候选 FDC 编号，另组按前五条英文名称中的类别词评分。全部已用于调试，不能当作独立准确率。来源 https://support.openfoodfacts.org/help/en-gb/12-api-data-reuse/94-are-there-conditions-to-use-the-api

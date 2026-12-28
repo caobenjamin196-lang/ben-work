@@ -22,6 +22,7 @@ class LabelQuery(Strict):
     amount: float = Field(gt=0, le=3000)
     unit: Literal["g", "ml", "serving"]
     personal: bool = False
+    external: bool = False
 
 
 def lookup_label(store, uid, request):
@@ -56,6 +57,19 @@ def lookup_label(store, uid, request):
                 return calculate(product, "user_confirmed")
         except Exception:
             raise HTTPException(503, "Personal label could not be verified") from None
+    if request.external:
+        if not code:
+            raise HTTPException(422,"External lookup requires a valid barcode")
+        import barcode_preview as off
+        item=off.fetch(code)
+        if item["status"]=="preview":
+            if item["unit"]!=request.unit:
+                item["status"]="unit_mismatch"
+            else:
+                item["portion"]=off.portion(item,request.amount,request.unit)
+                item["amount"]=request.amount
+                item["requires_package_check"]=True
+        return item
     import usda_catalog as usda
     ref=re.fullmatch(r"fdc:(\d+)",name,re.I)
     if ref:
@@ -230,6 +244,8 @@ def make_app(store, grants):
         return {"id":key,"created":old is None,"version":(old or {}).get("agent_version",1)}
     @app.post("/v1/labels/lookup")
     def lookup(request:LabelQuery, authorization:str=Header(default="")):
+        if request.external:
+            identity(authorization,"barcode:external")
         grant=identity(authorization,"labels:read" if request.personal else "preview")
         try:
             return lookup_label(store, grant["uid"], request)

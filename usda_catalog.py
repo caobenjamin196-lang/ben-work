@@ -82,8 +82,16 @@ chicken 鸡肉 pollo
 chicken_breast 鸡胸肉 鸡胸 pechuga_de_pollo
 cheesecake 芝士蛋糕 奶酪蛋糕
 coffee 咖啡 cafe
+coffee_brewed 黑咖啡 cafe_negro cafe_solo
+egg_whole_hard_boiled 煮鸡蛋 水煮蛋 白煮蛋 水煮鸡蛋 huevos_duros huevo_hervido huevos_hervidos
+sweet_potato_baked boniato_al_horno batata_al_horno 烤地瓜 烤红薯
+rice_white_cooked 白米饭 熟白米饭 arroz_blanco_cocido arroz_blanco
+beef_cooked carne_vacuna_cocida carne_de_res_cocida
+cheesecake torta_de_queso tarta_de_queso 蛋糕芝士
+chicken_breast_cooked 熟鸡胸肉 pechuga_de_pollo_cocida
+pork_loin_raw 生猪里脊 lomo_de_cerdo_crudo
 ham 火腿 jamon
-breast 鸡胸 pechuga
+breast pechuga
 fish 鱼 pescado
 salmon 三文鱼 salmon
 tuna 金枪鱼 atun
@@ -126,11 +134,24 @@ def search(text,limit=15):
     q=norm(text)
     if len(q)<2:
         return []
-    if q[:1] in ("生","熟","烤") and q[1:] in TERMS:
+    if q not in TERMS and q[:1] in ("生","熟","烤") and q[1:] in TERMS:
         q=q[0]+" "+q[1:]
-    if q=="烤 红薯":
-        q="sweet potato baked"
-    translated=TERMS.get(q) or " ".join(TERMS.get(t,t) for t in q.split())
+    phrase=q.replace("carne de cerdo","cerdo").replace("en hojuelas","").strip()
+    if phrase.endswith(" al horno"):
+        base=phrase[:-9].strip()
+        phrase=base+" "+("baked" if base in ("boniato","batata","papa") else "roasted")
+    translated=TERMS.get(q) or TERMS.get(phrase)
+    if not translated:
+        tokens=phrase.split()
+        parts=[]
+        while tokens:
+            for n in range(min(4,len(tokens)),0,-1):
+                term=" ".join(tokens[:n])
+                if term in TERMS or n==1:
+                    parts.append(TERMS.get(term,term))
+                    del tokens[:n]
+                    break
+        translated=" ".join(parts)
     words=set(translated.split())
     hits=[]
     for i,(name,_,english,aliases) in index().items():
@@ -144,6 +165,8 @@ def search(text,limit=15):
                 if meat in words and (not english.startswith(meat+" ") or "separable fat" in english or "fat only" in english):
                     rank+=5
             if {"frozen","cured","processed","sausage","babyfood","fast","breaded","ground","variety","organs","liver"}.intersection(english.split()) - words:
+                rank+=3
+            if "roll" in english and "roll" not in words:
                 rank+=3
             if "steak" in english and "beef" in words:
                 rank-=1
