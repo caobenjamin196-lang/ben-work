@@ -163,6 +163,7 @@ def render(ctx, d):
         if ai_on and cfg.get("text"):
             modes["text"] = tr("文字", "Texto")
         modes["again"] = tr("常吃", "Repetir")
+        modes["label"] = tr("标签","Etiqueta")
         modes["manual"] = tr("手填", "Manual")
         if st.session_state.get("rec_mode") not in modes:
             st.session_state.rec_mode = next((m for m in ("photo", "text") if m in modes), "manual")
@@ -187,6 +188,30 @@ def render(ctx, d):
         result_slot = ctx["notice"] = st.container()        # an estimate shows up here, above the inputs, with its confirm button in view
         if mode == "again":
             pass
+        elif mode == "label":
+            from label_eval import LABELS
+            st.caption(tr("乌拉圭 · 按厂商营养标签换算，无需 AI。请核对手中包装版本。","Uruguay · Sin IA. Verificá que coincida con tu envase."))
+            sku = st.selectbox(tr("选择产品","Elegí el producto"),range(len(LABELS)),
+                               format_func=lambda i:"Conaprole "+LABELS[i].name+tr(" · "+LABELS[i].zh,""),
+                               key="label_sku_"+scope)
+            product = LABELS[sku]
+            prefix = "label_" + scope + str(sku) + "_" + str(st.session_state.get("saves",0))
+            st.link_button(tr("厂商营养表","Ficha del fabricante"),product.url)
+            st.caption(tr("每份","Porción")+f" {product.base} {product.unit} · {product.values[0]} kcal")
+            amount = st.number_input(tr("实际用量","Cantidad consumida")+" ("+product.unit+")",
+                                     min_value=1,max_value=3000,value=product.base,key=prefix+"_amount")
+            values = product.portion(amount)
+            st.write(f"{values['calories']:g} kcal · "+tr("蛋白质","Proteína")+f" {values['protein']:g} g · "+
+                     tr("碳水","Carbohidratos")+f" {values['carbs']:g} g · "+tr("脂肪","Grasas")+f" {values['fat']:g} g")
+            if st.button(tr("确认记下","Guardar"),key=prefix+"_save",type="primary"):
+                food=f"Conaprole {product.name} {amount} {product.unit}"
+                item=validate(dict(food=food,**values))
+                reliability.save_entry(ctx,dict(item,origin="label_uy",label_url=product.url,
+                                                 date=day,kind=kind,created=now_iso()))
+                for key in ("draft","draft_meta","std_note","food_review"):
+                    st.session_state.pop(key,None)
+                st.session_state.saves=st.session_state.get("saves",0)+1
+                st.rerun()
         elif not ex or not exercise_picker(ctx, d, scope, left > 0 and bool(cfg.get("text"))):
             info = ""
             field_key = scope + str(st.session_state.get("saves", 0))   # a new key empties the inputs after saving
@@ -293,6 +318,7 @@ def render(ctx, d):
 
     if not ex and ctx["me"]["role"]=="admin" and cfg.get("text"):
         model_check(ctx)
+        label_check(ctx)
     if ex:
         recent = {}
         for r in sorted(ctx["rows_all"].values(), key=lambda r: (r["date"], r.get("created", "")), reverse=True):
@@ -342,6 +368,45 @@ def food_prompt(info, lang):
                           "仅名称与配料完全相符才填 key。芝士蛋糕、六黑粉等清单外成品保留原名，key 留空，营养值填整份，不得重复拆算。三明治、咖喱饭拆出主食和配料，饮品分别计入奶、粉和酒精。炒菜记得把食用油单独列出（清单里注明已含油或黄油的不用再列）。"
                           "照片和用户描述都要看：描述里另外写到的食物也要算进去，描述给出的克数以描述为准。看不准时给出最可能的估计，完全没有食物才返回 {}。"
                           "按用户说明区分生熟重。只计可食部分，去掉骨重；已去骨不重复扣除。不得把生重直接套用熟食数据，无法匹配则留空 key。配料清单（key=名称）：" + nutrition.catalog(lang) + "。用户描述：" + info)
+
+
+def label_check(ctx):
+    import label_eval as le
+    tr=ctx["tr"]
+    with st.expander(tr("管理员 · 品牌与读图对照","Admin · Marcas y lectura visual")):
+        st.caption(tr("每组 4 次，使用同款产品。文字组不提供营养表，读图组提供模拟表格，均不写入日记。","4 consultas por grupo. Texto sin etiqueta o tabla simulada en imagen. No se guarda comida."))
+        text_run=st.button(tr("仅按品名测 4 条","Probar 4 nombres"),disabled=ctx["ai_left"]()<4)
+        photo_run=st.button(tr("读标签图测 4 条","Probar 4 imágenes"),disabled=ctx["ai_left"]()<4 or not ctx["cfg"].get("vision"))
+        if text_run or photo_run:
+            cfg=dict(ctx["cfg"])
+            meter=cfg.get("_meter")
+            events, results=[], []
+            def collect(event):
+                events.append(event)
+                if meter:
+                    meter(event)
+            cfg["_meter"]=collect
+            for product in le.LABELS:
+                question, photos=le.request(product,photo_run)
+                reply=None
+                try:
+                    with ctx["ai_spend"](reliability.fingerprint("labels",product.slug,photo_run)):
+                        reply=parse_json(ask(cfg,question,photos,json_mode=True))
+                except Exception:
+                    st.warning(tr("请求未完成或无法解析，请核对额度。","Consulta fallida o sin JSON. Revisá cuota."))
+                results.append(le.score(product,reply))
+            st.session_state["label_test_"+str(photo_run)]=(results,le.costs(events,{}),[e["returned_model"] for e in events])
+        for image in (False,True):
+            result=st.session_state.get("label_test_"+str(image))
+            if not result:
+                continue
+            rows, cost, models=result
+            st.write(tr("标签图","Imagen") if image else tr("品名","Texto"),", ".join(sorted(set(models))))
+            for r in rows:
+                st.text(f"{r['product']} | {r['reported']} / {r['target']} kcal | {r['error_pct']}% | base={r['base_ok']} fields={r['fields_ok']} math={r['math_ok']}")
+            st.caption(tr("依次为模型值、标签换算值、偏差、每份规格、整表一致、换算正确。","Modelo / referencia, error, porción, tabla y cálculo."))
+            st.text("USD %.7f – %.7f (%d/%d)" % (*cost["model_usd"],cost["attempts"]-cost["unpriced"],cost["attempts"]))
+            st.caption(tr("仅计已知模型费用，不含存储、云服务和人工。","Solo costo estimado de IA con medición."))
 
 
 def model_check(ctx):
@@ -477,7 +542,7 @@ def one_entry(ctx, doc, r):
     """Where the numbers of one logged entry came from, and the form to change or remove it."""
     tr, entries = ctx["tr"], ctx["entries"]
     origin = r.get("origin") or ("recipe" if str(r.get("source","")).startswith(("plan:","dish:")) else "old")
-    sources = {"met":("按体重和时长估算","Estimado por peso y duración"),"manual":("手动录入或修改","Manual o editado"),"copy":("历史复制","Copia del historial"),"quick":("顺手记","Un toque"),
+    sources = {"label_uy":("厂商标签换算","Etiqueta del fabricante"),"met":("按体重和时长估算","Estimado por peso y duración"),"manual":("手动录入或修改","Manual o editado"),"copy":("历史复制","Copia del historial"),"quick":("顺手记","Un toque"),
                "recipe":("食谱库计算","Receta calculada"),"ai":("AI 估算 · 请核对","Estimación IA · Revisar"),
                "ai_db":("AI 估份量，含数据库匹配 · 请核对","Porción estimada con IA y base de datos · Revisar")}
     if origin != "met" or not r.get("met_value"):
