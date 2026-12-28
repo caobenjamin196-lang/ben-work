@@ -54,6 +54,14 @@ class AgentTests(unittest.TestCase):
     def test_partial(self):
         self.meal["items"].append(dict(name="六黑粉",grams=30))
         self.assertEqual(self.post(self.meal,path="/v1/preview").status_code,422)
+    def test_zero_energy_drink(self):
+        drink=dict(name="零度可乐",grams=330,kcal=0,protein=0,carbs=0,fat=0)
+        rice=dict(name="米饭",key="rice_cooked",grams=150)
+        result=self.post(dict(description="米饭和零度可乐",items=[rice,drink]),path="/v1/preview")
+        self.assertEqual((result.status_code,result.json()["record"]["calories"],result.json()["count"]),(200,195,2))
+        self.assertEqual(self.post(dict(description="米饭和可乐",items=[rice,dict(name="某饮料",grams=330)]),path="/v1/preview").status_code,422)
+        self.assertEqual(self.post(dict(description="零度可乐",items=[drink]),path="/v1/preview").status_code,422)
+        self.assertEqual(self.post(dict(description="米饭和可乐",items=[rice,dict(drink,carbs=35)]),path="/v1/preview").status_code,422)
     def test_lookup(self):
         def lookup(q, unit="ml", **extra):
             return self.c.post("/v1/labels/lookup", headers=self.a,

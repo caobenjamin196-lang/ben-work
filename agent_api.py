@@ -127,8 +127,10 @@ def preview(meal):
     data, warnings = nutrition.review_foods(meal.model_dump(),meal.description,meal.lang)
     for i in data["items"]:
         if i["key"] not in nutrition.FOODS:
-            if not i.get("kcal") or any(i.get(k) is None for k in ("protein","carbs","fat")):
+            if any(i.get(k) is None for k in ("kcal","protein","carbs","fat")):      # 0 is a value: diet drinks
                 raise HTTPException(422,"Provide serving kcal and macros for unmatched foods")
+            if not i["kcal"] and 4*(i["protein"]+i["carbs"])+9*i["fat"]>10:
+                raise HTTPException(422,"Zero kcal does not fit the macros")
             warnings.append("核对估算份量及营养值" if meal.lang=="zh" else "Revisá la estimación")
     skipped=[]
     try:
