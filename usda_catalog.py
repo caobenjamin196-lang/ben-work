@@ -157,7 +157,124 @@ def index():
             for i,ndb,name,*values in rows}
 
 
-def search(text,limit=15):
+# How it is cooked, in the three languages, and words that do not change the food.
+STATES = [(state,re.compile(pattern)) for state,pattern in (
+    ("f",r"^(?:油炸|香煎|[炸煎])|(?:油炸|[炸煎])$|\b(?:frit[oa]s?|en freidora)\b"),
+    ("o",r"^(?:炭烤|烧烤|[烤烘])|[烤烘]$|\b(?:al horno|horneado?a?s?|asad[oa]s?|assad[oa]s?|tostad[oa]s?|torrad[oa]s?|rostizad[oa]s?|a la (?:plancha|parrilla|brasa)|grillad[oa]s?|grelhad[oa]s?|na (?:chapa|brasa)|ao forno)\b"),
+    ("b",r"^(?:水煮|清蒸|白灼|焯水|煮熟|红焖|清炖|[熟煮蒸炖焖])|(?:煮熟|[熟煮])$|\b(?:cocid[oa]s?|cocinad[oa]s?|hervid[oa]s?|sancochad[oa]s?|guisad[oa]s?|estofad[oa]s?|al vapor|cozid[oa]s?|no vapor|refogad[oa]s?)\b"),
+    ("c",r"^(?:罐头|罐装)|罐头$|\b(?:en lata|enlatad[oa]s?|en conserva|em lata|em conserva|al natural)\b"),
+    ("d",r"^[干乾]|[干乾]$|\b(?:sec[oa]s?|deshidratad[oa]s?|desidratad[oa]s?)\b"),
+    ("r",r"^[生鲜]|(?:刺身|[生鲜])$|\b(?:crud[oa]s?|cru|crua|crus|cruas)\b"))]
+PLAIN = re.compile(r"新鲜|有机|冷冻|速冻|散装|凉拌|无糖|原味|去皮|带皮|去骨|无骨|无盐|切[片块丝丁]|(?<=.)[片块丝丁]$|^[大小]"
+                   r"|\b(?:fresc[oa]s?|madur[oa]s?|organic[oa]s?|congelad[oa]s?|pelad[oa]s?|descascad[oa]s?|grandes?|chic[oa]s?|pequen[oa]s?|median[oa]s?|(?<!carne )(?<!cerdo )(?<!res )picad[oa]s?|de (?:la )?olla"
+                   r"|rallad[oa]s?|ralad[oa]s?|cortad[oa]s?|deshuesad[oa]s?|desossad[oa]s?|entier[oa]s?|granead[oa]s?|desfiad[oa]s?|deshebrad[oa]s?|desmenuzad[oa]s?|desmechad[oa]s?|caser[oa]s?|caseir[oa]s?|comun|comum|tradicional(?:es)?|magr[oa]s?|en (?:cubos|rodajas|trozos|tiras)|em (?:cubos|rodelas|tiras)|uht|larga vida|longa vida"
+                   r"|(?:sin|con|sem|com) (?:sal|piel|cascara|hueso|semillas|pele|casca|osso|sementes|azucar anadida))\b")
+
+
+def key(name):
+    """A name without plural endings, so that "papas fritas" and "papa frita" meet."""
+    return " ".join(w[:-1] if len(w)>3 and w.endswith("s") and w.isascii() else w for w in norm(name).split())
+
+
+@lru_cache(maxsize=1)
+def names():
+    """Name to foods. A food is its entries as (state, FDC number), the usual one first."""
+    table={"zh":{},"es":{},"pt":{}}
+    for line in (FILE.parent/"data"/"food_names.txt").read_text(encoding="utf8").splitlines():
+        if not line or line.startswith("#"):
+            continue
+        entries,*cells=[c.strip() for c in line.split(" | ")]
+        food=[(e[0],e[1:]) for e in entries.split()]
+        for lang,cell in zip(table,cells):
+            for name in cell.split(","):
+                known=table[lang].setdefault(key(name),[])
+                if food not in known:
+                    known.append(food)
+    return table
+
+
+def by_name(text,market=None):
+    """FDC numbers for an everyday name, the asked state of cooking first. Nothing when a word is left over: a brand,
+    a dish or a word we do not know must not end as a plain ingredient."""
+    order=("zh","pt","es") if market=="BR" else ("zh","es","pt")
+    def foods(q):
+        found=[]
+        for lang in order:
+            found+=[f for f in names()[lang].get(key(q),[]) if f not in found]
+        return found
+    q=norm(text)
+    tries=[(q,None)]
+    kind,_,rest=q.partition(" ")
+    if kind in ("pan","queso","pescado","pao","queijo","peixe"):       # "pan marraqueta" is marraqueta
+        tries.append((rest,None))
+    bare=" ".join(PLAIN.sub(" ",q).split())
+    tries.append((bare,None))
+    for state,pattern in STATES:
+        for form in (q,bare):
+            if pattern.search(form):
+                rest=" ".join(pattern.sub(" ",form,count=1).split())
+                tries+=[(rest,state),(" ".join(PLAIN.sub(" ",rest).split()),state)]
+    for form,state in tries:
+        found=foods(form) if form else []
+        if found:
+            break
+    else:
+        return []
+    hits=[]
+    for food in found:
+        have={s for s,_ in food}
+        if state=="f" and "f" not in have:
+            continue        # grilled chicken is no stand-in for fried chicken
+        if state=="d" and "d" not in have and not any(i in index() and index()[i][1][0]>300 for _,i in food):
+            continue        # nor a fresh peach for a dried one; dry beans are listed as raw
+        near={"o":"ob","b":"bo","f":"f","c":"c","d":"dr","r":"rp"}.get(state,"")
+        hits+=[i for _,i in sorted(food,key=lambda e:near.index(e[0]) if e[0] in near else 9)]
+    return list(dict.fromkeys(hits))
+
+
+SHOWN={"zh":dict(r="生",b="煮熟",o="烤/煎",f="油炸",c="罐头",d="干",p="去皮生"),
+       "es":dict(r="crudo",b="cocido",o="al horno/plancha",f="frito",c="en lata",d="seco",p="pelado, crudo")}
+
+
+@lru_cache(maxsize=1)
+def _labels():
+    labels={}
+    for line in (FILE.parent/"data"/"food_names.txt").read_text(encoding="utf8").splitlines():
+        if line and not line.startswith("#"):
+            entries,zh,es,*_=[c.strip() for c in line.split(" | ")]
+            for e in entries.split():
+                labels.setdefault(e[1:],(e[0],zh.split(",")[0],es.split(",")[0]))
+    return labels
+
+
+def local_name(code,lang="zh"):
+    """The everyday name and state of an entry, for people who do not read the English description. May be empty."""
+    if code not in _labels():
+        return ""
+    state,zh,es=_labels()[code]
+    return " · ".join(x for x in ((zh if lang=="zh" else es),SHOWN["zh" if lang=="zh" else "es"].get(state)) if x)
+
+
+def search(text,limit=15,market=None):
+    first=[i for i in by_name(text,market) if i in index()]
+    others=[r for r in _words(text,limit) if r["query"][4:] not in first]
+    return ([dict(name=index()[i][0],query="FDC:"+i,unit="g",source="USDA SR Legacy") for i in first]+others)[:limit]
+
+
+def similar(text,lang="zh",limit=3):
+    """Names inside a query that was not found, only as a hint what to search for: "papa nativa" holds "papa"."""
+    q=key(text)
+    held=[]
+    for language in ("zh","es","pt"):
+        for name,foods in names()[language].items():
+            inside=len(name)>1 and name in q if language=="zh" else len(name)>2 and f" {name} " in f" {q} "
+            if inside and name!=q:
+                held.append((-len(name),_labels()[foods[0][0][1]][1 if lang=="zh" else 2]))
+    return list(dict.fromkeys(label for _,label in sorted(held)))[:limit]
+
+
+def _words(text,limit):
+    """Match on the English words of the entries, for whatever the table of names does not know."""
     q=norm(text)
     if len(q)<2:
         return []

@@ -93,7 +93,7 @@ def lookup_label(store, uid, request):
         if any(name.casefold() in alias for alias in aliases):
             candidates.append(dict(name=product, zh=label.zh, unit=label.unit, market=label.market))
     if not candidates and not code:
-        candidates=usda.search(name)
+        candidates=usda.search(name,market=request.market)
     return dict(status="clarify" if candidates else "not_found", candidates=candidates)
 
 

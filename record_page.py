@@ -215,9 +215,14 @@ def render(ctx, d):
                 query=st.text_input(tr("查食材（如鸡胸肉、熟牛肉、rice）","Buscar alimento (pollo, boniato, rice)"),
                                     max_chars=100,key="usda_search")
                 if len(query.strip())>=2:
-                    options={r["query"]:r["name"] for r in usda.search(query,40)}
+                    options={r["query"]:" · ".join(x for x in (usda.local_name(r["query"][4:],ctx.get("lang","zh")),r["name"]) if x)
+                             for r in usda.search(query,40,market)}
                     if not options:
-                        st.info(tr("未找到，请试英文或更具体的食材名。","Sin resultados. Probá en inglés."))
+                        near=usda.similar(query,ctx.get("lang","zh"))
+                        st.info(tr("没有完全对应的条目，看看是不是其中一种：","Sin coincidencia exacta. ¿Es alguno de estos?") if near else
+                                tr("没有这种食材的数据。可以换个常用叫法，或用「文字」估算。","No hay datos de este alimento. Probá otro nombre o estimá con «Texto»."))
+                        for name in near:
+                            st.button(name,key="near_"+name,on_click=lambda n=name: st.session_state.update(usda_search=n))
                     else:
                         selected=st.selectbox(tr("核对并选择食材","Verificá y elegí"),list(options),index=None,
                                               format_func=lambda k:options[k]+" · "+k,
@@ -233,7 +238,9 @@ def render(ctx, d):
                             if not values["calories"]:
                                 st.info(tr("当前日记不支持零热量条目。","No se guardan entradas de cero kcal."))
                             elif st.button(tr("确认记下","Guardar"),key=prefix+"_save",type="primary"):
-                                item=validate(dict(food=f"{food['name']} {grams:g} g",**values))
+                                known=usda.local_name(selected.split(":")[1],ctx.get("lang","zh")).split(" · ")
+                                shown=known[0]+(tr("（","  (").replace("  "," ")+known[1]+tr("）",")") if len(known)>1 else "") if known[0] else food["name"]
+                                item=validate(dict(food=f"{shown} {grams:g} g",**values))
                                 reliability.save_entry(ctx,dict(item,origin="usda_sr_legacy",fdc_id=selected,
                                     label_url=food["url"],date=day,kind=kind,created=now_iso()))
                                 for key in ("draft","draft_meta","std_note","food_review"):

@@ -1,0 +1,544 @@
+# Everyday food names in Chinese, Spanish and Portuguese, each tied to USDA SR Legacy entries (FDC numbers).
+# state+number ... | Chinese | Spanish, all countries | Brazilian Portuguese | first entry in English
+# States: r raw, b boiled or stewed, o oven or grill, f fried, c canned, d dry, p peeled raw, n no state. The usual one comes first.
+# Only foods the source really has. A name without its own entry stays out, so that the search can say so.
+b168878 r168877 | 米饭, 白米饭, 大米饭, 白饭, 大米, 白米, 香米, 泰国香米, 籼米 | arroz, arroz blanco | arroz, arroz branco, arroz agulhinha | Rice, white, long-grain, regular, enriched, cooked
+b168882 r168881 | 东北大米, 粳米, 寿司米, 珍珠米 | arroz para sushi, arroz corto, arroz doble carolina | arroz japonês, arroz para sushi | Rice, white, short-grain, enriched, cooked
+b169704 r169703 | 糙米, 糙米饭 | arroz integral, arroz yamaní | arroz integral | Rice, brown, long-grain, cooked (Includes foods for USDA's Food Distribution Program)
+b169711 r168883 | 糯米, 糯米饭, 江米 | arroz glutinoso | arroz glutinoso | Rice, white, glutinous, unenriched, cooked
+r169726 b168897 | 野米, 菰米 | arroz salvaje | arroz selvagem | Wild rice, raw
+b168871 r169702 | 小米, 小米饭, 黄米 | mijo | painço, milheto | Millet, cooked
+b168917 r168874 | 藜麦 | quinoa, quinua | quinoa | Quinoa, cooked
+b170686 d170685 | 荞麦, 荞麦米 | trigo sarraceno, alforfón | trigo sarraceno, trigo mourisco | Buckwheat groats, roasted, cooked
+b170285 r170284 | 大麦, 薏仁米, 大麦仁 | cebada, cebada perlada | cevada, cevadinha | Barley, pearled, cooked
+b169700 d169699 | 古斯米, 库斯库斯 | cuscús, couscous | cuscuz marroquino | Couscous, cooked
+b170287 d170688 | 碎小麦, 布格麦 | trigo burgol, burgol, bulgur | trigo para quibe, triguilho | Bulgur, cooked
+d169705 b173905 | 燕麦, 燕麦片, 麦片, 燕麦粥 | avena, avena arrollada, hojuelas de avena, avena en hojuelas, copos de avena | aveia, aveia em flocos, flocos de aveia, mingau de aveia | Oats (Includes foods for USDA's Food Distribution Program)
+b169732 d169731 | 面条, 鸡蛋面, 挂面, 手擀面, 拉面, 面, 煮面条, 阳春面, 龙须面, 刀削面 | fideos, tallarines, fideos al huevo | macarrão com ovos, talharim | Noodles, egg, enriched, cooked
+b169737 d169736 | 意面, 意大利面, 通心粉, 意粉 | pasta, espaguetis, spaghetti, macarrones, coditos, fideos secos, tallarín | macarrão, espaguete, massa, penne | Pasta, cooked, enriched, without added salt
+b168910 d169738 | 全麦意面 | pasta integral, fideos integrales | macarrão integral | Pasta, whole-wheat, cooked (Includes foods for USDA's Food Distribution Program)
+b168907 | 荞麦面 | fideos soba, fideos de trigo sarraceno | macarrão soba | Noodles, japanese, soba, cooked
+b168914 d169742 | 米粉, 河粉, 米线, 米粉条 | fideos de arroz | macarrão de arroz, bifum | Rice noodles, cooked
+d174258 | 粉丝, 龙口粉丝 | fideos de soja, fideos celofán | macarrão de feijão | Noodles, chinese, cellophane or long rice (mung beans), dehydrated
+n174924 | 白面包, 面包, 吐司, 白吐司, 切片面包, 方包 | pan, pan blanco, pan de molde, pan de molde blanco, pan lactal, pan de sándwich, pan bimbo, pan de caja, pan tajado | pão, pão branco, pão de forma, pão de forma branco | Bread, white, commercially prepared (includes soft bread crumbs)
+n172688 | 全麦面包, 全麦吐司 | pan integral, pan de molde integral, pan lactal integral | pão integral, pão de forma integral | Bread, whole-wheat, commercially prepared
+n172675 | 法棍, 法式面包, 法国面包 | pan francés, pan flauta, baguette, marraqueta, bolillo, pan felipe, pan batido | pão francês, baguete, pãozinho, cacetinho | Bread, french or vienna (includes sourdough)
+n172684 | 黑麦面包 | pan de centeno | pão de centeio | Bread, rye
+n174915 | 皮塔饼, 口袋饼 | pan pita, pan árabe | pão sírio, pão árabe, pão pita | Bread, pita, white, enriched
+n172796 | 汉堡面包, 热狗面包 | pan de hamburguesa, pan para hamburguesa, pan de pancho, pan de perro caliente | pão de hambúrguer, pão de cachorro-quente | Rolls, hamburger or hotdog, plain
+n174899 | 贝果 | bagel | bagel | Bagels, plain, enriched, with calcium propionate (includes onion, poppy, sesame)
+n174987 | 可颂, 羊角包, 牛角包 | medialuna, croissant, cuernito, medialunas | croissant | Croissants, butter
+n175036 | 玉米饼, 玉米薄饼 | tortilla de maíz, tortillas de maíz | tortilha de milho | Tortillas, ready-to-bake or -fry, corn
+n175037 | 面饼, 小麦薄饼 | tortilla de harina, tortilla de trigo, tortillas de harina, tortillas de trigo | tortilha de trigo, pão folha | Tortillas, ready-to-bake or -fry, flour, refrigerated
+d174928 | 面包糠, 面包屑 | pan rallado, pan molido | farinha de rosca | Bread, crumbs, dry, grated, plain
+n175068 | 苏打饼干, 咸饼干 | galletas saladas, galletas de agua, galletas de soda, galletitas saladas | biscoito de água e sal, bolacha de água e sal, biscoito cream cracker | Crackers, saltines, fat-free, low-sodium
+n174971 | 饼干, 甜饼干 | galletas, galletas dulces, galletitas, galletitas dulces | biscoito, bolacha, biscoito doce | Cookies, sugar, commercially prepared, regular (includes vanilla)
+n167959 | 爆米花 | palomitas, pochoclo, pop, crispetas, cabritas, canchita, palomitas de maíz, pororó | pipoca | Snacks, popcorn, air-popped
+d168894 | 面粉, 小麦粉, 中筋面粉 | harina, harina de trigo, harina común, harina 0000 | farinha de trigo, farinha | Wheat flour, white, all-purpose, enriched, bleached
+d168944 | 全麦粉, 全麦面粉 | harina integral | farinha de trigo integral, farinha integral | Wheat flour, whole-grain, soft wheat
+d168867 | 玉米面, 玉米粉 | harina de maíz, polenta, harina de polenta, sémola de maíz | fubá, farinha de milho, polenta | Cornmeal, degermed, enriched, yellow
+d169698 | 玉米淀粉, 淀粉, 生粉 | maicena, fécula de maíz, almidón de maíz, chuño de maíz | maisena, amido de milho | Cornstarch
+d169717 | 木薯淀粉, 西米, 木薯粉 | tapioca, almidón de yuca, fécula de mandioca, almidón de mandioca | tapioca, polvilho, goma de tapioca, fécula de mandioca | Tapioca, pearl, dry
+r169998 b169999 c169214 | 玉米, 甜玉米, 玉米粒, 玉米棒, 水果玉米 | maíz, choclo, elote, mazorca, maíz dulce, choclo dulce, jojoto, maíz tierno, choclo desgranado, granos de choclo | milho, milho verde, espiga de milho | Corn, sweet, yellow, raw
+r170026 b170440 o170093 | 土豆, 马铃薯, 洋芋, 山药蛋, 黄心土豆, 小土豆 | papa, papa blanca, papa amarilla, papa negra, papa criolla, papa pastusa, papa cambray, papas, patata, patatas | batata, batatas, batata inglesa | Potatoes, flesh and skin, raw
+n168555 | 土豆泥 | puré de papas, puré de papa, puré de patatas | purê de batata, purê de batatas | Potatoes, mashed, home-prepared, whole milk and butter added
+n170698 | 薯条, 炸薯条 | papas fritas, papas fritas de bastón, papas a la francesa | batata frita, batatas fritas | Fast foods, potato, french fried in vegetable oil
+n169677 | 薯片, 土豆片零食 | papas fritas de paquete, papas chips, papitas, papas de bolsa, patatas chips | batata chips, batatinha chips | Snacks, potato chips, plain, salted
+o168483 b168484 r168482 | 红薯, 地瓜, 番薯, 甘薯, 山芋, 蜜薯, 白薯 | boniato, batata, camote, batata dulce, papa dulce, boniato zanahoria, camote amarillo, camote morado, boniato blanco | batata doce, batata-doce | Sweet potato, cooked, baked in skin, flesh, without salt
+r169985 | 木薯 | yuca, mandioca, casava | mandioca, aipim, macaxeira | Cassava, raw
+r170071 b170072 | 山药, 淮山 | ñame | inhame, cará | Yam, raw
+b168486 r169308 | 芋头, 芋艿, 荔浦芋头, 香芋, 小芋头 | taro, malanga, ocumo, pituca | taro, inhame japonês | Taro, cooked, without salt
+r168215 b168216 f168199 | 青大蕉, 青芭蕉 | plátano verde, plátano macho verde, plátano de freír, plátano para freír | banana da terra verde | Plantains, green, raw
+r169130 o169131 f168200 | 大蕉, 熟大蕉 | plátano macho, plátano, plátano macho maduro, maduro, maduros, plátano de cocinar, tajadas de maduro | banana da terra, banana-da-terra | Plantains, yellow, raw
+r168490 | 竹芋 | arrurruz, sagú | araruta | Arrowroot, raw
+r170073 | 豆薯, 凉薯, 沙葛 | jícama | jacatupé | Yambean (jicama), raw
+r170457 b170050 c170051 | 番茄, 西红柿, 小番茄, 圣女果, 樱桃番茄 | tomate, tomates, jitomate, jitomates, tomate cherry, tomate perita, tomate rojo, tomate chonto | tomate, tomates, tomate cereja, tomate italiano | Tomatoes, red, ripe, raw, year round average
+r168409 p169225 | 黄瓜, 青瓜 | pepino, pepinos, pepino con cáscara | pepino, pepinos | Cucumber, with peel, raw
+r169248 r169247 r169249 | 生菜, 西生菜, 球生菜 | lechuga, lechuga crespa, lechuga mantecosa, lechuga repollada | alface, alface americana, alface crespa | Lettuce, iceberg (includes crisphead types), raw
+r169247 | 罗马生菜, 油麦菜 | lechuga romana, lechuga criolla | alface romana | Lettuce, cos or romaine, raw
+r170000 b170001 | 洋葱, 葱头, 圆葱 | cebolla, cebollas, cebolla blanca, cebolla morada, cebolla cabezona | cebola, cebolas, cebola roxa | Onions, raw
+r170005 | 大葱, 小葱, 葱, 香葱 | cebolla de verdeo, cebolleta, ciboulette, cebolla larga, cebollín, cebollita china, cebolla en rama | cebolinha, cebolinha verde | Onions, spring or scallions (includes tops and bulb), raw
+r169246 b168426 | 韭葱, 京葱 | puerro, poro, ajoporro | alho-poró, alho poró | Leeks, (bulb and lower leaf-portion), raw
+r169230 | 大蒜, 蒜, 蒜头, 蒜瓣 | ajo, ajos, diente de ajo | alho, dente de alho | Garlic, raw
+r169231 | 姜, 生姜, 老姜 | jengibre, kion | gengibre | Ginger root, raw
+r170393 b170394 | 胡萝卜, 红萝卜 | zanahoria, zanahorias | cenoura, cenouras | Carrots, raw
+r168451 b168452 | 白萝卜, 萝卜 | nabo japonés, rábano blanco, daikon | nabo japonês, daikon | Radishes, oriental, raw
+r169276 | 小红萝卜, 樱桃萝卜, 水萝卜 | rabanito, rabanitos, rábano, rábanos | rabanete, rabanetes | Radishes, raw
+r170465 b170058 | 芜菁, 蔓菁 | nabo, nabos | nabo | Turnips, raw
+b169146 r169145 | 甜菜根, 甜菜, 红菜头 | remolacha, betarraga, betabel, beterraga, remolachas | beterraba, beterrabas | Beets, cooked, boiled, drained
+r170379 b169967 | 西兰花, 西蓝花, 绿花菜 | brócoli, brocoli, brécol | brócolis, brócoli | Broccoli, raw
+r169986 b170397 | 菜花, 花菜, 花椰菜 | coliflor | couve-flor, couve flor | Cauliflower, raw
+r169975 b169976 | 卷心菜, 圆白菜, 包菜, 洋白菜, 高丽菜 | repollo, col, repollo blanco, col blanca | repolho, repolho branco | Cabbage, raw
+r169977 | 紫甘蓝, 紫包菜 | repollo colorado, repollo morado, col morada, lombarda | repolho roxo | Cabbage, red, raw
+r169979 b169980 | 大白菜, 白菜, 黄芽菜, 娃娃菜 | repollo chino, col china, akusay | acelga chinesa, couve chinesa | Cabbage, chinese (pe-tsai), raw
+b170391 r170390 | 小白菜, 青菜, 上海青, 油菜, 小油菜, 鸡毛菜, 奶白菜 | bok choy, pak choi, pak choy | pak choi, couve-chinesa | Cabbage, chinese (pak-choi), cooked, boiled, drained, without salt
+r168462 b168463 | 菠菜 | espinaca, espinacas | espinafre | Spinach, raw
+b170401 r169991 | 莙荙菜, 甜菜叶, 瑞士甜菜 | acelga, acelgas | acelga | Chard, swiss, cooked, boiled, drained, without salt
+r168421 b169238 | 羽衣甘蓝 | kale, col rizada | couve crespa, kale | Kale, raw
+r170406 b170407 | 宽叶羽衣甘蓝 | berza, col berza | couve, couve manteiga, couve mineira | Collards, raw
+r169387 | 芝麻菜, 火箭菜 | rúcula, arúgula | rúcula | Arugula, raw
+r170068 | 西洋菜, 豆瓣菜 | berro, berros | agrião | Watercress, raw
+r169988 b169989 | 芹菜, 西芹 | apio, apio españa | aipo, salsão | Celery, raw
+r168389 b168390 | 芦笋 | espárrago, espárragos | aspargo, aspargos | Asparagus, raw
+r169205 b168386 | 洋蓟, 朝鲜蓟 | alcachofa, alcaucil, alcauciles, alcachofas | alcachofra | Artichokes, (globe or french), raw
+b169229 r169228 | 茄子 | berenjena, berenjenas | berinjela | Eggplant, cooked, boiled, drained, without salt
+r170427 b170428 | 青椒, 甜椒, 柿子椒, 灯笼椒 | morrón, morrón verde, pimiento, pimiento verde, pimentón verde, pimentón, ají morrón, chile morrón, pimiento morrón verde | pimentão, pimentão verde | Peppers, sweet, green, raw
+r170108 | 红椒, 红甜椒, 彩椒 | morrón rojo, pimiento rojo, pimentón rojo, pimiento morrón, pimiento morrón rojo | pimentão vermelho | Peppers, sweet, red, raw
+r169383 | 黄椒, 黄彩椒 | morrón amarillo, pimiento amarillo | pimentão amarelo | Peppers, sweet, yellow, raw
+r170106 | 辣椒, 红辣椒, 小米辣 | ají, chile, ají picante, chile rojo, rocoto | pimenta, pimenta vermelha, pimenta malagueta | Peppers, hot chili, red, raw
+r168576 | 墨西哥辣椒 | jalapeño, chile jalapeño | pimenta jalapeño | Peppers, jalapeno, raw
+r169291 b169292 | 西葫芦, 美洲南瓜 | zapallito, zapallitos, zucchini, calabacín, calabacita, zapallo italiano, calabacitas, zapallito largo | abobrinha, abobrinhas, abobrinha italiana | Squash, summer, zucchini, includes skin, raw
+b168449 r168448 | 南瓜, 倭瓜, 老南瓜 | zapallo, calabaza, ahuyama, auyama, zapallo criollo, ayote, zapallo macre | abóbora, jerimum, abóbora moranga, abóbora japonesa | Pumpkin, cooked, boiled, drained, without salt
+o169296 r169295 | 奶油南瓜, 贝贝南瓜 | zapallo anco, zapallo calabaza, anco, calabaza butternut, cabutia, zapallo cabutiá, zapallo camote, zapallo kabutia | abóbora cabotiá, abóbora manteiga, abóbora menina | Squash, winter, butternut, cooked, baked, without salt
+r170402 b170403 | 佛手瓜 | chayote, cidra papa, papa del aire, guatila | chuchu | Chayote, fruit, raw
+r169260 b169261 | 秋葵 | okra, quimbombó | quiabo, quiabos | Okra, raw
+r169251 b169252 | 蘑菇, 白蘑菇, 口蘑, 双孢菇 | champiñón, champiñones, hongos, setas | cogumelo, champignon, cogumelos, cogumelo paris | Mushrooms, white, raw
+b168437 r169242 d168436 | 香菇, 冬菇, 花菇 | shiitake, hongos shiitake | shiitake, cogumelo shiitake | Mushrooms, shiitake, cooked, without salt
+r168580 | 平菇, 秀珍菇 | gírgolas, setas ostra, hongos ostra, orellanas | shimeji, cogumelo ostra | Mushrooms, oyster, raw
+r169382 | 金针菇 | hongos enoki, enoki | cogumelo enoki, enoki | Mushrooms, enoki, raw
+r168581 | 木耳, 黑木耳 | oreja de Judas, hongo negro chino | orelha-de-judas | Fungi, Cloud ears, dried
+r168458 | 紫菜, 海苔 | alga nori, nori, cochayuyo de hoja | alga nori, nori | Seaweed, laver, raw
+r168457 | 海带, 昆布 | alga kombu, kombu | alga kombu | Seaweed, kelp, raw
+r170496 | 裙带菜 | alga wakame, wakame | alga wakame | Seaweed, wakame, raw
+b169141 r169961 | 四季豆, 豆角, 芸豆角, 刀豆 | chauchas, chaucha, judías verdes, ejotes, ejote, habichuelas verdes, habichuela, vainitas, porotos verdes, vainita | vagem, vagens, feijão verde | Beans, snap, green, cooked, boiled, drained, without salt
+r170419 b170420 c170013 | 青豆, 豌豆, 青豌豆, 豌豆粒 | arvejas, guisantes, chícharos, arveja, alverjas, arvejitas, arveja verde | ervilha, ervilhas | Peas, green, raw
+r170010 b170011 | 荷兰豆, 雪豆, 甜豆 | arvejas chinas, tirabeques | ervilha-torta, ervilha torta | Peas, edible-podded, raw
+b168411 | 毛豆, 毛豆仁 | edamame | edamame | Edamame, frozen, prepared
+r169957 b169137 | 豆芽, 绿豆芽 | brotes de soja, brotes de soya, germinado de soja, frijolito chino, diente de dragón | broto de feijão, moyashi | Mung beans, mature seeds, sprouted, raw
+r169210 b169211 | 竹笋, 笋, 冬笋, 春笋 | brotes de bambú | broto de bambu | Bamboo shoots, raw
+b168430 r169250 | 莲藕, 藕 | raíz de loto | raiz de lótus | Lotus root, cooked, boiled, drained, without salt
+b168394 r168393 | 苦瓜 | melón amargo | melão-de-são-caetano | Balsam-pear (bitter gourd), pods, cooked, boiled, drained, without salt
+b170475 r170069 | 冬瓜 | calabaza china, calabaza blanca | abóbora d'água | Waxgourd, (chinese preserving melon), cooked, boiled, drained, without salt
+r168414 b168415 | 丝瓜 | esponja vegetal, lufa | bucha comestível | Gourd, dishcloth (towelgourd), raw
+r168571 b169388 | 仙人掌, 食用仙人掌 | nopal, nopales, nopalitos | palma forrageira, nopal | Nopales, raw
+c168569 | 棕榈芯 | palmitos, palmito | palmito | Hearts of palm, canned
+c169096 | 青橄榄, 橄榄 | aceitunas, aceitunas verdes | azeitona, azeitona verde, azeitonas | Olives, pickled, canned or bottled, green
+c169094 | 黑橄榄 | aceitunas negras, aceituna de botija, aceitunas de botija | azeitona preta, azeitonas pretas | Olives, ripe, canned (small-extra large)
+r169997 | 香菜, 芫荽 | cilantro, culantro | coentro | Coriander (cilantro) leaves, raw
+r170416 | 欧芹, 荷兰芹 | perejil | salsinha, cheiro verde | Parsley, fresh
+r172232 | 罗勒 | albahaca | manjericão | Basil, fresh
+r169994 r170005 | 韭菜, 细香葱 | cebollino, cebollines | cebolinha francesa, nirá | Chives, raw
+r171688 p171689 | 苹果, 红富士, 青苹果, 红苹果 | manzana, manzanas, manzana roja, manzana verde | maçã, maçãs, maçã fuji | Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)
+r173944 | 香蕉, 芭蕉 | banana, bananas, banano, plátano, guineo, cambur, plátano tabasco, banano maduro, plátano de seda, banana ecuador | banana, bananas, banana prata, banana nanica | Bananas, raw
+r169097 | 橙子, 橙, 脐橙, 甜橙 | naranja, naranjas, naranja de ombligo | laranja, laranjas, laranja pera, laranja lima | Oranges, raw, all commercial varieties
+r169105 | 橘子, 柑橘, 砂糖橘, 桔子, 蜜桔 | mandarina, mandarinas, tangerina | tangerina, mexerica, bergamota, tangerinas, ponkan | Tangerines, (mandarin oranges), raw
+r174673 | 西柚, 葡萄柚 | pomelo, toronja | toranja, grapefruit | Grapefruit, raw, pink and red, all areas
+r167754 | 柚子, 文旦 | pampelmusa | toranja gigante | Pummelo, raw
+r167746 | 柠檬 | limón, limones, limón amarillo, limón sutil | limão siciliano | Lemons, raw, without peel
+r168155 | 青柠, 青柠檬 | lima, limón verde, limón tahití | limão, limão taiti, limão tahiti | Limes, raw
+r174683 | 葡萄, 提子, 红提, 青提 | uva, uvas, uvas verdes, uvas rojas | uva, uvas | Grapes, red or green (European type, such as Thompson seedless), raw
+d168165 | 葡萄干, 提子干 | pasas, pasas de uva, uvas pasas, uva pasa | uva passa, passas, uva-passa | Raisins, dark, seedless (Includes foods for USDA's Food Distribution Program)
+r167762 | 草莓 | frutilla, frutillas, fresa, fresas | morango, morangos | Strawberries, raw
+r171711 | 蓝莓 | arándanos, arándano | mirtilo, mirtilos, blueberry | Blueberries, raw
+r167755 | 树莓, 覆盆子 | frambuesa, frambuesas | framboesa, framboesas | Raspberries, raw
+r173946 | 黑莓 | mora, moras, zarzamora, zarzamoras | amora, amoras | Blackberries, raw
+r171719 | 樱桃, 车厘子 | cereza, cerezas | cereja, cerejas | Cherries, sweet, raw
+r169928 c169112 | 桃子, 桃, 水蜜桃 | durazno, duraznos, melocotón, duraznos en almíbar | pêssego, pêssegos | Peaches, yellow, raw
+r169914 | 油桃 | nectarina, pelón, nectarín | nectarina | Nectarines, raw
+r171697 d173941 | 杏, 杏子 | damasco, damascos, chabacano, albaricoque, albaricoques | damasco, damascos | Apricots, raw
+r169949 | 李子 | ciruela, ciruelas, ciruela roja | ameixa, ameixas | Plums, raw
+d168162 | 西梅, 西梅干, 乌梅 | ciruela pasa, ciruelas pasas, ciruelas secas | ameixa seca | Plums, dried (prunes), uncooked
+r169118 | 梨, 梨子, 鸭梨, 香梨 | pera, peras | pera, peras | Pears, raw
+r169124 | 菠萝, 凤梨 | piña, ananá, ananás | abacaxi, ananás | Pineapple, raw, all varieties
+r169910 | 芒果 | mango, mangos, mango maduro | manga, mangas | Mangos, raw
+r169926 | 木瓜, 番木瓜 | papaya, lechosa, fruta bomba, mamón, papayas | mamão, mamão papaia, papaia, mamão formosa | Papayas, raw
+r173044 | 番石榴, 芭乐 | guayaba, guayabas | goiaba, goiabas | Guavas, common, raw
+r169108 | 百香果 | maracuyá, granadilla, parchita, fruta de la pasión | maracujá | Passion-fruit, (granadilla), purple, raw
+r167765 | 西瓜 | sandía, patilla | melancia | Watermelon, raw
+r169092 | 哈密瓜, 香瓜, 甜瓜 | melón, melón calameño, melón cantalupo | melão cantaloupe, melão | Melons, cantaloupe, raw
+r169911 | 白兰瓜, 蜜瓜 | melón verde, melón tuna, melón rocío de miel | melão amarelo | Melons, honeydew, raw
+r168153 | 猕猴桃, 奇异果 | kiwi, kiwis | kiwi, kiwis | Kiwifruit, green, raw
+r171705 | 牛油果, 鳄梨 | palta, paltas, aguacate, aguacates, palta hass, aguacate hass, palta fuerte | abacate, abacates, avocado | Avocados, raw, all commercial varieties
+r169086 | 荔枝 | lichi, lichis | lichia | Litchis, raw
+r169089 | 龙眼, 桂圆 | longan | longan | Longans, raw
+r169941 | 柿子 | caqui, kaki, caquis | caqui | Persimmons, japanese, raw
+r169134 | 石榴 | granada | romã | Pomegranates, raw
+r173021 d174665 | 无花果 | higo, higos, breva, brevas | figo, figos | Figs, raw
+r168163 | 榅桲 | membrillo | marmelo | Quinces, raw
+r171715 | 杨桃 | carambola | carambola | Carambola, (starfruit), raw
+r174687 | 菠萝蜜, 波罗蜜 | yaca, jaca | jaca | Jackfruit, raw
+r173953 | 番荔枝, 释迦 | chirimoya | cherimólia, atemoia | Cherimoya, raw
+r167761 | 刺果番荔枝 | guanábana | graviola | Soursop, raw
+r167750 | 仙人掌果 | tuna fruta, higo chumbo, tuna roja, higo de tuna | figo-da-índia | Prickly pears, raw
+r167763 | 酸角, 罗望子 | tamarindo | tamarindo | Tamarinds, raw
+r167759 | 人心果 | chicozapote, níspero costeño | sapoti | Sapodilla, raw
+r167760 | 曼密苹果 | mamey, zapote mamey | mamey | Sapote, mamey, raw
+r169908 | 枇杷 | níspero, nísperos | nêspera | Loquats, raw
+r171686 | 针叶樱桃 | acerola | acerola | Acerola, (west indian cherry), raw
+r167790 | 路路果 | lulo, naranjilla | naranjilla | Naranjilla (lulo) pulp, frozen, unsweetened
+r168192 | 榴莲 | durián | durião | Durian, raw or frozen
+r171722 d171723 | 蔓越莓 | arándano rojo, arándanos rojos | cranberry, oxicoco | Cranberries, raw
+d168191 | 椰枣, 蜜枣 | dátil, dátiles | tâmara, tâmaras | Dates, medjool
+d168152 r168151 | 红枣, 大枣, 枣 | jujube, azufaifa | jujuba | Jujube, Chinese, fresh, dried
+r170169 d170170 | 椰子, 椰肉 | coco, pulpa de coco, coco rallado | coco, coco ralado | Nuts, coconut meat, raw
+n170173 | 椰浆, 椰奶 | leche de coco | leite de coco | Nuts, coconut milk, canned (liquid expressed from grated meat and water)
+r172430 o173806 b174260 | 花生, 花生米, 花生仁 | maní, cacahuate, cacahuates, cacahuete, maníes, maní pelado, cacahuates tostados | amendoim, amendoins | Peanuts, all types, raw
+o174261 | 盐焗花生, 油炸花生 | maní salado, cacahuates salados, maní frito | amendoim salgado | Peanuts, all types, oil-roasted, with salt
+n172470 | 花生酱 | mantequilla de maní, manteca de maní, crema de cacahuate, crema de maní | pasta de amendoim, manteiga de amendoim | Peanut butter, smooth style, without salt
+r170567 | 杏仁, 巴旦木, 扁桃仁 | almendra, almendras | amêndoa, amêndoas | Nuts, almonds
+r170187 | 核桃, 核桃仁 | nuez, nueces, nuez de Castilla, nueces peladas, nuez de nogal | noz, nozes | Nuts, walnuts, english
+r170162 o170571 | 腰果 | castañas de cajú, castaña de cajú, anacardos, nuez de la India, marañón, merey | castanha de caju, castanha-de-caju, caju castanha | Nuts, cashew nuts, raw
+r170184 o170185 | 开心果 | pistacho, pistachos, pistaches | pistache | Nuts, pistachio nuts, raw
+r170581 | 榛子 | avellana, avellanas | avelã, avelãs | Nuts, hazelnuts or filberts
+r170182 | 碧根果, 美国山核桃 | nuez pecán, pecanas, pecana, nueces pecan | noz-pecã, noz pecã | Nuts, pecans
+r170178 | 夏威夷果 | macadamia, nuez de macadamia | macadâmia | Nuts, macadamia nuts, raw
+r170569 | 巴西坚果, 鲍鱼果 | castañas de Pará, nuez de Brasil, castaña de Pará | castanha do pará, castanha-do-pará, castanha do brasil | Nuts, brazilnuts, dried, unblanched
+o170190 r170574 | 栗子, 板栗 | castaña, castañas | castanha portuguesa, castanha | Nuts, chestnuts, european, roasted
+r170562 o170563 | 葵花籽, 瓜子, 葵花子 | semillas de girasol, pipas, pepas de girasol, maravilla semillas | semente de girassol, sementes de girassol | Seeds, sunflower seed kernels, dried
+r170556 | 南瓜子, 南瓜籽 | semillas de zapallo, semillas de calabaza, pepitas de calabaza, pepitas | semente de abóbora, sementes de abóbora | Seeds, pumpkin and squash seed kernels, dried
+r170150 | 芝麻, 白芝麻, 黑芝麻 | sésamo, ajonjolí, semillas de sésamo | gergelim | Seeds, sesame seeds, whole, dried
+r170554 | 奇亚籽 | chía, semillas de chía | chia, semente de chia | Seeds, chia seeds, dried
+r169414 | 亚麻籽 | lino, linaza, semillas de lino | linhaça, semente de linhaça | Seeds, flaxseed
+n170189 | 芝麻酱, 麻酱 | tahini, tahina, pasta de sésamo | tahine, pasta de gergelim | Seeds, sesame butter, tahini, from roasted and toasted kernels (most common type)
+b172421 r172420 | 扁豆, 小扁豆, 兵豆 | lentejas, lenteja | lentilha, lentilhas | Lentils, mature seeds, cooked, boiled, without salt
+b173757 r173756 c173800 | 鹰嘴豆 | garbanzos, garbanzo | grão de bico, grão-de-bico | Chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt
+b173735 r173734 | 黑豆, 黑芸豆 | porotos negros, frijoles negros, frijol negro, caraotas negras, caraotas, poroto negro, fríjol negro, fríjoles negros, frejol negro, frejoles negros | feijão preto | Beans, black, mature seeds, cooked, boiled, without salt
+b175200 r175199 | 花腰豆, 斑豆 | frijoles pintos, frijol pinto, frijoles bayos, frijol bayo, porotos manteca pintos, frijoles, frijol, fríjoles, fríjol, frejoles, porotos | feijão carioca, feijão, feijão mulatinho | Beans, pinto, mature seeds, cooked, boiled, without salt
+b175194 r173744 | 红腰豆, 红芸豆, 芸豆 | porotos colorados, porotos rojos, frijoles rojos, frijol rojo, fríjol rojo, fríjoles rojos, alubias rojas | feijão vermelho, feijão roxinho | Beans, kidney, red, mature seeds, cooked, boiled, without salt
+b175203 r175202 | 白芸豆, 白豆, 白腰豆 | porotos blancos, frijoles blancos, alubias, poroto alubia, judías blancas, porotos alubia, frejoles blancos | feijão branco | Beans, white, mature seeds, cooked, boiled, without salt
+b174253 r174252 | 利马豆, 棉豆 | porotos manteca, pallares, pallar, porotos pallares | feijão fava, feijão de lima | Lima beans, large, mature seeds, cooked, boiled, without salt
+b173753 r175205 | 蚕豆 | habas, haba | fava, favas | Broadbeans (fava beans), mature seeds, cooked, boiled, without salt
+b172429 r172428 | 干豌豆, 豌豆瓣 | arvejas secas, arvejas partidas, chícharos secos | ervilha seca, ervilha partida | Peas, split, mature seeds, cooked, boiled, without salt
+b174257 r174256 | 绿豆 | porotos mung, frijol mungo | feijão mungo | Mung beans, mature seeds, cooked, boiled, without salt
+b173728 r173727 | 红豆, 赤小豆, 红小豆 | porotos aduki, porotos adzuki | feijão azuki | Beans, adzuki, mature seeds, cooked, boiled, without salt
+b173759 r173758 | 豇豆, 眉豆, 黑眼豆 | porotos tape, frijol caupí, frijol cabecita negra, frijol castilla, caupí | feijão fradinho, feijão de corda, feijão caupi | Cowpeas, common (blackeyes, crowder, southern), mature seeds, cooked, boiled, without salt
+b174271 r174270 | 黄豆, 大豆 | soja, soya, porotos de soja, porotos de soya, granos de soja | soja, grão de soja | Soybeans, mature cooked, boiled, without salt
+b172424 | 羽扇豆 | tarwi, chocho, altramuz, altramuces | tremoço | Lupins, mature seeds, cooked, boiled, without salt
+n172448 n172449 | 豆腐, 老豆腐, 北豆腐, 卤水豆腐 | tofu, queso de soja, tofu firme | tofu, queijo de soja | Tofu, firm, prepared with calcium sulfate and magnesium chloride (nigari)
+n172449 | 嫩豆腐, 南豆腐, 内酯豆腐, 石膏豆腐 | tofu suave, tofu blando, tofu sedoso | tofu macio | Tofu, soft, prepared with calcium sulfate and magnesium chloride (nigari)
+n172450 | 冻豆腐 | tofu seco | tofu seco | Tofu, dried-frozen (koyadofu)
+f172451 | 油豆腐, 炸豆腐, 豆腐泡 | tofu frito | tofu frito | Tofu, fried
+n172446 | 豆浆, 豆奶 | leche de soja, leche de soya, bebida de soja, bebida de soya | leite de soja, bebida de soja | Soymilk, original and vanilla, unfortified
+r171287 b173424 f173423 b172186 | 鸡蛋, 蛋, 土鸡蛋 | huevo, huevos, huevo de gallina, blanquillos, huevo de campo | ovo, ovos, ovo de galinha | Egg, whole, raw, fresh
+b173424 | 水煮蛋, 煮鸡蛋, 白煮蛋, 茶叶蛋, 溏心蛋 | huevo duro, huevos duros, huevo a la copa, huevo pasado por agua, huevo tibio, huevo sancochado, huevo mollet | ovo cozido, ovos cozidos | Egg, whole, cooked, hard-boiled
+f173423 | 煎蛋, 荷包蛋, 煎鸡蛋, 太阳蛋 | huevo frito, huevos fritos, huevo estrellado, huevos estrellados | ovo frito | Egg, whole, cooked, fried
+f172187 | 炒蛋, 炒鸡蛋, 滑蛋 | huevos revueltos, huevo revuelto, huevos pericos | ovo mexido, ovos mexidos | Egg, whole, cooked, scrambled
+r172183 | 蛋清, 蛋白, 鸡蛋清 | clara de huevo, claras, claras de huevo | clara de ovo, claras de ovo | Egg, white, raw, fresh
+r172184 | 蛋黄 | yema de huevo, yema, yemas | gema de ovo, gema | Egg, yolk, raw, fresh
+r172191 | 鹌鹑蛋 | huevo de codorniz, huevos de codorniz | ovo de codorna, ovos de codorna | Egg, quail, whole, fresh, raw
+r172189 | 鸭蛋 | huevo de pata, huevo de pato | ovo de pata | Egg, duck, whole, fresh, raw
+o171477 b171478 r171077 f171078 | 鸡胸肉, 鸡胸, 水煮鸡胸, 鸡脯肉, 鸡小胸, 鸡里脊 | pechuga de pollo, pechuga, suprema de pollo, suprema, pechuga deshuesada, filete de pechuga, filete de pollo | peito de frango, filé de frango, filé de peito de frango, peito de galinha | Chicken, broilers or fryers, breast, meat only, cooked, roasted
+o172388 r173627 b172389 | 鸡腿肉, 鸡大腿, 去骨鸡腿 | muslo de pollo, muslo, contramuslo, contramuslo de pollo, trutro, entrepierna de pollo, encuentro de pollo, pierna de pollo, pata muslo, muslos de pollo | sobrecoxa, sobrecoxa de frango | Chicken, broilers or fryers, thigh, meat only, cooked, roasted
+o172376 r173614 | 鸡腿, 琵琶腿, 小鸡腿, 鸡小腿 | pata de pollo, jamoncito de pollo, colombinas de pollo, patas de pollo | coxa de frango, coxa | Chicken, broilers or fryers, dark meat, drumstick, meat only, cooked, roasted
+o173630 r172390 | 鸡翅, 鸡翅膀, 鸡中翅, 翅中 | alita de pollo, alitas de pollo, alitas, alas de pollo, alitas asadas | asa de frango, asinha de frango, asinhas de frango | Chicken, broilers or fryers, wing, meat and skin, cooked, roasted
+o171054 b171451 o171450 r171052 | 鸡肉, 烤鸡, 白切鸡, 整鸡 | pollo, pollo a la brasa, pollo al spiedo, pollo rostizado, carne de pollo, pollo entero, pollo deshuesado | frango, frango assado, carne de frango, galinha | Chicken, broilers or fryers, meat only, cooked, roasted
+b171061 r171060 | 鸡肝 | hígado de pollo, higaditos de pollo, ñachi de pollo | fígado de frango, fígado de galinha | Chicken, liver, all classes, cooked, simmered
+b171457 r171456 | 鸡胗, 鸡肫 | mollejas de pollo, contres, contre | moela, moela de frango | Chicken, gizzard, all classes, cooked, simmered
+b171119 | 鸡爪, 凤爪 | patitas de pollo | pé de frango | Chicken, feet, boiled
+b171059 r171458 | 鸡心 | corazón de pollo, corazones de pollo | coração de frango, coração de galinha | Chicken, heart, all classes, cooked, simmered
+o172411 o172409 r172410 | 鸭肉, 鸭子, 烤鸭, 鸭腿 | pato, carne de pato, pato asado | pato, carne de pato, pato assado | Duck, domesticated, meat only, cooked, roasted
+o171496 r171098 | 火鸡胸肉, 火鸡胸, 火鸡 | pechuga de pavo, pavo, carne de pavo | peito de peru, peru | Turkey, whole, breast, meat only, cooked, roasted
+b171799 r174036 b171794 | 牛肉末, 牛肉馅, 牛肉碎, 牛绞肉 | carne picada, carne molida, carne picada vacuna, carne molida de res, carne de res molida, picada común, carne molida vacuna | carne moída, carne bovina moída, patinho moído, acém moído | Beef, ground, 80% lean meat / 20% fat, crumbles, cooked, pan-browned
+o168727 r168726 o170629 b174050 | 牛肉, 牛排, 瘦牛肉, 牛肉片, 牛腱子 | carne de res, carne vacuna, carne, bife, bistec, churrasco, carne de vaca, bistec de res, bife angosto, cuadril, bife de cuadril, sobrebarriga, posta rosada, asiento de picana, lomo liso | carne bovina, bife, carne de boi, alcatra, contra filé, contrafilé, picanha, carne de vaca | Beef, top sirloin, steak, separable lean and fat, trimmed to 1/8" fat, all grades, cooked, broiled
+o169543 r169542 | 牛里脊, 菲力, 菲力牛排 | lomo, lomo de res, lomo vacuno, lomo fino, solomillo, lomito, filete de res, bife de lomo | filé mignon, filé-mignon | Beef, tenderloin, steak, separable lean and fat, trimmed to 1/8" fat, all grades, cooked, broiled
+o168733 r169433 | 牛腩, 牛腹肉, 牛腩排 | vacío, bife de vacío, falda, arrachera, palanca, falda de res | fraldinha, vazio | Beef, flank, steak, separable lean and fat, trimmed to 0" fat, all grades, cooked, broiled
+o171787 | 牛横膈膜 | entraña, entrañas | entranha, fraldão | Beef, plate, inside skirt steak, separable lean and fat, trimmed to 0" fat, all grades, cooked, broiled
+b168665 r168664 | 牛胸肉, 肥牛 | pecho vacuno, pecho de res, tapapecho, punta de pecho | peito bovino | Beef, brisket, whole, separable lean and fat, trimmed to 1/8" fat, all grades, cooked, braised
+b171223 b168613 | 牛肋条, 牛排骨, 牛小排 | asado de tira, asado, tira de asado, costillas de res, costilla de res, costillar vacuno, asado carnicero | costela bovina, costela de boi, costela | Beef, chuck, short ribs, boneless, separable lean and fat, trimmed to 0" fat, choice, cooked, braised
+b168626 f168627 r169451 | 牛肝 | hígado, hígado de res, hígado de vaca, hígado vacuno | fígado bovino, fígado, fígado de boi | Beef, variety meats and by-products, liver, cooked, braised
+b170598 r170196 | 牛舌 | lengua, lengua de vaca, lengua de res | língua bovina, língua de boi | Beef, variety meats and by-products, tongue, cooked, simmered
+b174769 r170599 | 牛肚, 牛百叶, 毛肚 | mondongo, callos, panza de res, guatitas, menudo, librillo | bucho, dobradinha | Beef, variety meats and by-products, tripe, cooked, simmered
+b169448 r168625 | 牛心 | corazón de res, corazón vacuno, corazón de vaca | coração bovino | Beef, variety meats and by-products, heart, cooked, simmered
+d170604 | 牛肉干, 风干牛肉 | cecina, charqui, carne seca, cecina de res | carne seca, charque, carne de sol | Beef, cured, dried
+c170602 | 罐头牛肉, 咸牛肉 | corned beef, carne en conserva, carne enlatada | carne enlatada, carne em conserva | Beef, cured, corned beef, canned
+o168233 r168230 b168231 o168250 | 猪肉, 瘦猪肉, 猪里脊, 里脊, 瘦肉, 猪通脊 | cerdo, carne de cerdo, lomo de cerdo, puerco, chancho, carne de puerco, carne de chancho, carré de cerdo, cerdo magro | carne de porco, porco, lombo de porco, lombo suíno, lombo | Pork, fresh, loin, whole, separable lean only, cooked, roasted
+o167827 r168238 | 猪排, 猪扒 | chuleta de cerdo, chuletas de cerdo, costeleta de cerdo, chuleta de puerco, chuleta de chancho | bisteca de porco, bisteca suína, costeleta de porco | Pork, fresh, loin, center loin (chops), bone-in, separable lean and fat, cooked, broiled
+b167844 r167843 | 猪肩肉, 梅花肉, 梅头肉, 前腿肉 | paleta de cerdo, bondiola, bondiola de cerdo, espaldilla de cerdo, pulpa de cerdo | paleta suína, copa lombo, pernil, pernil suíno | Pork, fresh, shoulder, whole, separable lean and fat, cooked, roasted
+r167812 | 五花肉, 猪五花 | panceta, panceta fresca, panceta cruda, tocino fresco, tocino de cerdo, panceta de cerdo | barriga de porco, panceta suína, pancetta | Pork, fresh, belly, raw
+b167854 o169178 r167853 | 猪排骨, 排骨, 肋排, 猪肋排 | costilla de cerdo, costillas de cerdo, costillitas de cerdo, costillas, ribs, costilla de chancho | costelinha de porco, costelinha, costela de porco, costela suína | Pork, fresh, spareribs, separable lean and fat, cooked, braised
+b167903 r167902 | 猪肉末, 猪肉馅, 肉末, 猪绞肉 | carne de cerdo picada, carne de cerdo molida, cerdo molido, carne molida de cerdo, cerdo picado | carne de porco moída, carne suína moída | Pork, fresh, ground, cooked
+b167863 r167862 | 猪肝 | hígado de cerdo, hígado de puerco | fígado de porco, fígado suíno | Pork, fresh, variety meats and by-products, liver, cooked, braised
+b168290 r167859 | 猪蹄, 猪脚, 猪手 | patitas de cerdo, manitas de cerdo, patas de cerdo, patitas de chancho, pezuña de cerdo | pé de porco, pezinho de porco | Pork, fresh, variety meats and by-products, feet, cooked, simmered
+f167961 | 炸猪皮, 猪皮零食 | chicharrón de cerdo en bolsa, chicharrón, chicharrones | torresmo, pururuca | Snacks, pork skins, plain
+o172480 r172479 o174314 | 羊肉, 羊腿, 羔羊肉, 羊肉片 | cordero, carne de cordero, borrego, pierna de cordero, carne de borrego, carnero | cordeiro, carne de cordeiro, carneiro | Lamb, composite of trimmed retail cuts, separable lean and fat, trimmed to 1/4" fat, choice, cooked
+o172489 | 羊排 | chuletas de cordero, costillitas de cordero | costeleta de cordeiro, carré de cordeiro | Lamb, loin, separable lean and fat, trimmed to 1/4" fat, choice, cooked, broiled
+b174346 o172522 r172521 | 兔肉 | conejo, carne de conejo | coelho, carne de coelho | Game meat, rabbit, domesticated, composite of cuts, cooked, stewed
+o175168 r175167 | 三文鱼, 鲑鱼, 大西洋鲑 | salmón, salmón rosado, filete de salmón | salmão, filé de salmão | Fish, salmon, Atlantic, farmed, cooked, dry heat
+n173687 | 烟熏三文鱼 | salmón ahumado | salmão defumado | Fish, salmon, chinook, smoked
+c171986 c174227 o172006 r175159 | 金枪鱼, 吞拿鱼, 水浸金枪鱼, 金枪鱼罐头 | atún, atún en agua, atún al natural, lomitos de atún, atún en lata | atum, atum em água, atum ao natural, atum em lata | Fish, tuna, light, canned in water, without salt, drained solids
+c174227 | 油浸金枪鱼 | atún en aceite | atum em óleo | Fish, tuna, light, canned in oil, without salt, drained solids
+o171956 r171955 | 鳕鱼, 白肉鱼, 鱼, 鱼肉 | bacalao fresco, abadejo, pescado blanco, pescado, brótola, filete de pescado | bacalhau fresco, peixe, peixe branco | Fish, cod, Atlantic, cooked, dry heat
+d174190 | 咸鳕鱼, 鳕鱼干 | bacalao, bacalao salado | bacalhau, bacalhau salgado | Fish, cod, Atlantic, dried and salted
+o175161 r173713 | 无须鳕, 牙鳕 | merluza, pescadilla, filet de merluza, merluza fresca, pescada | merluza, pescada, filé de merluza | Fish, whiting, mixed species, cooked, dry heat
+o175177 r175176 | 罗非鱼 | tilapia, mojarra | tilápia, filé de tilápia | Fish, tilapia, cooked, dry heat
+o175166 r175165 | 鲶鱼, 巴沙鱼, 龙利鱼 | bagre, basa, surubí, panga | bagre, surubim, panga | Fish, catfish, channel, farmed, cooked, dry heat
+o173694 r175142 | 鲈鱼, 海鲈鱼 | corvina, lubina, róbalo | robalo, corvina | Fish, sea bass, mixed species, cooked, dry heat
+o173699 r173698 | 鲷鱼, 红鲷 | pargo, huachinango, chillo | pargo, vermelho | Fish, snapper, mixed species, cooked, dry heat
+o173718 r173717 | 鳟鱼, 虹鳟 | trucha, trucha arcoíris | truta | Fish, trout, rainbow, farmed, cooked, dry heat
+o174197 r174196 | 比目鱼, 鲽鱼 | lenguado | linguado | Fish, flatfish (flounder and sole species), cooked, dry heat
+o174185 r171952 | 鲤鱼, 草鱼 | carpa | carpa | Fish, carp, cooked, dry heat
+o171994 r173672 | 鲭鱼, 青花鱼, 鲅鱼 | caballa, jurel, macarela, bonito | cavala, cavalinha | Fish, mackerel, Pacific and jack, mixed species, cooked, dry heat
+c175139 | 沙丁鱼 | sardina, sardinas, sardinas en aceite, sardinas en lata | sardinha, sardinhas, sardinha em lata | Fish, sardine, Atlantic, canned in oil, drained solids with bone
+r174182 c174183 | 凤尾鱼, 鳀鱼 | anchoa, anchoas, anchoveta, boquerón | anchova, manjuba | Fish, anchovy, european, raw
+o174194 r174193 | 鳗鱼, 鳝鱼 | anguila | enguia | Fish, eel, mixed species, cooked, dry heat
+b175180 r175179 f171970 | 虾, 虾仁, 大虾, 基围虾, 明虾, 鲜虾 | camarón, camarones, gambas, langostinos, langostino, gamba | camarão, camarões | Crustaceans, shrimp, cooked
+b174205 r174204 | 螃蟹, 蟹肉, 蟹 | cangrejo, jaiba, carne de cangrejo | caranguejo, siri | Crustaceans, crab, blue, cooked, moist heat
+n174203 | 蟹棒, 蟹柳 | kanikama, surimi, palitos de cangrejo | kani, kani kama | Crustaceans, crab, alaska king, imitation, made from surimi
+b174209 | 龙虾 | langosta | lagosta | Crustaceans, lobster, northern, cooked, moist heat
+f171982 r174223 | 鱿鱼 | calamar, calamares, rabas, chipirones | lula, anéis de lula | Mollusks, squid, mixed species, cooked, fried
+b174249 r174218 | 章鱼, 八爪鱼 | pulpo | polvo | Mollusks, octopus, common, cooked, moist heat
+b174217 r174216 | 青口贝, 贻贝, 淡菜 | mejillones, mejillón, choritos, choros, cholgas | mexilhão, mexilhões, marisco | Mollusks, mussel, blue, cooked, moist heat
+b171975 r174214 | 蛤蜊, 花甲, 蚬子 | almejas, almeja, machas, conchas negras | vôngole, amêijoa | Mollusks, clam, mixed species, cooked, moist heat
+b167742 r174220 | 扇贝, 带子 | vieiras, ostiones, conchas de abanico, callo de hacha | vieira, vieiras | Mollusks, scallop, (bay and sea), cooked, steamed
+b171980 r171978 | 生蚝, 牡蛎 | ostras, ostra, ostiones frescos | ostra, ostras | Mollusks, oyster, eastern, wild, cooked, moist heat
+n171265 | 牛奶, 全脂牛奶, 纯牛奶, 鲜牛奶, 全脂奶, 鲜奶 | leche, leche entera, leche fresca, leche de vaca, leche fluida | leite, leite integral, leite de vaca | Milk, whole, 3.25% milkfat, with added vitamin D
+n171269 | 脱脂牛奶, 脱脂奶 | leche descremada, leche sin grasa, leche desnatada, leche light, leche deslactosada descremada | leite desnatado | Milk, nonfat, fluid, with added vitamin A and vitamin D (fat free or skim)
+n171267 n170872 | 低脂牛奶, 低脂奶, 半脱脂牛奶 | leche semidescremada, leche parcialmente descremada, leche semidesnatada, leche baja en grasa, leche semi | leite semidesnatado | Milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin D
+d170876 | 奶粉, 全脂奶粉 | leche en polvo, leche entera en polvo | leite em pó, leite em pó integral | Milk, dry, whole, with added vitamin D
+d170877 | 脱脂奶粉 | leche en polvo descremada, leche descremada en polvo | leite em pó desnatado | Milk, dry, nonfat, regular, without added vitamin A and vitamin D
+n171275 | 炼乳, 炼奶 | leche condensada, lechera | leite condensado | Milk, canned, condensed, sweetened
+n171276 | 淡奶, 花奶 | leche evaporada | leite evaporado | Milk, canned, evaporated, with added vitamin D and without added vitamin A
+n170879 | 巧克力牛奶, 可可牛奶 | leche chocolatada, leche con chocolate, chocolatada | achocolatado, leite com chocolate | Milk, chocolate, fluid, commercial, whole, with added vitamin A and vitamin D
+n171278 | 羊奶 | leche de cabra | leite de cabra | Milk, goat, fluid, with added vitamin D
+n171284 n170886 | 酸奶, 原味酸奶, 无糖酸奶, 全脂酸奶 | yogur, yogur natural, yogurt, yogurt natural, yogur entero, yoghurt, yogur sin azúcar | iogurte, iogurte natural, iogurte integral | Yogurt, plain, whole milk
+n170886 n170887 | 低脂酸奶, 脱脂酸奶 | yogur descremado, yogur desnatado, yogurt descremado, yogur light | iogurte desnatado, iogurte light | Yogurt, plain, low fat
+n171304 n170894 | 希腊酸奶 | yogur griego, yogurt griego | iogurte grego | Yogurt, Greek, plain, whole milk
+n171285 n169898 | 果味酸奶, 水果酸奶 | yogur frutado, yogur con fruta, yogurt de frutas, yogur de frutilla, yogurt de fresa | iogurte de frutas, iogurte de morango | Yogurt, fruit, low fat, 10 grams protein per 8 ounce
+n170899 | 奶酪, 芝士, 切达奶酪, 硬奶酪 | queso, queso cheddar, cheddar, queso duro, queso colonia, queso mantecoso, queso chanco, queso dambo, queso amarillo, queso tybo | queijo, queijo prato, queijo cheddar | Cheese, cheddar, sharp, sliced
+n170845 n171244 | 马苏里拉, 马苏里拉奶酪, 马苏里拉芝士 | mozzarella, muzzarella, queso mozzarella, queso muzzarella, queso oaxaca, quesillo | mussarela, muçarela, queijo mussarela, queijo muçarela | Cheese, mozzarella, whole milk
+n171247 n170848 | 帕玛森, 帕尔马干酪, 帕玛森奶酪 | queso parmesano, parmesano, queso rallado, queso reggianito, reggianito | queijo parmesão, parmesão, queijo ralado | Cheese, parmesan, grated
+n173418 | 奶油奶酪, 奶油芝士 | queso crema, queso philadelphia, queso crema entero | cream cheese, requeijão, requeijão cremoso | Cheese, cream
+n170851 n171248 | 里科塔, 乳清奶酪 | ricota, ricotta, requesón | ricota | Cheese, ricotta, whole milk
+n172179 n172182 | 茅屋奶酪, 农家干酪 | queso cottage, cottage | queijo cottage, cottage | Cheese, cottage, creamed, large or small curd
+n173420 | 菲达奶酪 | queso feta, feta | queijo feta | Cheese, feta
+n170850 | 波萝伏洛奶酪 | provolone, queso provolone, provoleta | provolone, queijo provolone | Cheese, provolone
+n171251 | 瑞士奶酪, 埃曼塔尔 | queso suizo, queso gruyere, queso emmental | queijo suíço | Cheese, swiss
+n172175 | 蓝纹奶酪 | queso azul, roquefort, queso roquefort | gorgonzola, queijo gorgonzola | Cheese, blue
+n173435 | 山羊奶酪 | queso de cabra | queijo de cabra | Cheese, goat, soft type
+n172224 n172223 | 白奶酪, 鲜奶酪 | queso blanco, queso fresco, queso panela, queso campesino, queso magro, queso costeño, cuajada, queso llanero, queso minas | queijo branco, queijo minas, queijo fresco, queijo minas frescal, queijo coalho | Cheese, white, queso blanco
+n170853 | 芝士片, 加工奶酪, 奶酪片 | queso americano, queso amarillo en fetas, queso en fetas, queso sándwich, queso procesado, queso laminado | queijo processado, queijo fatiado | Cheese, pasteurized process, American, fortified with vitamin D
+n170859 n170857 | 奶油, 淡奶油, 鲜奶油, 稀奶油 | crema, crema de leche, nata, crema doble | creme de leite, nata, creme de leite fresco | Cream, fluid, heavy whipping
+n171257 | 酸奶油 | crema agria, crema ácida | creme azedo | Cream, sour, cultured
+n167575 | 冰淇淋, 雪糕, 香草冰淇淋 | helado, helado de crema, helado de vainilla, nieve de vainilla | sorvete, sorvete de creme | Ice creams, vanilla
+n173430 n173410 | 黄油, 牛油, 无盐黄油 | manteca, mantequilla, manteca sin sal, mantequilla sin sal | manteiga, manteiga sem sal | Butter, without salt
+n173585 | 人造黄油, 植物黄油 | margarina | margarina | Margarine, regular, 80% fat, composite, stick, without salt
+n171401 | 猪油 | manteca, manteca de cerdo, grasa de cerdo, manteca de chancho | banha, banha de porco | Lard
+n171413 | 橄榄油 | aceite de oliva, aceite de oliva extra virgen | azeite, azeite de oliva, azeite extra virgem | Oil, olive, salad or cooking
+n171025 n171411 | 食用油, 葵花籽油, 植物油, 油, 色拉油 | aceite, aceite de girasol, aceite vegetal, aceite de maravilla, aceite de cocina | óleo, óleo vegetal, óleo de girassol | Oil, sunflower, linoleic, (approx. 65%)
+n171411 | 大豆油, 豆油 | aceite de soja, aceite de soya | óleo de soja | Oil, soybean, salad or cooking
+n171029 | 玉米油 | aceite de maíz | óleo de milho | Oil, corn, industrial and retail, all purpose salad or cooking
+n172336 | 菜籽油, 菜油 | aceite de canola | óleo de canola | Oil, canola
+n171410 | 花生油 | aceite de maní, aceite de cacahuate | óleo de amendoim | Oil, peanut, salad or cooking
+n171016 | 芝麻油, 香油, 麻油 | aceite de sésamo, aceite de ajonjolí | óleo de gergelim | Oil, sesame, salad or cooking
+n171412 | 椰子油 | aceite de coco | óleo de coco | Oil, coconut
+n171015 | 棕榈油 | aceite de palma | azeite de dendê, dendê, óleo de palma | Oil, palm
+n171009 | 蛋黄酱, 沙拉酱, 美乃滋 | mayonesa | maionese | Salad dressing, mayonnaise, regular
+n168556 | 番茄酱, 番茄沙司 | kétchup, ketchup, salsa cátsup, catsup | ketchup, catchup | Catsup
+n172234 | 芥末酱, 黄芥末 | mostaza | mostarda | Mustard, prepared, yellow
+n174277 | 酱油, 生抽, 老抽 | salsa de soja, salsa de soya, sillao | molho de soja, shoyu, molho shoyu | Soy sauce made from soy and wheat (shoyu)
+n174529 | 蚝油 | salsa de ostras | molho de ostra | Sauce, oyster, ready-to-serve
+n174531 | 鱼露 | salsa de pescado | molho de peixe | Sauce, fish, ready-to-serve
+n172886 | 海鲜酱, 甜面酱 | salsa hoisin | molho hoisin | Sauce, hoisin, ready-to-serve
+n172442 | 味噌, 大酱, 黄豆酱 | miso | missô | Miso
+n172237 n173469 | 醋, 白醋, 米醋 | vinagre, vinagre blanco, vinagre de alcohol | vinagre, vinagre branco | Vinegar, distilled
+n172241 | 香醋, 意大利黑醋, 黑醋 | vinagre balsámico, aceto balsámico | vinagre balsâmico | Vinegar, balsamic
+n173468 | 食盐, 盐, 食用盐 | sal, sal fina, sal de mesa, sal de cocina | sal, sal refinado | Salt, table
+n170459 n170460 | 番茄膏, 番茄泥 | extracto de tomate, pasta de tomate, concentrado de tomate | extrato de tomate, massa de tomate | Tomato products, canned, paste, without salt added (Includes foods for USDA's Food Distribution Program)
+n170054 n170460 | 番茄汁酱, 番茄糊 | salsa de tomate, puré de tomate, pomarola, tuco, pulpa de tomate | molho de tomate, polpa de tomate | Tomato products, canned, sauce
+n169655 | 糖, 白糖, 砂糖, 白砂糖 | azúcar, azúcar blanca, azúcar blanco | açúcar, açúcar refinado, açúcar cristal | Sugars, granulated
+n168833 | 红糖, 黄糖 | azúcar rubia, azúcar morena, azúcar negra, azúcar moreno, panela, piloncillo, chancaca, papelón | açúcar mascavo, rapadura, açúcar demerara | Sugars, brown
+n169640 | 蜂蜜 | miel, miel de abeja, miel de abejas | mel, mel de abelha | Honey
+n169661 | 枫糖浆 | jarabe de arce, miel de maple | xarope de bordo | Syrups, maple
+n169641 | 果酱, 草莓酱 | mermelada, mermelada de frutilla, mermelada de durazno, mermelada de fresa | geleia, geléia, geleia de morango | Jams and preserves
+n173461 | 牛奶焦糖酱, 焦糖牛奶酱 | dulce de leche, arequipe, manjar, manjar blanco, cajeta | doce de leite | Dulce de Leche
+n169634 n170273 | 黑巧克力 | chocolate amargo, chocolate negro, chocolate oscuro | chocolate amargo, chocolate meio amargo | Candies, dark chocolate coated coffee beans
+n167587 | 巧克力, 牛奶巧克力 | chocolate, chocolate con leche | chocolate, chocolate ao leite | Candies, milk chocolate
+d169593 | 可可粉 | cacao en polvo, cacao amargo, cocoa | cacau em pó, cacau | Cocoa, dry powder, unsweetened
+n169608 n167574 | 布丁 | postre de vainilla, natilla | pudim de baunilha | Puddings, vanilla, ready-to-eat
+n167574 | 焦糖布丁 | flan, flan casero, crème caramel | pudim, pudim de leite | Desserts, flan, caramel custard, prepared-from-recipe
+n172711 | 芝士蛋糕, 奶酪蛋糕, 起司蛋糕 | cheesecake, tarta de queso, torta de queso, pay de queso | cheesecake, torta de queijo | Cake, cheesecake, commercially prepared
+n172706 | 海绵蛋糕, 蛋糕 | bizcochuelo, queque | bolo, pão de ló, bolo simples | Cake, sponge, commercially prepared
+n173864 n173863 | 火腿, 火腿片, 熟火腿 | jamón, jamón cocido, jamón de pierna, jamón de York, jamón sándwich | presunto, presunto cozido | Ham, sliced, regular (approximately 11% fat)
+n174586 r171631 | 香肠, 烤肠, 猪肉肠 | chorizo, chorizo parrillero, chorizo criollo, chorizo de cerdo, longaniza | linguiça, linguiça toscana, linguiça calabresa, linguiça de porco | Sausage, Italian, pork, mild, cooked, pan-fried
+r173859 n174586 | 西班牙香肠, 腊肠 | chorizo, chorizo español, chorizo colorado, chorizo seco | chouriço, paio | Sausage, pork, chorizo, link or ground, raw
+n173862 n172968 | 热狗肠, 法兰克福香肠, 热狗 | salchicha, salchichas, frankfurter, pancho salchicha, vienesa, salchicha de viena, vienesas | salsicha, salsichas | Frankfurter, beef, unheated
+n171618 | 血肠, 猪血肠 | morcilla, moronga, prieta, rellena, moronga rellena | chouriço de sangue, morcela | Blood sausage
+n172935 d172938 | 萨拉米, 意大利香肠 | salame, salami, salame milán, salchichón | salame | Salami, cooked, beef
+n174573 | 摩泰台拉香肠 | mortadela | mortadela | Mortadella, beef, pork
+c167914 r168277 | 培根, 烟熏培根 | panceta, tocino, panceta ahumada, tocineta, bacon | bacon, toucinho defumado | Pork, cured, bacon, cooked, baked
+n172930 | 肝酱, 鹅肝酱 | paté, paté de hígado | patê, patê de fígado | Pate, liver, not specified, canned
+n171890 | 咖啡, 黑咖啡, 美式咖啡 | café, café negro, café solo, café americano, tinto campesino, café de filtro | café, café preto, café coado | Beverages, coffee, brewed, prepared with tap water
+n171891 | 浓缩咖啡, 意式浓缩 | espresso, café expreso, expreso | café expresso, expresso | Beverages, coffee, brewed, espresso, restaurant-prepared
+n173227 n171917 | 茶, 红茶, 绿茶 | té, té negro, té verde | chá, chá preto, chá verde | Beverages, tea, black, brewed, prepared with tap water
+n173232 | 花草茶, 马黛茶 | té de hierbas, mate, mate cocido, infusión, tereré, agua de hierbas | chá de ervas, chimarrão, mate | Beverages, tea, herb, other than chamomile, brewed
+n174852 n174851 | 可乐, 可口可乐, 汽水 | coca cola, refresco de cola, gaseosa cola, bebida cola, gaseosa, refresco, coca-cola | refrigerante, refrigerante de cola, coca cola, coca-cola | Beverages, carbonated, cola, regular
+n175099 | 零度可乐, 无糖可乐, 健怡可乐 | coca cola zero, coca zero, coca light, refresco light | coca zero, coca cola zero, refrigerante zero | Beverages, carbonated, low calorie, cola or pepper-type, with aspartame, contains caffeine
+n168746 | 啤酒 | cerveza, cerveza rubia, chela | cerveja, chope | Alcoholic beverage, beer, regular, all
+n173190 | 红酒, 红葡萄酒, 葡萄酒 | vino tinto, vino, vino tannat, vino malbec | vinho tinto, vinho | Alcoholic beverage, wine, table, red
+n174837 | 白葡萄酒 | vino blanco | vinho branco | Alcoholic beverage, wine, table, white
+n174815 | 烈酒, 威士忌, 伏特加, 朗姆酒 | whisky, ron, vodka, ginebra, pisco, tequila, aguardiente, caña | cachaça, uísque, vodca, rum, pinga | Alcoholic beverage, distilled, all (gin, rum, vodka, whiskey) 80 proof
+n169098 | 橙汁, 鲜橙汁 | jugo de naranja, zumo de naranja, jugo de naranja natural, jugo de naranja exprimido | suco de laranja, suco de laranja natural | Orange juice, raw (Includes foods for USDA's Food Distribution Program)
+n173933 | 苹果汁 | jugo de manzana | suco de maçã | Apple juice, canned or bottled, unsweetened, without added ascorbic acid
+n173042 | 葡萄汁 | jugo de uva | suco de uva, suco de uva integral | Grape juice, canned or bottled, unsweetened, without added ascorbic acid
+n169947 | 菠萝汁 | jugo de piña, jugo de ananá | suco de abacaxi | Pineapple juice, canned or bottled, unsweetened, without added ascorbic acid
+n170174 | 椰子水, 椰青 | agua de coco | água de coco | Nuts, coconut water (liquid from coconuts)
+n173647 | 水, 白开水, 饮用水, 矿泉水 | agua, agua potable, agua mineral, agua sin gas, agua de la canilla | água, água mineral | Beverages, water, tap, drinking
+r169995 b170405 | 茼蒿, 蓬蒿 | crisantemo comestible | crisântemo comestível | Chrysanthemum, garland, raw
+b169392 r169404 | 芥蓝, 芥兰 | brócoli chino, kai lan | brócolis chinês | Broccoli, chinese, cooked
+r169256 b169257 | 芥菜, 雪里蕻 | mostaza verde, hojas de mostaza | mostarda folha, folha de mostarda | Mustard greens, raw
+r168385 b169202 | 苋菜, 红苋菜 | quelites, hojas de amaranto, bledo | caruru | Amaranth leaves, raw
+b170683 d170682 | 苋菜籽 | amaranto, kiwicha | amaranto | Amaranth grain, cooked
+r169303 b169304 | 红薯叶, 地瓜叶 | hojas de boniato, hojas de camote | folha de batata doce | Sweet potato leaves, raw
+r168462 b168463 | 小菠菜 | espinaca baby | espinafre baby | Spinach, raw
+r168424 b168425 | 苤蓝, 球茎甘蓝 | colinabo, colirrábano | couve-rábano | Kohlrabi, raw
+r170417 b170009 | 欧防风 | chirivía | pastinaca | Parsnips, raw
+r169385 | 茴香头, 球茎茴香 | hinojo, bulbo de hinojo | erva-doce, funcho | Fennel, bulb, raw
+r168412 | 苦苣, 苦菊 | escarola, endivia crespa, achicoria | escarola, chicória | Endive, raw
+r168564 | 菊苣, 红菊苣 | radicheta, radicchio | radicchio | Radicchio, raw
+b169971 r170383 | 抱子甘蓝, 孢子甘蓝 | repollitos de Bruselas, coles de Bruselas, repollito de bruselas | couve de bruxelas | Brussels sprouts, cooked, boiled, drained, without salt
+r170066 c170067 | 荸荠, 马蹄 | castañas de agua | castanha d'água | Waterchestnuts, chinese, (matai), raw
+r169974 b170384 | 牛蒡 | bardana | bardana, gobo | Burdock root, raw
+r169203 b169204 | 慈姑 | sagitaria | sagitária | Arrowhead, raw
+c169279 | 德国酸菜, 酸白菜 | chucrut, chucrute | chucrute | Sauerkraut, canned, solids and liquids
+n170392 | 泡菜, 韩国泡菜, 辣白菜 | kimchi | kimchi | Cabbage, kimchi
+c168558 c169379 | 酸黄瓜, 腌黄瓜 | pepinillos, pepino en vinagre, pepinos agridulces, pepinillo | picles, pepino em conserva | Pickles, cucumber, dill or kosher dill
+c172238 | 刺山柑 | alcaparras | alcaparra, alcaparras | Capers, canned
+r168566 | 粘果酸浆, 墨西哥绿番茄 | tomatillo, tomate verde, tomate de cáscara, tomatillos, miltomate | tomatillo | Tomatillos, raw
+r170456 | 青番茄 | tomate verde inmaduro | tomate verde | Tomatoes, green, raw
+r170427 | 尖椒, 菜椒 | ají verde, ají cristal, chile dulce, ají dulce | pimenta cambuci, pimenta de cheiro | Peppers, sweet, green, raw
+r168578 | 黄尖椒 | chile güero, chile húngaro | pimenta amarela | Peppers, hungarian, raw
+r169395 | 青辣椒, 小青椒 | chile serrano, ají limo | pimenta dedo de moça | Peppers, serrano, raw
+d169396 | 干辣椒 | chile ancho, chile seco, ají panca, chile guajillo | pimenta seca | Peppers, ancho, dried
+r169270 b169271 | 南瓜花 | flor de calabaza, flores de calabaza, flor de zapallo | flor de abóbora | Pumpkin flowers, raw
+r169398 | 土荆芥 | epazote, paico | erva de santa maria | Epazote, raw
+r173474 | 薄荷 | menta, hierbabuena | hortelã | Peppermint, fresh
+r172233 | 莳萝 | eneldo | endro, dill | Dill weed, fresh
+r168573 | 香茅 | hierba limón, limoncillo | capim-limão, capim santo | Lemon grass (citronella), raw
+r167758 | 大黄茎 | ruibarbo | ruibarbo | Rhubarb, raw
+r168154 | 金橘, 金桔 | quinoto, quinotos, naranja china | kinkan | Kumquats, raw
+r168177 | 雪梨, 贡梨, 皇冠梨 | pera asiática, pera nashi | pera asiática, pera japonesa | Pears, asian, raw
+r168176 | 费约果 | guayabo del país, feijoa, guayabos del país | feijoa, goiaba serrana | Feijoa, raw
+r169129 | 红果仔 | pitanga | pitanga | Pitanga, (surinam-cherry), raw
+r171714 | 面包果 | fruta de pan, fruta pan | fruta-pão | Breadfruit, raw
+r169090 | 山竹 | mangostán | mangostão | Mangosteen, canned, syrup pack
+r168167 | 红毛丹 | rambután | rambutão | Rambutan, canned, syrup pack
+r169913 | 桑葚 | mora de árbol | amora branca | Mulberries, raw
+r173030 | 醋栗 | grosella espinosa, uva espina | groselha espinhosa | Gooseberries, raw
+r173043 | 菇娘, 灯笼果, 姑娘果 | uchuva, aguaymanto, uvilla, physalis | physalis, fisális | Groundcherries, (cape-gooseberries or poha), raw
+d173032 | 枸杞, 枸杞子 | bayas de goji, goji | goji berry | Goji berries, dried
+r171721 | 海棠果 | manzana silvestre | maçã silvestre | Crabapples, raw
+d171691 | 苹果干 | orejones de manzana, manzana deshidratada | maçã seca | Apples, dried, sulfured, uncooked
+d169934 | 桃干, 桃脯 | orejones de durazno, orejones, huesillos, descarozado de durazno | pêssego seco | Peaches, dried, sulfured, uncooked
+d173945 | 香蕉干 | pasas de banana, banana deshidratada | banana passa, banana desidratada | Bananas, dehydrated, or banana powder
+c174668 | 什锦水果罐头, 水果罐头 | ensalada de frutas en lata, cóctel de frutas, macedonia de frutas | coquetel de frutas, salada de frutas em lata | Fruit cocktail, (peach and pineapple and pear and grape and cherry), canned, juice pack, solids and liquids
+c167767 | 菠萝罐头 | ananá en lata, piña en almíbar, piña en lata | abacaxi em calda | Pineapple, canned, juice pack, drained
+n171695 | 苹果泥 | puré de manzana, compota de manzana | purê de maçã | Applesauce, canned, unsweetened, without added ascorbic acid (Includes foods for USDA's Food Distribution Program)
+r171707 | 大果牛油果 | palta reina, aguacate papelillo, palta lisa | abacate manteiga | Avocados, raw, Florida
+r168211 | 黄金猕猴桃, 金果 | kiwi amarillo, kiwi gold | kiwi gold, kiwi amarelo | Kiwifruit, ZESPRI SunGold, raw
+n167856 | 猪大肠, 肥肠, 猪肠 | tripa de cerdo, tripas de cerdo, chinchulines de cerdo | tripa de porco | Pork, fresh, variety meats and by-products, chitterlings, cooked, simmered
+b167860 r168270 | 猪腰, 猪腰子, 腰花 | riñón de cerdo | rim de porco | Pork, fresh, variety meats and by-products, kidneys, cooked, braised
+b168268 r168267 | 猪心 | corazón de cerdo | coração de porco | Pork, fresh, variety meats and by-products, heart, cooked, braised
+b168276 | 猪舌, 口条 | lengua de cerdo | língua de porco | Pork, fresh, variety meats and by-products, tongue, cooked, braised
+b167858 | 猪耳朵, 猪耳 | orejas de cerdo, oreja de cerdo | orelha de porco | Pork, fresh, variety meats and by-products, ears, frozen, cooked, simmered
+b168323 | 猪肚 | estómago de cerdo, cuajo de cerdo | bucho de porco | Pork, fresh, variety meats and by-products, stomach, cooked, simmered
+b169450 r169449 | 牛腰 | riñón, riñones, riñón de vaca | rim bovino | Beef, variety meats and by-products, kidneys, cooked, simmered
+b170195 r170194 | 牛胸腺 | mollejas, molleja, mollejas de vaca, mollejas de ternera | molleja bovina, timo bovino | Beef, variety meats and by-products, thymus, cooked, braised
+o169442 r169441 | 牛腱, 牛腱子, 牛腱肉, 牛小腿 | osobuco, ossobuco, garrón, chambarete, osobuco vacuno, lagarto, jarrete | ossobuco, músculo bovino, músculo | Beef, shank crosscuts, separable lean only, trimmed to 1/4" fat, choice, cooked, simmered
+o169531 r169529 | 牛臀肉, 牛后腿肉, 和尚头 | nalga, bola de lomo, peceto, milanesa cruda de nalga, cuadrada, posta, posta negra, muchacho, bistec de bola, pulpa de res, pollo ganso, tapa de nalga | coxão mole, coxão duro, patinho, lagarto, maminha | Beef, round, top round steak, separable lean and fat, trimmed to 1/8" fat, all grades, cooked, broiled
+o169539 r169538 | 西冷, 西冷牛排, 沙朗牛排 | bife de chorizo, bife ancho sin hueso, entrecot, lomo vetado, new york, churrasco largo | contra-filé, bife de chorizo | Beef, loin, top loin, separable lean and fat, trimmed to 1/8" fat, all grades, cooked, grilled
+o173392 r172156 | 肋眼, 肋眼牛排, 眼肉 | ojo de bife, bife ancho, rib eye, ribeye | ancho, bife ancho | Beef, rib eye steak, boneless, lip-on, separable lean and fat, trimmed to 1/8" fat, all grades, cooked, grilled
+o173351 o169464 | T骨牛排, 丁骨牛排 | bife de costilla, t-bone, chuletón, bife con lomo, entrecot con hueso | t-bone, bisteca bovina | Beef, short loin, t-bone steak, separable lean and fat, trimmed to 1/8" fat, all grades, cooked, grilled
+b169494 r169493 | 牛肩肉, 炖牛肉, 牛肉块 | aguja, paleta vacuna, carne para guiso, carne para estofado, carne guisada, roast beef, huachalomo, sobrecostilla, pulpa de paleta, morrillo | acém, paleta bovina, carne de panela, carne para panela | Beef, chuck, blade roast, separable lean and fat, trimmed to 1/8" fat, all grades, cooked, braised
+o169558 r168734 | 牛臀尖 | colita de cuadril, punta de anca, punta de cuadril | maminha de alcatra | Beef, bottom sirloin, tri-tip roast, separable lean and fat, trimmed to 0" fat, all grades, cooked, roasted
+d167536 | 五香牛肉干, 牛肉条 | beef jerky, carne seca en tiras | beef jerky | Snacks, beef jerky, chopped and formed
+o173821 r175268 | 小牛肉 | ternera, carne de ternera, ternera joven | vitela, carne de vitela | Veal, leg (top round), separable lean and fat, cooked, roasted
+o172414 r172413 | 鹅肉, 烧鹅 | ganso, carne de ganso | ganso | Goose, domesticated, meat only, cooked, roasted
+o169902 r172418 | 鹌鹑 | codorniz, codornices | codorna | Quail, cooked, total edible
+r168148 | 牛蛙, 田鸡 | ancas de rana | rã | Frog legs, raw
+o175304 r175303 | 山羊肉 | cabrito, chivo, carne de cabrito, carne de cabra | cabrito, bode, carne de bode | Game meat, goat, cooked, roasted
+n175085 r173855 | 鹿肉 | venado, ciervo | veado | Game meat, deer, cooked, roasted
+n172941 n168092 | 火鸡片, 火鸡火腿 | jamón de pavo, pechuga de pavo en fetas, fiambre de pavo, pavita, blanquet de pavo | peito de peru fatiado, blanquet de peru | Turkey breast, sliced, prepackaged
+n172013 | 博洛尼亚香肠, 午餐肉肠 | bologna, salchichonería, jamonada, jamonada de cerdo | apresuntado | Bologna, beef and pork
+c174571 | 午餐肉 | carne de cerdo en lata, spam, viandada | carne suína enlatada, fiambrada | Luncheon meat, pork, canned
+o174198 r171964 | 黑线鳕 | eglefino | hadoque | Fish, haddock, cooked, dry heat
+o174201 r174200 | 大比目鱼 | fletán, halibut | halibute | Fish, halibut, Atlantic and Pacific, cooked, dry heat
+o173704 r173703 | 剑鱼 | pez espada, albacora | peixe-espada, espadarte | Fish, swordfish, cooked, dry heat
+o175124 r175123 | 鲻鱼 | lisa | tainha | Fish, mullet, striped, cooked, dry heat
+o171963 r171962 | 石斑鱼 | mero, cherna, cabrilla | garoupa | Fish, grouper, mixed species, cooked, dry heat
+f171957 f174187 | 炸鱼, 炸鱼块, 裹粉炸鱼 | pescado frito, merluza frita, merluza a la romana, filete de pescado empanado, milanesa de pescado, pescada frita | peixe frito, peixe empanado, filé de peixe empanado | Fish, croaker, Atlantic, cooked, breaded and fried
+r175132 n174188 | 鱼子, 鱼籽 | huevas, huevas de pescado, caviar | ova de peixe, caviar | Fish, roe, mixed species, raw
+b174207 r174206 | 小龙虾 | cangrejo de río, camarón de río, acamaya | lagostim | Crustaceans, crayfish, mixed species, wild, cooked, moist heat
+b172010 r174215 | 墨鱼, 乌贼 | sepia, choco, jibia | sépia, choco | Mollusks, cuttlefish, mixed species, cooked, moist heat
+r174212 f174213 | 鲍鱼 | abulón, loco, locos, abalón | abalone | Mollusks, abalone, mixed species, raw
+r167744 | 田螺, 蜗牛 | caracoles, caracol | escargot, caramujo | Mollusks, snail, raw
+n174272 | 天贝 | tempeh | tempeh | Tempeh
+n172443 | 纳豆 | natto | natto | Natto
+d168147 | 谷朊粉, 面筋粉 | gluten de trigo, gluten puro | glúten de trigo | Vital wheat gluten
+n174289 | 鹰嘴豆泥 | hummus, humus | homus | Hummus, commercial
+n172455 | 炸鹰嘴豆丸子 | falafel | falafel | Falafel, home-prepared
+c172438 | 豆泥 | frijoles refritos, refritos | feijão refrito | Refried beans, canned, traditional style
+c175182 | 焗豆, 茄汁焗豆 | porotos en salsa de tomate, frijoles en salsa de tomate, alubias en tomate | feijão enlatado | Beans, baked, canned, plain or vegetarian
+c169701 | 去皮玉米粒 | mote, maíz pelado, maíz para pozole, mote de maíz, mazamorra | canjica, milho branco, milho para canjica | Hominy, canned, white
+d169694 | 玉米面团粉 | masa harina, harina de maíz nixtamalizado, harina pan, harina para arepas, harina para tortillas | farinha de milho nixtamalizada, farinha para arepa | Corn flour, masa, enriched, white
+d169714 | 粘米粉, 大米粉 | harina de arroz | farinha de arroz | Rice flour, white, unenriched
+d174288 | 鹰嘴豆粉 | harina de garbanzo, harina de fainá | farinha de grão de bico | Chickpea flour (besan)
+d168446 | 土豆粉, 马铃薯粉 | harina de papa, fécula de papa, chuño | fécula de batata | Potato flour
+d169741 | 燕麦粉 | harina de avena | farinha de aveia | Oat flour, partially debranned
+d169722 | 麦麸, 小麦麸 | salvado de trigo, afrecho, salvado, afrechillo | farelo de trigo | Wheat bran, crude
+d168872 | 燕麦麸 | salvado de avena | farelo de aveia | Oat bran, raw
+d168892 | 小麦胚芽 | germen de trigo | gérmen de trigo | Wheat germ, crude
+n174648 | 玉米片, 早餐玉米片 | copos de maíz, cereal de maíz, hojuelas de maíz, zucaritas sin azúcar | flocos de milho, sucrilhos sem açúcar | Cereals ready-to-eat, RALSTON Corn Flakes
+n171646 | 格兰诺拉麦片, 烤燕麦片 | granola | granola | Cereals ready-to-eat, granola, homemade
+n167542 | 谷物棒, 燕麦棒 | barra de cereal, barrita de cereal, barra de granola, barrita de granola | barra de cereal, barrinha de cereal | Snacks, granola bars, hard, plain
+n167970 | 玉米脆片 | nachos, totopos, tortilla chips | nachos, doritos natural | Snacks, tortilla chips, taco-flavor
+n173142 | 芭蕉片, 大蕉脆片 | chifles, platanitos, tostones de bolsa, chips de plátano, mariquitas | chips de banana, banana chips | Snacks, plantain chips, salted
+f168199 | 炸青大蕉 | patacón, patacones, tostón, tostones, tajadas de plátano verde | banana da terra frita | Plantains, green, fried
+f170697 | 洋葱圈, 炸洋葱圈 | aros de cebolla, anillos de cebolla | anéis de cebola, cebola empanada | Fast foods, onion rings, breaded and fried
+n171856 | 水饼干, 原味薄脆饼干 | galleta marina, galleta de campaña, galletas marineras, crackers | torrada, biscoito água | Crackers, water biscuits
+n174925 | 烤吐司, 烤面包片 | tostada, tostadas, pan tostado | torrada de pão, pão torrado | Bread, white, commercially prepared, toasted
+n174992 | 甜甜圈 | donas, rosquillas, dona, berlinesa sin relleno | donut, rosquinha | Doughnuts, cake-type, plain, sugared or glazed
+n175009 | 美式松饼, 松饼 | panqueques, panqueque, hot cakes, panquecas | panqueca, panquecas | Pancakes, plain, prepared from recipe
+n175039 | 华夫饼 | waffles, waffle, gofres | waffle | Waffles, plain, prepared from recipe
+n172765 | 蓝莓玛芬, 玛芬 | muffin, muffins, muffin de arándanos | muffin | Muffins, blueberry, commercially prepared (Includes mini-muffins)
+n172713 | 布朗尼 | brownie, brownies | brownie | Cookies, brownies, commercially prepared
+n172716 | 巧克力曲奇, 曲奇 | galletas con chips de chocolate, galletas con chispas de chocolate, cookies | cookie, cookies | Cookies, chocolate chip, commercially prepared, regular, higher fat, enriched
+n172725 | 燕麦饼干 | galletas de avena, galletitas de avena | biscoito de aveia | Cookies, oatmeal, commercially prepared, regular
+n169596 | 果冻 | gelatina, jalea, gelatina de sabores | gelatina | Gelatin desserts, dry mix, prepared with water
+n167990 | 硬糖, 糖果 | caramelos, caramelo duro, dulces duros | bala, balas | Candies, hard
+n167995 | 棉花糖 | malvaviscos, bombones de malvavisco, marshmallow | marshmallow | Candies, marshmallows
+n169656 | 糖粉 | azúcar impalpable, azúcar glass, azúcar flor | açúcar de confeiteiro | Sugars, powdered
+n169655 | 冰糖, 方糖 | terrón de azúcar, azúcar cristal | torrão de açúcar | Sugars, granulated
+n168820 | 糖蜜 | melaza, miel de caña | melado, melaço | Molasses
+n170277 | 龙舌兰糖浆 | jarabe de agave, miel de agave, sirope de agave | xarope de agave | Sweetener, syrup, agave
+n171241 n173419 | 高达奶酪, 豪达奶酪 | queso gouda, queso gauda, gouda, queso edam, queso holanda | queijo gouda, queijo do reino | Cheese, gouda
+n172177 n172178 | 布里奶酪, 卡芒贝尔 | queso brie, queso camembert, brie | queijo brie, camembert | Cheese, brie
+n171314 | 酥油, 澄清黄油 | ghee, mantequilla clarificada, manteca clarificada | manteiga ghee, manteiga de garrafa | Butter, Clarified butter (ghee)
+n171248 | 低脂乳清奶酪 | ricota descremada, ricota magra, ricotta light | ricota light | Cheese, ricotta, part skim milk
+n171279 | 母乳 | leche materna | leite materno | Milk, human, mature, fluid
+n174832 | 杏仁奶, 巴旦木奶 | leche de almendras, bebida de almendras | leite de amêndoas, bebida de amêndoas | Beverages, almond milk, unsweetened, shelf stable
+n171942 | 米奶, 米浆 | leche de arroz, bebida de arroz | leite de arroz | Beverages, rice milk, unsweetened
+n171283 | 乳清粉 | suero de leche en polvo | soro de leite em pó | Whey, sweet, dried
+n171893 | 速溶咖啡粉 | café instantáneo en polvo, café soluble, café instantáneo | café solúvel | Beverages, coffee, instant, regular, powder
+n173232 | 马黛茶水 | mate amargo, yerba mate | erva mate | Beverages, tea, herb, other than chamomile, brewed
+n173210 | 功能饮料, 红牛 | bebida energética, bebida energizante, energizante | energético, bebida energética | Beverages, Energy drink, RED BULL
+n173205 n174846 | 雪碧, 柠檬汽水 | gaseosa de limón, sprite, refresco de limón, gaseosa lima limón | refrigerante de limão | Beverages, carbonated, lemon-lime soda, no caffeine
+n174854 | 芬达, 橙味汽水 | gaseosa de naranja, fanta, refresco de naranja | refrigerante de laranja, fanta | Beverages, carbonated, orange
+n171869 | 汤力水 | agua tónica, tónica | água tônica | Beverages, carbonated, tonic water
+n174842 | 苏打水, 气泡水 | agua con gas, soda, agua mineral con gas | água com gás | Beverages, carbonated, club soda
+n173039 | 西柚汁 | jugo de pomelo, jugo de toronja | suco de toranja | Grapefruit juice, white, raw
+n170545 | 番茄汁 | jugo de tomate | suco de tomate | Tomato juice, canned, without salt added
+n170491 | 胡萝卜汁 | jugo de zanahoria | suco de cenoura | Carrot juice, canned
+n167747 n168156 | 柠檬汁 | jugo de limón, zumo de limón | suco de limão | Lemon juice, raw
+n167785 | 芒果汁 | jugo de mango, néctar de mango | suco de manga, néctar de manga | Mango nectar, canned
+n168185 | 桃汁 | jugo de durazno, néctar de durazno | suco de pêssego, néctar de pêssego | Peach nectar, canned, with added ascorbic acid
+n173182 | 巧克力粉, 可可冲饮粉 | chocolate en polvo, cocoa azucarada, polvo chocolatado | achocolatado em pó | Beverages, rich chocolate, powder
+n167723 | 清酒, 米酒 | sake | saquê | Alcoholic beverage, rice (sake)
+n171908 | 桃红葡萄酒 | vino rosado | vinho rosé | Alcoholic beverages, wine, rose
+n168749 | 淡啤酒, 低度啤酒 | cerveza light, cerveza ligera | cerveja light | Alcoholic beverage, beer, light
+n171019 | 意式沙拉汁, 油醋汁 | aderezo italiano, vinagreta, aderezo para ensalada | molho italiano, vinagrete | Salad dressing, italian dressing, commercial, regular
+n173592 | 田园沙拉酱 | aderezo ranch | molho ranch | Salad dressing, ranch dressing, regular
+n174523 | 烧烤酱 | salsa barbacoa, salsa bbq | molho barbecue | Sauce, barbecue
+n174524 | 莎莎酱 | salsa mexicana, salsa roja, salsa verde | molho mexicano | Sauce, salsa, ready-to-serve
+n174528 | 辣椒汁, 塔巴斯科 | salsa picante, tabasco | molho de pimenta | Sauce, ready-to-serve, pepper, TABASCO
+n171579 | 青酱 | pesto | pesto | Sauce, pesto, ready-to-serve, refrigerated
+n170931 | 黑胡椒, 胡椒粉, 胡椒 | pimienta, pimienta negra | pimenta do reino | Spices, pepper, black
+n171329 | 红椒粉, 甜椒粉 | pimentón dulce, paprika, ají de color | páprica | Spices, paprika
+n171328 | 牛至 | orégano | orégano | Spices, oregano, dried
+n170923 | 孜然, 孜然粉 | comino | cominho | Spices, cumin seed
+n171320 | 肉桂粉, 桂皮 | canela | canela | Spices, cinnamon, ground
+n170924 | 咖喱粉 | curry, polvo de curry | curry | Spices, curry powder
+n175043 | 酵母, 干酵母 | levadura, levadura seca | fermento biológico | Leavening agents, yeast, baker's, active dry
+n174536 | 鸡汤, 清鸡汤 | caldo de pollo | caldo de galinha | Soup, chicken broth, ready-to-serve
+n171538 | 牛肉清汤 | caldo de carne, caldo de res | caldo de carne | Soup, beef broth or bouillon canned, ready-to-serve
+b173736 r175189 | 花豆, 花芸豆, 博罗特豆 | porotos granados, porotos burros, porotos frutilla, fríjol cargamanto, frijol cargamanto, porotos cranberry | feijão rajado, feijão borlotti | Beans, cranberry (roman), mature seeds, cooked, boiled, without salt
+b173752 r173751 | 黄芸豆 | frejol canario, frijol canario, frijol peruano, frijol mayocoba, frijol azufrado, frejoles canario | feijão canário, feijão jalo | Beans, yellow, mature seeds, cooked, boiled, without salt

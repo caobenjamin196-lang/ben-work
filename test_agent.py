@@ -121,6 +121,44 @@ class AgentTests(unittest.TestCase):
             self.assertFalse([r for r in usda.search(q) if any(w in r["name"].lower() for w in ("avocado","salmon","soy sauce"))],q)
         self.assertIn("avocado",usda.search("aguaca",1)[0]["name"].lower())
 
+    def test_everyday_names(self):
+        import usda_catalog as usda
+        def first(q,market=None):
+            found=usda.search(q,1,market)
+            return usda.product(found[0]["query"][4:]) if found else None
+        for q,word,low,high in (("豆腐","tofu",50,150),("cenoura","carrots",35,50),("jitomate","tomatoes",14,25),("betarraga","beets",40,50),
+                                ("quinua","quinoa",110,130),("生花生","peanuts",550,580),("frijoles negros","beans, black",125,140),("papaya","papayas, raw",40,46),
+                                ("carne picada magra","beef, ground",200,290),("papas fritas","french fried",280,330),("pan marraqueta","bread, french",260,280)):
+            food=first(q)
+            self.assertIsNotNone(food,q)
+            self.assertIn(word,food["name"].lower(),q)
+            self.assertTrue(low<=food["values"][0]<=high,(q,food))
+        self.assertIn("raw",first("生虾")["name"])
+        self.assertIn("cooked",first("熟虾")["name"])
+        self.assertIn("Sweet potato",first("batata")["name"])
+        self.assertIn("Potatoes",first("batata","BR")["name"])
+
+    def test_unknown_names_stay_unknown(self):
+        import usda_catalog as usda
+        for q in ("伊利金典纯牛奶","Bimbo pan blanco grande","arroz con pollo","喜茶多肉葡萄少冰","pollo frito","桃子干","皮蛋","arracacha","老干妈"):
+            self.assertEqual(usda.search(q,5),[],q)
+        self.assertEqual(usda.similar("伊利金典纯牛奶"),["牛奶"])
+        self.assertEqual(usda.similar("arroz con pollo","es"),["arroz","pollo"])
+        self.assertEqual(usda.similar("老干妈"),[])
+
+    def test_name_table(self):
+        import usda_catalog as usda
+        from pathlib import Path
+        rows=[l.split(" | ",4) for l in (Path(usda.__file__).parent/"data"/"food_names.txt").read_text(encoding="utf8").splitlines() if l[0]!="#"]
+        self.assertGreater(len(rows),500)
+        for entries,zh,es,pt,english in rows:
+            foods=[(e[0],usda.product(e[1:])) for e in entries.split()]
+            self.assertTrue(all(food and state in "rbofcdpn" for state,food in foods),zh)
+            self.assertEqual(foods[0][1]["name"],english)
+            for names in (zh,es,pt):        # each name finds its own food
+                for name in names.split(", "):
+                    self.assertIn(entries.split()[0][1:],usda.by_name(name,"BR" if names is pt else None),name)
+
     def test_barcode_permission(self):
         from unittest.mock import patch
         def lookup(query,auth,**kw):

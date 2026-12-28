@@ -58,7 +58,7 @@ MCP 示例 `{"request":{"query":"Conaprole 常温全脂奶","amount":300,"unit":
 
 来源为 [USDA FoodData Central SR Legacy 2018](https://fdc.nal.usda.gov/download-datasets/)，公共领域 CC0。仅引用每 100 克可食部分的千卡、蛋白质、碳水和脂肪。保留英文原名，部分中西语关键词来自旧库的 NDB 编号映射及人工词典。此库与旧版 SR28 存在交集，不能直接把条数相加。未混入私人收藏和开放食品事实库。
 
-调用 lookup_food_label 时先传 query 为米饭、unit 为 g、amount 为 150。clarify 表示需要结合原名、部位和烹调状态选择候选，禁止自动使用首项。用户确认后将 query 换为候选的 FDC:168878，保持原用量。matched 返回 195 kcal 及来源。zero_energy 不写日记。搜索仅返回部分候选，未命中可改用英文。查询不调用模型。
+调用 lookup_food_label 时先传 query 为米饭、unit 为 g、amount 为 150。clarify 表示需要结合原名、部位和烹调状态选择候选，禁止自动使用首项。用户确认后将 query 换为候选的 FDC:168878，保持原用量。matched 返回 195 kcal 及来源。zero_energy 不写日记。搜索仅返回部分候选，未命中可改用英文。data/food_names.txt 把约 540 种食材的中西葡叫法对应到具体编号，生熟按用户说法排序，传 market=BR 时葡语优先。品牌、菜名和不认识的词不会匹配到普通食材。查询不调用模型。
 
 更新时从 usda_catalog.SOURCE 下载该版官方 CSV ZIP，运行以下命令并审查计数和版本差异。禁止直接切换到 Branded 或其他字段定义不同的数据集。
 
