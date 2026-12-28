@@ -147,7 +147,7 @@ def preview(meal):
         raise HTTPException(422,"Invalid food estimate") from None
     if skipped or count!=len(meal.items):
         raise HTTPException(422,"Incomplete estimate")
-    return dict(record=result,matched=matched,count=count,review=list(dict.fromkeys(warnings)))
+    return dict(record=result,matched=matched,count=count,review=list(dict.fromkeys(warnings)),notes=data.get("notes",[]))
 
 class Revision(Strict):
     request_id: UUID

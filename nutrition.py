@@ -247,10 +247,118 @@ def _compound(value, target=None):
     return None
 
 
+# Everyday names of catalog foods, only to tell a synonym from another food. They are not sent to the model.
+_SAME = {key: names.split("|") for key, names in {
+    "rice_cooked": "饭|白饭|arroz blanco", "noodles_cooked": "面|挂面|pasta", "pasta_cooked": "意面|通心粉|fideos|spaghetti|tallarines",
+    "bread_white": "吐司|白吐司|pan de molde|pan francés", "bread_wholewheat": "全麦吐司|pan negro", "oats": "燕麦|麦片|avena arrollada",
+    "corn": "甜玉米|elote|maíz dulce", "potato": "土豆|patata|patatas", "sweet_potato": "甘薯|红薯|camote",
+    "egg": "鸡蛋液", "egg_boiled": "鸡蛋|蛋|huevo|huevos|huevos duros", "egg_fried": "荷包蛋|鸡蛋|huevo|huevos fritos",
+    "chicken_breast": "鸡肉|鸡脯肉|pollo|pechuga de pollo", "chicken_thigh": "鸡肉|鸡大腿|pollo|pata de pollo",
+    "beef_lean": "牛瘦肉|carne|carne de res|carne magra", "beef_ribeye": "牛肉|肋眼牛排|ojo de bife|bife ancho",
+    "beef_ground": "牛肉碎|肉末|carne molida", "pork_lean": "猪肉|瘦肉|猪里脊|里脊|cerdo|lomo de cerdo", "pork_ground": "肉末|猪肉馅|猪肉碎",
+    "ham": "火腿片|jamón cocido", "salmon": "salmón", "white_fish": "鱼肉|龙利鱼|bacalao|pescado blanco", "tuna_canned": "金枪鱼|atún",
+    "shrimp": "虾仁|鲜虾|大虾|camarón|camarones|gambas", "tofu_firm": "豆腐|老豆腐|tofu", "tofu_soft": "豆腐|内酯豆腐|tofu",
+    "milk_whole": "纯牛奶|鲜牛奶|鲜奶", "milk_skim": "脱脂奶|leche desnatada", "yogurt_plain": "酸奶|yogur|yogurt",
+    "cheese_cheddar": "奶酪|芝士|硬奶酪|切达奶酪|queso|queso cheddar|cheddar", "cheese_mozzarella": "马苏里拉|马苏里拉芝士|queso mozzarella|queso muzzarella",
+    "tomato": "西红柿|小番茄|圣女果|tomates|tomate cherry", "carrot": "红萝卜|zanahorias", "bok_choy": "油菜|上海青|绿叶菜", "napa_cabbage": "白菜",
+    "cabbage": "包菜|卷心菜|洋白菜|col", "onion": "cebollas|cebolla morada", "zucchini": "zapallitos|zucchini|calabacín", "cauliflower": "花菜|花椰菜",
+    "green_beans": "扁豆角|芸豆角|ejotes", "mushroom": "口蘑|champiñón|hongos", "beet": "remolacha|betarraga", "lentils": "小扁豆|lenteja",
+    "peanuts": "花生米|花生仁|cacahuate|cacahuates", "avocado": "aguacates|paltas", "apple": "manzanas", "banana": "bananas|banano|plátano",
+    "orange": "橙|naranjas", "mandarin": "橘|柑橘|mandarinas", "grapes": "uva", "pear": "peras", "strawberries": "fresas",
+    "oil": "植物油|油|葵花籽油|花生油|菜籽油|玉米油|豆油|aceite de girasol|aceite vegetal", "olive_oil": "初榨橄榄油|aceite de oliva extra virgen",
+    "sugar": "糖|砂糖|azúcar blanca", "soy_sauce": "生抽|老抽", "coffee": "咖啡|美式咖啡|café negro|café solo", "wine": "红酒|vino tinto|vino blanco",
+    "tea": "绿茶|红茶|té verde|té negro", "cola": "可口可乐|coca cola|coca-cola", "duck": "鸭", "chicken_wing": "鸡翅膀|alitas",
+    "pork_ribs": "排骨|猪肋排|costillas", "beef_tripe": "牛百叶", "cookies": "曲奇|galletas", "shiitake": "冬菇",
+}.items()}
+# Cutting, boiling, steaming or grilling does not make it another food. Frying, sauces and fillings do.
+_STATE = re.compile(
+    r"[（(].*?[)）]|(?:半|[一二两三四五六七八九十]|\d+)(?:个|根|只|碗|杯|份|颗|条|盒|瓶|勺|枚|片|块)|\d+(?:[.,]\d+)?\s*(?:克|千克|毫升|g|gr|kg|ml)?\b"
+    r"|新鲜|无糖|低脂|焯水|去皮|去骨|无骨|无皮|水煮|白煮|清蒸|白灼|清炒|煮熟|[熟生煮蒸煎烤]|炒(?!饭|面|粉|米|河)|(?<=.)[片块丝丁]$"
+    r"|\b(?:cocid|crud|hervid|fresc|grillad|rallad|congelad)[oa]s?\b|(?<!carne )(?<!cerdo )\bpicad[oa]s?\b"
+    r"|\b(?:asad|magr)[oa]s?\b|\ba la (?:plancha|parrilla)\b|\bal (?:horno|vapor)\b|\bsin \w+|\bcon (?:piel|cascara|hueso|sal)\b|\ben (?:rodajas|cubos|agua)\b")
+
+
+def _plain(name):
+    import unicodedata
+    s = "".join(c for c in unicodedata.normalize("NFKD", str(name).casefold()) if not unicodedata.combining(c))
+    bare = " ".join(_STATE.sub(" ", s).split())
+    return bare or " ".join(re.sub(r"[(（].*?[)）]", " ", s).split())
+
+
+def _known_names(key):
+    if key not in _KNOWN:
+        f = FOODS[key]
+        labels = [part for v in (f["zh"], f["es"]) for part in (v, *v.split("/"))]
+        _KNOWN[key] = {_plain(v) for v in (*labels, *f.get("alias_zh", []), *f.get("alias_es", []), *_SAME.get(key, []))}
+    return _KNOWN[key]
+
+
+_KNOWN = {}
+
+
+# Spanish names start with the food itself, after a cut or a measure. Chinese names end with it.
+_MEASURE = set("de del la el los las un una rodaja rodajas filet filete filetes bife trozo trozos taza tazas vaso porcion plato feta fetas "
+               "unidad unidades media medio mediana mediano grande grandes chica chico pequena pequeno cucharada cucharadas cucharadita".split())
+_ANOTHER_ES = re.compile(r"\b(?:con|a|frit\w+|rellen\w+|empanad\w+|salsa|crema|dulce|condensad\w+|evaporad\w+|polvo|chocolatad\w+|seca|seco|almibar)\b")
+_ANOTHER_ZH = "汁派饼茶酱饮干粉糕糖酥炸炒酒卷糊泥冻包饺粽肠醋罐松汤粥"
+
+
+# Words that make it a dish or a product of its own, whatever food they are added to.
+_DISH_ZH = re.compile(r"红烧|糖醋|宫保|麻婆|鱼香|酸菜|水煮(?=鱼|肉|牛)|葱油|拔丝|咖喱|照烧|干锅|辣子|番茄炒|蛋炒|炒(?=饭|面|粉|米|河)|炸|灌饼|油条|月饼|薯条|薯片|米花"
+                      r"|巧克力|可乐|奶茶|奶昔|拿铁|炼乳|布丁|沙拉|蛋糕|汉堡|三明治|披萨|比萨|寿司|罐头|蜜饯|饺|包子|馄饨"
+                      r"|面包|丸|香肠|肉松|西米|冰沙|果捞|盐酥|酥肉|火锅|烧烤|春卷|锅贴|煎饼|抓饼|凉皮|肉夹馍|盖饭|盖浇|焗|米线|汤面|拌面|肉面|拉面|年糕|汤圆|粽")
+_DISH_ES = re.compile(r"\b(?:tartas?|tortas?|pastel(?:es)?|budin|pizzas?|empanadas?|milanesas?|licuado|batido|jugo|helado|sopa|ensalada|croquetas?|nuggets|ravioles"
+                      r"|sorrentinos|noquis|panqueques?|flan|alfajor(?:es)?|hamburguesas?|tortillas?|guiso|pure|mermelada|pascualina"
+                      r"|canelones|lasana|lasagna|risotto|sandwich(?:es)?|tostados?|caramelo|muffins?|paella|panchos?|tamal(?:es)?|arepas?|tacos?|burritos?|quesadillas?"
+                      r"|ceviche|locro|puchero|cazuela|souffle|mousse|brownies?|cereal(?:es)?|barrita)\b")
+
+
+def _unfamiliar(name, key):
+    if key == "cola" and re.search(r"无糖|零度|zero|light|diet|sin az[uú]car", str(name).casefold()):
+        return True
+    n, names = _plain(name), _known_names(key)
+    if not n or n in names:
+        return False
+    if re.search(r"[\u4e00-\u9fff]", n):
+        inside = max((k for k in names if k in n), key=len, default="")
+        if inside:
+            rest = n.replace(inside, "", 1)
+            return len(rest) > 1 or rest in _ANOTHER_ZH
+        alike = max(len(set(n) & set(k)) / max(len(set(n)), len(set(k))) for k in names)
+        return alike < .6 or n[-1] in _ANOTHER_ZH
+    words = [w for w in re.findall(r"\w+", n) if w not in _MEASURE and not w.isdigit()]
+    own = {w for k in names for w in re.findall(r"\w+", k)}
+    if not words:
+        return False
+    mine = lambda w: any(w == o or min(len(w), len(o)) >= 4 and w[:max(4, len(w) - 2)] == o[:max(4, len(w) - 2)] for o in own)
+    if not mine(words[0]) or any(not mine(w) for w in words if _ANOTHER_ES.fullmatch(w)):
+        return True
+    others = {k for f in FOODS for k in _known_names(f) if " " not in k}
+    return any(w in others and not mine(w) for w in words[1:])
+
+
+def name_check(name, key):
+    """2: the name says another food than the one whose values are used. 1: just an unfamiliar wording. 0: the same."""
+    f, n = FOODS[key], _plain(name)
+    own = " ".join((*_known_names(key), f["zh"], f["es"].casefold()))
+    if re.search(r"[\u4e00-\u9fff]", n):
+        dish = [w for w in _DISH_ZH.findall("".join(str(name).casefold().split())) if w not in own]
+    else:
+        dish = [w for w in (*_DISH_ES.findall(n), *_ANOTHER_ES.findall(n)) if not re.search(rf"\b{re.escape(w)}\b", own)]
+    if dish:
+        return 2
+    if not _unfamiliar(name, key):
+        return 0
+    return 2 if key == "cola" or n[-1] in _ANOTHER_ZH and n[-1] not in own else 1
+
+
 def review_foods(data, description, lang="zh"):
-    """Return a copy and review prompts. Never infer which cheese belongs to which dish."""
+    """Return a copy and review prompts. Never infer which cheese belongs to which dish.
+
+    An unfamiliar wording is no reason to stop anyone: it goes to the copy's "notes", to be shown without a confirmation.
+    """
     zh = lang == "zh"
-    reasons = []
+    reasons, notes = [], []
     items = data.get("items") if isinstance(data, dict) else None
     if not isinstance(items, list):
         return data, ["请核对整餐估算" if zh else "Revisá el total sin desglose"]
@@ -290,9 +398,19 @@ def review_foods(data, description, lang="zh"):
             if label != "asado" and len(candidates) == 1 and key not in candidates:
                 item["key"] = next(iter(candidates))
                 reasons.append(("已按名称更正，请核对：" if zh else "Corregido por nombre: ") + label[:40])
+            elif doubt := name_check(item["name"], key):
+                used = re.sub(r"[（(].*", "", FOODS[key]["zh" if zh else "es"]).strip()
+                shown = str(item["name"]).strip()[:40]
+                if doubt == 2:
+                    reasons.append(f"「{shown}」按「{used}」计算，请核对" if zh else f"«{shown}» se calculó como «{used}». Revisalo")
+                else:
+                    notes.append(f"「{shown}」按「{used}」计算" if zh else f"«{shown}» se calculó como «{used}»")
         checked.append(item)
     for kind, title in (("cake", "芝士蛋糕" if zh else "Cheesecake"), ("powder", "六黑粉" if zh else "Mezcla de cereales negros")):
         if _compound(description, kind) and not any(
                 _compound(i.get("name"), kind) for i in checked if isinstance(i, dict)):
             reasons.append(title + ("可能漏算或被拆分，请核对配料" if zh else ": revisá si falta o está desglosado"))
-    return {**data, "items": checked}, list(dict.fromkeys(reasons))
+    result = {**data, "items": checked}
+    if notes:
+        result["notes"] = list(dict.fromkeys(notes))
+    return result, list(dict.fromkeys(reasons))

@@ -55,6 +55,13 @@ class AgentTests(unittest.TestCase):
     def test_partial(self):
         self.meal["items"].append(dict(name="六黑粉",grams=30))
         self.assertEqual(self.post(self.meal,path="/v1/preview").status_code,422)
+    def test_notes_do_not_block(self):
+        def log(name,key):
+            entry=dict(description=name,items=[dict(name=name,key=key,grams=100)],day=self.day,kind="lunch",request_id=str(uuid.uuid4()))
+            return self.post(entry,path="/v1/meals").status_code
+        self.assertEqual((log("法棍","bread_white"),log("炸鸡","chicken_breast")),(200,409))
+        meal=dict(description="法棍",items=[dict(name="法棍",key="bread_white",grams=100)])
+        self.assertTrue(self.post(meal,path="/v1/preview").json()["notes"])
     def test_zero_energy_drink(self):
         drink=dict(name="零度可乐",grams=330,kcal=0,protein=0,carbs=0,fat=0)
         rice=dict(name="米饭",key="rice_cooked",grams=150)

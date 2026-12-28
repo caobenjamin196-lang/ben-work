@@ -366,6 +366,9 @@ def render(ctx, d):
                         st.caption(tr("请对照原文核对食物、份量和营养值，必要时修改后再确认。", "Revisá los alimentos, las porciones y los nutrientes antes de guardar."))
                     editor(ctx, editor_key, draft, kind, fold=not ex, require_review=bool(not ex and review_scope == scope and reasons))
                     if not ex:
+                        notes_scope, notes = st.session_state.get("food_notes", (None, []))
+                        if notes_scope == scope and notes:
+                            st.caption(" · ".join(notes))
                         st.caption(evidence.food_note(tr, parts))
                         import nutrition_quality as quality
                         if parts and quality.enabled("food_sources"):
@@ -578,8 +581,9 @@ def estimate(ctx, info, photos, ex, scope):
                             raise
                         found = {**data, **{k: num(data.get(k) or 0) for k in FIELDS}}, 0, 0
                     validate(found[0])
-                    return (*found, parts, skipped, review)
-                result, matched, total_items, parts, skipped, review = ask_twice(cfg, prompt, images, read)
+                    return (*found, parts, skipped, review, data.get("notes", []))
+                result, matched, total_items, parts, skipped, review, notes = ask_twice(cfg, prompt, images, read)
+                st.session_state.food_notes = (scope, notes)
                 st.session_state.food_review = (scope, review)
                 st.session_state.draft_missing = (scope, skipped)
                 meta = {k: result[k] for k in ("groups", "keys") if k in result} if total_items else {}

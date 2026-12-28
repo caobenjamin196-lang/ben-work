@@ -105,6 +105,33 @@ class FoodChecks(unittest.TestCase):
         self.assertTrue(warnings)
         self.assertEqual(N.from_ai(data)[0]["calories"], 140)
 
+    def test_another_food_needs_a_check(self):
+        for name, key, lang in (("炸鸡", "chicken_breast", "zh"), ("蛋炒饭", "rice_cooked", "zh"), ("苹果汁", "apple", "zh"), ("水煮鱼", "white_fish", "zh"),
+                                ("无糖可乐", "cola", "zh"), ("milanesa", "beef_lean", "es"), ("tarta de manzana", "apple", "es"),
+                                ("arroz con leche", "rice_cooked", "es"), ("leche condensada", "milk_whole", "es")):
+            data, warnings = N.review_foods({"items": [dict(key=key, name=name, grams=100)]}, name, lang)
+            self.assertTrue(warnings, name)
+            self.assertIn(name, warnings[0])
+            self.assertNotIn("notes", data)
+
+    def test_other_wordings_do_not_stop_anyone(self):
+        for name, key in (("西红柿", "tomato"), ("去皮鸡胸肉", "chicken_breast"), ("煮鸡蛋", "egg_boiled"), ("鸡蛋2个", "egg"), ("炸鱿鱼圈", "squid"),
+                          ("huevo hervido", "egg_boiled"), ("papas al horno", "potato"), ("yogur natural sin azúcar", "yogurt_plain")):
+            data, warnings = N.review_foods({"items": [dict(key=key, name=name, grams=100)]}, name)
+            self.assertFalse(warnings, name)
+        for name, key in (("法棍", "bread_white"), ("红富士苹果", "apple"), ("suprema de pollo", "chicken_breast")):
+            data, warnings = N.review_foods({"items": [dict(key=key, name=name, grams=100)]}, name)
+            self.assertFalse(warnings, name)
+            self.assertIn(name, data["notes"][0])
+
+    def test_catalog_names_are_never_doubted(self):
+        for key, f in N.FOODS.items():
+            for name in (f["zh"], f["es"], *f["alias_zh"], *f["alias_es"], *N._SAME.get(key, [])):
+                self.assertEqual(N.name_check(name, key), 0, (name, key))
+
+    def test_synonyms_stay_out_of_the_prompt(self):
+        self.assertNotIn("西红柿", N.catalog("zh"))
+
 
 if __name__ == "__main__":
     unittest.main()
