@@ -28,6 +28,10 @@ class Doc:
     def collection(self, name):
         return Col(self.db, self.path + "/" + name)
 
+    def collections(self):
+        n = len(self.path) + 1
+        return [Col(self.db, self.path + "/" + c) for c in sorted({p[n:].split("/")[0] for p in self.db.docs if p.startswith(self.path + "/")})]
+
     def get(self, transaction=None):
         if transaction is not None:
             return transaction.read(self)
@@ -140,6 +144,11 @@ class Client:
 
     def get_all(self, refs, **_):
         return [r.get() for r in refs]
+
+    def recursive_delete(self, ref, **_):
+        gone = [p for p in self.docs if p == ref.path or p.startswith(ref.path + "/")]
+        self.apply([("delete", p, None) for p in gone])
+        return len(gone)
 
     def apply(self, writes, reads=None):
         with self.lock:

@@ -132,7 +132,8 @@ def render(ctx):
              ("kids", tr("孩子", "Niños"))]
     rows2 = [("backup", tr("数据备份与恢复", "Copia de seguridad")),
              ("lang", tr("语言 · 中文", "Idioma · Español")),
-             ("about", tr("关于、数据来源与隐私", "Acerca de, datos y privacidad"))]
+             ("about", tr("关于、数据来源与隐私", "Acerca de, datos y privacidad")),
+             ("leave", tr("注销账号", "Eliminar cuenta"))]
     if me["role"] == "admin":
         rows2.insert(2, ("admin", tr("管理后台", "Administración")))
         rows2.insert(2, ("agent", tr("Agent 的记录（测试）", "Registros del Agente (prueba)")))
@@ -248,7 +249,7 @@ def s_backup(ctx):
             st.warning(tr("这个文件不是本 App 的备份文件。", "Este archivo no es una copia de esta app."))
             return
         names = {"entries": tr("饮食记录", "comidas"), "weights": tr("体重", "peso"), "checks": tr("打卡", "controles"),
-                 "plans": tr("每周方案", "planes"), "kids": tr("孩子档案", "niños"), "agent_log": tr("Agent 改动", "cambios del Agente")}
+                 "plans": tr("每周方案", "planes"), "kids": tr("孩子档案", "niños"), "agent_log": tr("Agent 改动", "cambios del Agente"), "personal_foods": tr("我的食品", "mis alimentos")}
         cnt = backup.summary(bdata)
         st.write(tr(f"备份时间：{bdata.get('exported_at', '')[:16].replace('T', ' ')}", f"Fecha: {bdata.get('exported_at', '')[:16].replace('T', ' ')}")
                  + " · " + "、".join(f"{names.get(k, k)} {v}" for k, v in cnt.items()))
@@ -279,12 +280,15 @@ def s_about(ctx):
     st.markdown(tr(
         "- **营养数据**：美国农业部 USDA FoodData Central / SR28（公共领域）；少数本地食物为近似值。\n"
         "- **AI 估算**：描述和照片只在你点“AI 估算”时发给 AI 服务，结果是估算，可以修改。\n"
-        "- **你的数据**：只有你自己能看到；可在“数据备份与恢复”里随时下载。\n"
+        "- **你的数据**：其他用户看不到；可在“数据备份与恢复”里随时下载。\n"
         "- **健康提示**：本 App 提供一般饮食建议，不能代替医生或营养师；有疾病、怀孕或特殊情况请遵医嘱。",
         "- **Datos nutricionales**: USDA FoodData Central / SR28 (dominio público); algunos alimentos locales son aproximados.\n"
         "- **IA**: la descripción y las fotos se envían solo cuando pulsas «Estimar con IA»; el resultado es una estimación editable.\n"
-        "- **Tus datos**: solo los ves tú; puedes descargarlos en «Copia de seguridad».\n"
+        "- **Tus datos**: ningún otro usuario los ve; puedes descargarlos en «Copia de seguridad».\n"
         "- **Salud**: son recomendaciones generales y no reemplazan a un médico o nutricionista."))
+    import legal
+    st.divider()
+    legal.show(tr)
 
 
 def s_admin(ctx):
@@ -304,4 +308,10 @@ def s_agent(ctx):
     agent_inbox.history(ctx)
 
 
-SUBS = dict(agent=s_agent, profile=s_profile, kids=s_kids, backup=s_backup, lang=s_lang, about=s_about, admin=s_admin, prefs=s_prefs)
+def s_leave(ctx):
+    import leave
+    back(ctx["tr"], ctx["tr"]("注销账号", "Eliminar cuenta"))
+    leave.page(ctx)
+
+
+SUBS = dict(leave=s_leave, agent=s_agent, profile=s_profile, kids=s_kids, backup=s_backup, lang=s_lang, about=s_about, admin=s_admin, prefs=s_prefs)

@@ -41,6 +41,7 @@ def main(replay=None, *, zone="Asia/Shanghai", goal="减脂", gender="男", span
     uid = register(email, password)
     for label, value in (("性别", gender), ("所在时区", zone), ("主要目标", goal)):
         next(w for w in app.selectbox if w.label == label).select(value)
+    app.checkbox(key="legal_ok").check()
     click("生成我的专属方案")
     db = qa_local.database()
     root = db.collection("nutrition_v2").document(uid)
@@ -72,6 +73,7 @@ def main(replay=None, *, zone="Asia/Shanghai", goal="减脂", gender="男", span
         logout()
         other = register(f"qa-{uuid.uuid4().hex}@example.test", secrets.token_urlsafe(24))
         assert other != uid
+        app.checkbox(key="legal_ok").check()
         click("生成我的专属方案")
         assert "1375" not in app.button(key="quick_water").label
         app.button(key="quick_water").click().run()

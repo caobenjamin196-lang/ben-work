@@ -54,6 +54,7 @@ def main():
                     pg.locator(".st-key-in_pw input").fill(password)
                     pg.locator(".st-key-remember_login label").first.click()
                     pg.get_by_role("button", name="Entrar" if es else "登录", exact=True).click()
+                    pg.locator(".st-key-legal_ok label").first.click()
                     pg.get_by_role("button", name="Crear mi plan" if es else "生成我的专属方案", exact=True).click()
                     pg.locator(".st-key-quick_water").wait_for()
                     sweep(pg, es)

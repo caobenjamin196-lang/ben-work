@@ -181,7 +181,7 @@ def gate(db, settings):
       @media (prefers-reduced-motion:reduce){.brandrow img{animation:none}}</style>
       <div class="brandrow">'''+"".join(f'<img src="app/static/art/{k}_wave.svg" alt="">' for k in ("power","balance","light","nourish","kids"))+"</div>")
     st.title(tr("饮食日记", "Diario de comidas"))
-    st.caption(tr("登录后，你的记录只有你自己能看到。", "Tus registros solo los ves tú."))
+    st.caption(tr("你的记录，其他用户看不到。", "Ningún otro usuario ve tus registros."))
     locale = LOCALES[lang()]
     verification_panel(key, sessions, locale)
     notice = st.session_state.pop("login_notice", None)
@@ -249,6 +249,8 @@ def gate(db, settings):
                 st.success(tr("如果该邮箱已注册，你会收到重置密码的邮件。", "Si el correo está registrado, recibirás un enlace para cambiar la contraseña."))
             except AuthError as e:
                 explain(e)
+    import legal
+    legal.link(tr, "legal_login")
     stage.done()
     st.stop()
 

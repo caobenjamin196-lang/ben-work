@@ -168,10 +168,20 @@ class Sandbox(Rules, unittest.TestCase):
 
 class Cloud(Rules, unittest.TestCase):
     def make(self):
-        return Firestore(Client())
+        db = Client()
+        db.collection("nutrition_v2").document("a").set(dict(goal="x"))
+        return Firestore(db)
 
     def touch(self, key, data):
         self.store.root("a").collection(ledger.ENTRIES).document(key).update(data)
+
+    def test_a_deleted_diary_stays_deleted(self):
+        self.store.root("a").delete()
+        self.assertEqual(self.log(self.meal(RICE)).status_code, 403)
+        self.assertEqual((self.entries_left(), self.logs()), ([], []))
+
+    def entries_left(self):
+        return self.store.root("a").collection(ledger.ENTRIES).stream()
 
     def test_a_change_during_the_transaction_starts_it_over(self):
         entry = self.meal(RICE)

@@ -5,7 +5,7 @@ from google.api_core.exceptions import AlreadyExists
 
 VERSION = 1
 # collection -> its sub-collections
-TREE = {"entries": {}, "weights": {}, "checks": {}, "plans": {}, "agent_log": {},
+TREE = {"entries": {}, "weights": {}, "checks": {}, "plans": {}, "agent_log": {}, "personal_foods": {},
         "kids": {"days": {}, "foods": {}, "growth": {}}}
 
 

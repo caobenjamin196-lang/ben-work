@@ -197,7 +197,11 @@ class Firestore:
         return self.root(uid).collection("personal_foods").document(key).get().to_dict()
     def atomic(self,uid,action,*args):
         try:
-            return ledger.in_cloud(self.db,self.root(uid),action,*args)
+            def alive(tx,*args):
+                if not self.root(uid).get(transaction=tx.transaction).exists:       # deleted accounts stay deleted
+                    raise ledger.Refused(403,"This diary does not exist")
+                return action(tx,*args)
+            return ledger.in_cloud(self.db,self.root(uid),alive,*args)
         except ValueError:          # the transaction gave up after several tries
             raise HTTPException(503,"Busy, retry with the same request ID") from None
     def _where(self,uid,col,field,value):

@@ -33,7 +33,7 @@ else:
     settings = st.secrets
 import nutrition, sys
 # in dependency order
-OUR_MODULES = ("ahead", "warm", "browser", "themes", "nutrition_quality", "core", "budgets", "zones", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "food_benchmark", "label_eval", "food_markets", "usda_catalog", "personal_foods", "barcode_preview", "weekly", "dish_photos", "kids", "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "quick", "home_page", "record_page", "trends_page", "diary_page", "me_page", "plan_page", "ideas_page", "agent_ledger", "agent_inbox", "label_photos")
+OUR_MODULES = ("ahead", "warm", "browser", "themes", "nutrition_quality", "core", "budgets", "zones", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "food_benchmark", "label_eval", "food_markets", "usda_catalog", "personal_foods", "barcode_preview", "weekly", "dish_photos", "kids", "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "quick", "home_page", "record_page", "trends_page", "diary_page", "me_page", "plan_page", "ideas_page", "agent_ledger", "agent_inbox", "label_photos", "leave", "legal")
 def _reload_data_modules():
     """Streamlit Cloud may keep old copies of our own modules after a git pull. Reload all of them, in dependency
     order, whenever any project .py or data file changes."""
@@ -276,11 +276,15 @@ if profile is None:
             timezone = st.selectbox(tr("所在时区","Zona horaria"), zones.options(here), format_func=lambda z: zones.label(z, tr))
             if here:
                 st.caption(tr("已按你的手机自动选好。","Elegida según tu teléfono."))
+            import legal
+            agreed = legal.consent(tr)
             if st.form_submit_button(tr("生成我的专属方案","Crear mi plan"), type="primary", width="stretch"):
                 missing=[name for name,value in ((tr("主要目标","objetivo"),goal),(tr("性别","sexo"),gender),(tr("年龄","edad"),age),(tr("身高","altura"),height),
                                                  (tr("体重","peso"),weight),(tr("日常活动量","actividad diaria"),activity)) if value is None]
                 if missing:
                     st.warning(tr("还差：","Falta: ")+tr("、",", ").join(missing))
+                elif not agreed:
+                    st.warning(tr("请先阅读并勾选隐私同意。不同意就不能保存资料。","Leé y marcá el consentimiento de privacidad. Sin él no podemos guardar tus datos."))
                 elif goal=="减脂" and not budgets.may_lose(weight,height):
                     st.warning(me_page.too_thin(tr,weight,height))
                 else:
@@ -288,6 +292,7 @@ if profile is None:
                     root.create({
                         "gender": gender, "age": age, "height": height, "weight": weight, "activity": activity,
                         "goal": goal, "bmr": bmr, "tdee": tdee, "target": target, "macros": macros,
+                        "consent": {"version": legal.VERSION, "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), "lang": st.session_state.get("lang","zh")},
                         "timezone": timezone, "plan_prefs": dict(NO_PREFS, exclude=exclude),
                         "period": {"is_active": False, "last_start": None, "last_end": None, "cycle_length": 28}
                     })
@@ -439,7 +444,7 @@ hour = business_now.hour
 ctx = dict(db=db, root=root, entries=entries, weights=weights, profile=profile, me=me, tr=tr, th_key=th_key, T=TH,
            today=today_date, zone=zone, hour=hour, lang=st.session_state.get("lang","zh"), macros=u_data.get("macros", {"protein": 80, "carbs": 150, "fat": 40}),
            cfg=cfg, ai_left=ai_left, ai_spend=ai_spend, ai_limit=AI_LIMIT, metrics=calculate_metrics, sign_out=sign_out,
-           language_picker=language_picker, admin_panel=admin_panel)
+           language_picker=language_picker, admin_panel=admin_panel, auth_key=settings["FIREBASE_WEB_API_KEY"])
 
 if page=="plan":
     import plan_page
