@@ -97,6 +97,14 @@ class AgentTests(unittest.TestCase):
         self.assertTrue(lookup("boniato").json()["candidates"])
         self.assertEqual(lookup("4006381333931").json()["status"],"not_found")
 
+    def test_short_words(self):
+        import usda_catalog as usda
+        for q,word in (("agua","water"),("sal","salt"),("食盐","salt"),("pan","bread"),("té","tea")):
+            self.assertIn(word,usda.search(q,1)[0]["name"].lower(),q)
+        for q in ("agua","sal","res","col"):
+            self.assertFalse([r for r in usda.search(q) if any(w in r["name"].lower() for w in ("avocado","salmon","soy sauce"))],q)
+        self.assertIn("avocado",usda.search("aguaca",1)[0]["name"].lower())
+
     def test_barcode_permission(self):
         from unittest.mock import patch
         def lookup(query,auth,**kw):

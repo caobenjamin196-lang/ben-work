@@ -133,6 +133,8 @@ oranges 橙子 naranja
 bananas 香蕉 banana
 oats 燕麦 avena
 bread 面包 pan
+water_tap agua agua_potable 饮用水 自来水
+salt_table sal sal_de_mesa sal_fina 食盐 食用盐
 raw 生 crudo cruda
 cooked 熟 cocido cocida
 roasted 烤 asado asada""".splitlines():
@@ -199,7 +201,8 @@ def search(text,limit=15):
                 rank-=1
             if "leaves" in english and "leaves" not in words:
                 rank+=4
-        elif any(a.startswith(q) for a in aliases):
+        elif len(q)>=(5 if q.isascii() else 2) and any(a.startswith(q) for a in aliases):
+            # Part of a word: "agua" is not "aguacate" and "sal" is not "salmon". Chinese names are short, two characters are enough.
             rank=4
         else:
             continue
