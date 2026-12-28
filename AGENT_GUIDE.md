@@ -25,7 +25,7 @@ python smoke_agent.py
 {"uid":"demo","agent":"openclaw","expires":"2027-01-01T00:00:00+00:00","scopes":["preview","summary:read"]}
 ```
 
-支持 stdio 的客户端使用虚拟环境中 Python 的绝对路径作为 command，args 仅放 agent_mcp.py 绝对路径。仅向该子进程提供 DIARY_TOKEN 原始令牌。试点先只读。单独开启 meals:write、exercise:write 后才可分别写入。不同账号、不同 Agent 分配不同令牌。一个请求使用一个 UUID，重试复用原 UUID。描述或分量变化使用新 UUID。不同 UUID 不能自动识别为同一顿。
+支持 stdio 的客户端使用虚拟环境中 Python 的绝对路径作为 command，args 仅放 agent_mcp.py 绝对路径。仅向该子进程提供 DIARY_TOKEN 原始令牌。试点先只读。单独开启 meals:write、exercise:write 后才可分别写入。不同账号、不同 Agent 分配不同令牌。一个请求使用一个 UUID，重试复用原 UUID。描述或分量变化使用新 UUID。日期只接受过去一年到今天，超出返回 422。不同 UUID 不能自动识别为同一顿。
 
 | MCP | HTTP | 约定 |
 |---|---|---|

@@ -123,6 +123,13 @@ class Exercise(Strict):
     activity: str = Field(min_length=1, max_length=200)
     burned: float = Field(gt=0, le=5000)
 
+def check_day(day):
+    """From a year back to tomorrow in UTC: every time zone's today fits."""
+    today = dt.datetime.now(dt.timezone.utc).date()
+    if not today-dt.timedelta(days=366) <= day <= today+dt.timedelta(days=1):
+        raise HTTPException(422, "Date must be within the past year, up to today")
+
+
 def preview(meal):
     data, warnings = nutrition.review_foods(meal.model_dump(),meal.description,meal.lang)
     for i in data["items"]:
@@ -240,6 +247,7 @@ def make_app(store, grants):
             raise HTTPException(403,"Scope required")
         return grant
     def save(g,entry,row):
+        check_day(entry.day)
         key="agent_"+hashlib.sha256((g["agent"]+":"+str(entry.request_id)).encode()).hexdigest()
         fingerprint=hashlib.sha256(entry.model_dump_json().encode()).hexdigest()
         row.update(date=entry.day.isoformat(),created=dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -282,6 +290,7 @@ def make_app(store, grants):
         if entry is not None:
             if entry.request_id != edit.request_id:
                 raise HTTPException(422,"Keep the original request ID")
+            check_day(entry.day)
             if isinstance(entry, MealEntry):
                 identity(authorization,"meals:write")
                 result = preview(entry)

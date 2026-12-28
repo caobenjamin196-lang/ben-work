@@ -15,7 +15,8 @@ async def run(token):
             return data["result"]
         label=await invoke("lookup_food_label",request=dict(query="Conaprole 常温全脂奶",amount=300,unit="ml"))
         assert label["record"]["calories"]==186
-        day="2026-01-01"
+        today=datetime.date.today()-datetime.timedelta(days=2)
+        day=today.isoformat()
         meal=dict(description="全脂牛奶",items=[dict(name="全脂牛奶",grams=200,key="milk_whole")])
         assert (await invoke("preview_meal",meal=meal))["record"]["calories"]==122
         entry=dict(meal,day=day,kind="breakfast",request_id=str(uuid.uuid4()))
@@ -24,7 +25,7 @@ async def run(token):
         await invoke("log_exercise",entry=dict(activity="walk",day=day,burned=200,request_id=str(uuid.uuid4())))
         summary=await invoke("daily_summary",day=day)
         assert (summary["count"],summary["burned"],summary["calories"])==(2,200,122)
-        period=await invoke("period_summary",start=day,end="2026-01-02")
+        period=await invoke("period_summary",start=day,end=(today+datetime.timedelta(days=1)).isoformat())
         assert period["days_with_meals"]==1
         undo=await invoke("revise_entry",edit=dict(request_id=entry["request_id"],expected_version=1,replacement=None))
         assert undo["removed"] and (await invoke("daily_summary",day=day))["count"]==1

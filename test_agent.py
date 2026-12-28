@@ -1,4 +1,4 @@
-import asyncio, hashlib, tempfile, unittest, uuid
+import asyncio, datetime as dt, hashlib, tempfile, unittest, uuid
 from concurrent.futures import ThreadPoolExecutor
 from fastapi.testclient import TestClient
 from agent_api import Demo, make_app
@@ -20,7 +20,8 @@ class AgentTests(unittest.TestCase):
         self.b=account("b",["summary:read"])
         self.expired=account("a",["summary:read"],"2001")
         self.c=TestClient(make_app(self.store,grants))
-        self.day="2026-01-01"
+        self.first=dt.date.today()-dt.timedelta(days=40)      # entries must be recent
+        self.day=self.first.isoformat()
         self.url="/v1/summary/"+self.day
         self.meal=dict(description="芝士蛋糕",items=[dict(name="芝士蛋糕",grams=110,key="cheese_cheddar")])
         self.exercise=dict(day=self.day,request_id=str(uuid.uuid4()),activity="walk",burned=200)
@@ -168,9 +169,22 @@ class AgentTests(unittest.TestCase):
     def test_range(self):
         self.post(self.exercise)
         url="/v1/range/"+self.day+"/"
-        r=self.c.get(url+"2026-01-03",headers=self.a).json()
+        r=self.c.get(url+(self.first+dt.timedelta(days=2)).isoformat(),headers=self.a).json()
         self.assertEqual((r["days_with_entries"],r["days_with_meals"],r["totals"]["burned"]),(1,0,200))
-        self.assertEqual(self.c.get(url+"2026-02-15",headers=self.a).status_code,422)
+        self.assertEqual(self.c.get(url+(self.first+dt.timedelta(days=45)).isoformat(),headers=self.a).status_code,422)
+    def test_dates(self):
+        today=dt.datetime.now(dt.timezone.utc).date()
+        def at(days,path="/v1/exercise",**kw):
+            day=(today+dt.timedelta(days=days)).isoformat()
+            return self.post(dict(self.exercise,day=day,request_id=str(uuid.uuid4()),**kw),path=path).status_code
+        self.assertEqual([at(d) for d in (0,1,-1,-365)],[200]*4)
+        self.assertEqual([at(d) for d in (3,400,-400,-40000)],[422]*4)
+        meal=dict(description="米饭",items=[dict(name="米饭",key="rice_cooked",grams=100)],kind="lunch",day="2099-12-31",request_id=str(uuid.uuid4()))
+        self.assertEqual(self.post(meal,path="/v1/meals").status_code,422)
+        self.post(self.exercise)
+        edit=dict(request_id=self.exercise["request_id"],expected_version=1,replacement=dict(self.exercise,day="1900-01-01"))
+        self.assertEqual(self.post(edit,path="/v1/revise").status_code,422)
+        self.assertEqual(self.c.get(self.url,headers=self.a).json()["burned"],200)
     def test_revision(self):
         self.post(self.exercise)
         edit=dict(request_id=self.exercise["request_id"],expected_version=1,replacement=dict(self.exercise,burned=222))
