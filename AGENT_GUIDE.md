@@ -53,3 +53,19 @@ python smoke_agent.py
 MCP 示例 `{"request":{"query":"Conaprole 常温全脂奶","amount":300,"unit":"ml"}}`。HTTP 直接发送 request 内的对象。单位为 g、ml 或 serving（标准份，最多 20 份，可用小数）。中国菜单按标准份，查询时写明地区，例如麦当劳中国 巨无霸。不要把份数作为克数提交。仅 matched 可展示换算结果，附来源及基准量。clarify 请用户从候选中确认，unit_mismatch 请补充正确单位的用量，not_found 请补充包装照片。查询不调用模型，也不写日记。不要把毫升直接当克提交到 log_meal。
 
 用户同意且已有 labels:read 时可传 personal=true。按授权用户的完整名称或条码查询个人收藏，未命中再查厂商。带条码收藏请用条码查询。个人收藏表示用户核对，厂商信息附原始链接。个人库不可用返回 503，演示库仅支持厂商查询。
+
+## USDA 基础食材查询
+
+来源为 [USDA FoodData Central SR Legacy 2018](https://fdc.nal.usda.gov/download-datasets/)，公共领域 CC0。仅引用每 100 克可食部分的千卡、蛋白质、碳水和脂肪。保留英文原名，部分中西语关键词来自旧库的 NDB 编号映射及人工词典。此库与旧版 SR28 存在交集，不能直接把条数相加。未混入私人收藏和开放食品事实库。
+
+调用 lookup_food_label 时先传 query 为米饭、unit 为 g、amount 为 150。clarify 表示需要结合原名、部位和烹调状态选择候选，禁止自动使用首项。用户确认后将 query 换为候选的 FDC:168878，保持原用量。matched 返回 195 kcal 及来源。zero_energy 不写日记。搜索仅返回部分候选，未命中可改用英文。查询不调用模型。
+
+更新时从 usda_catalog.SOURCE 下载该版官方 CSV ZIP，运行以下命令并审查计数和版本差异。禁止直接切换到 Branded 或其他字段定义不同的数据集。
+
+```sh
+python usda_catalog.py /tmp/sr.zip
+python -m unittest test_agent test_label_eval
+python smoke_agent.py
+```
+
+首批 7793 个 FDC ID，压缩文件 sr_legacy.json.gz 与模块同目录。原包 SHA256 为 b80817294b8850530aaedf2e515c02593b1824f763a0ff356e5c2081643e6fd0。冲突值、缺失营养素、越界值不进入结果。结构检查无法验证食品选择或实际份量。

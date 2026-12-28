@@ -79,6 +79,23 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(find("Schneck Jamón Cocido Extra","g",40).json()["record"]["calories"],92)
         self.assertEqual(find("Schneck 咸血肠","g",50).json()["status"],"not_found")
 
+    def test_usda(self):
+        def lookup(name,unit="g",auth=None):
+            return self.c.post("/v1/labels/lookup",headers=auth or self.a,
+                               json=dict(query=name,unit=unit,amount=150))
+        self.assertEqual(lookup("米饭",auth=self.b).status_code,403)
+        found=lookup("米饭").json()
+        self.assertEqual(found["status"],"clarify")
+        key=found["candidates"][0]["query"]
+        self.assertEqual(key,"FDC:168878")
+        self.assertEqual(lookup(key).json()["record"]["calories"],195)
+        self.assertEqual(lookup(key,"ml").json()["status"],"unit_mismatch")
+        self.assertEqual(lookup("FDC:999999999").json()["status"],"not_found")
+        self.assertEqual(lookup("鸡胸肉").json()["candidates"][0]["query"],"FDC:171477")
+        self.assertNotIn("leaves",lookup("红薯").json()["candidates"][0]["name"])
+        self.assertTrue(lookup("boniato").json()["candidates"])
+        self.assertEqual(lookup("4006381333931").json()["status"],"not_found")
+
     def test_private_lookup(self):
         from personal_foods import identity
         body=dict(query="Conaprole 常温全脂奶",unit="ml",amount=300,personal=True)

@@ -56,6 +56,15 @@ def lookup_label(store, uid, request):
                 return calculate(product, "user_confirmed")
         except Exception:
             raise HTTPException(503, "Personal label could not be verified") from None
+    import usda_catalog as usda
+    ref=re.fullmatch(r"fdc:(\d+)",name,re.I)
+    if ref:
+        food=usda.product(ref[1])
+        if food is None:
+            return dict(status="not_found",candidates=[])
+        if request.unit=="g" and food["values"][0]*request.amount/100 < 0.05:
+            return dict(status="zero_energy",name=food["name"],url=food["url"])
+        return calculate(food,"USDA SR Legacy",food["url"])
     candidates = []
     for label in CATALOG:
         product = label.title
@@ -65,6 +74,8 @@ def lookup_label(store, uid, request):
                                   values=label.values,market=label.market), "manufacturer", label.url)
         if any(name.casefold() in alias for alias in aliases):
             candidates.append(dict(name=product, zh=label.zh, unit=label.unit, market=label.market))
+    if not candidates and not code:
+        candidates=usda.search(name)
     return dict(status="clarify" if candidates else "not_found", candidates=candidates)
 
 

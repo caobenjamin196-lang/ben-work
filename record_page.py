@@ -193,10 +193,43 @@ def render(ctx, d):
             saved_product=st.session_state.pop("pf_saved",None)
             if saved_product:
                 st.success(tr("已收藏，未计入饮食。到「我的食品」选择实际用量。","Guardado sin sumar a la dieta. Elegí la cantidad en Mis alimentos."))
-            library=st.radio(tr("标签来源","Origen"),["catalog","mine","new"],
-                             format_func=lambda k:{"catalog":tr("厂商","Fabricante"),"mine":tr("我的食品","Mis alimentos"),"new":tr("新增","Nuevo")}[k],
+            library=st.radio(tr("标签来源","Origen"),["catalog","usda","mine","new"],
+                             format_func=lambda k:{"catalog":tr("厂商","Fabricante"),"usda":tr("基础食材","USDA"),"mine":tr("我的食品","Mis alimentos"),"new":tr("新增","Nuevo")}[k],
                              horizontal=True,key="label_source")
-            if library=="new":
+            if library=="usda":
+                import usda_catalog as usda
+                from label_eval import Label
+                st.caption(tr("美国农业部 FoodData Central · SR Legacy 2018。按可食部分克重换算。请核对英文原名、生熟和部位。",
+                              "USDA FoodData Central · SR Legacy 2018. Peso comestible. Revisá corte y cocción."))
+                query=st.text_input(tr("查食材（如鸡胸肉、熟牛肉、rice）","Buscar alimento (pollo, boniato, rice)"),
+                                    max_chars=100,key="usda_search")
+                if len(query.strip())>=2:
+                    options={r["query"]:r["name"] for r in usda.search(query,40)}
+                    if not options:
+                        st.info(tr("未找到，请试英文或更具体的食材名。","Sin resultados. Probá en inglés."))
+                    else:
+                        selected=st.selectbox(tr("核对并选择食材","Verificá y elegí"),list(options),index=None,
+                                              format_func=lambda k:options[k]+" · "+k,
+                                              key="fdc_pick_"+hashlib.sha256(query.encode()).hexdigest()[:16])
+                        if selected:
+                            food=usda.product(selected.split(":")[1])
+                            st.link_button("USDA · "+selected,food["url"])
+                            prefix=f"fdc_{scope}_{selected}_{st.session_state.get('saves',0)}"
+                            grams=st.number_input(tr("可食重量 (g)","Peso comestible (g)"),1.0,3000.0,100.0,key=prefix)
+                            values=Label(food["name"],"","","g",100,food["values"],0).portion(grams)
+                            st.write(f"{values['calories']:g} kcal · "+tr("蛋白质","Proteína")+f" {values['protein']:g} g · "+
+                                     tr("碳水","Carbohidratos")+f" {values['carbs']:g} g · "+tr("脂肪","Grasas")+f" {values['fat']:g} g")
+                            if not values["calories"]:
+                                st.info(tr("当前日记不支持零热量条目。","No se guardan entradas de cero kcal."))
+                            elif st.button(tr("确认记下","Guardar"),key=prefix+"_save",type="primary"):
+                                item=validate(dict(food=f"{food['name']} {grams:g} g",**values))
+                                reliability.save_entry(ctx,dict(item,origin="usda_sr_legacy",fdc_id=selected,
+                                    label_url=food["url"],date=day,kind=kind,created=now_iso()))
+                                for key in ("draft","draft_meta","std_note","food_review"):
+                                    st.session_state.pop(key,None)
+                                st.session_state.saves=st.session_state.get("saves",0)+1
+                                st.rerun()
+            elif library=="new":
                 personal_foods.add(ctx,st)
             elif library=="mine":
                 personal_item=personal_foods.choose(ctx,st,scope)
