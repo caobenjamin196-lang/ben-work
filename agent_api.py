@@ -142,6 +142,8 @@ def preview(meal):
                 raise HTTPException(422,"Provide serving kcal and macros for unmatched foods")
             if not i["kcal"] and 4*(i["protein"]+i["carbs"])+9*i["fat"]>10:
                 raise HTTPException(422,"Zero kcal does not fit the macros")
+            if not i["kcal"] and nutrition.zero_drink(i["name"]):
+                continue
             warnings.append("核对估算份量及营养值" if meal.lang=="zh" else "Revisá la estimación")
     skipped=[]
     try:

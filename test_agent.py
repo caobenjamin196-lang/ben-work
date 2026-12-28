@@ -66,6 +66,10 @@ class AgentTests(unittest.TestCase):
         rice=dict(name="米饭",key="rice_cooked",grams=150)
         result=self.post(dict(description="米饭和零度可乐",items=[rice,drink]),path="/v1/preview")
         self.assertEqual((result.status_code,result.json()["record"]["calories"],result.json()["count"]),(200,195,2))
+        for name,ask in (("零度可乐",False),("矿泉水",False),("Coca Zero",False),("agua mineral",False),("无糖绿茶",False),("té sin azúcar",False),
+                         ("可乐",True),("Coca Cola",True),("无糖奶茶",True),("无糖饼干",True),("肘子",True),("椰子水",True),("agua de coco",True)):
+            found=self.post(dict(description=name,items=[rice,dict(drink,name=name)]),path="/v1/preview").json()
+            self.assertEqual(bool(found["review"]),ask,name)
         self.assertEqual(self.post(dict(description="米饭和可乐",items=[rice,dict(name="某饮料",grams=330)]),path="/v1/preview").status_code,422)
         self.assertEqual(self.post(dict(description="零度可乐",items=[drink]),path="/v1/preview").status_code,422)
         self.assertEqual(self.post(dict(description="米饭和可乐",items=[rice,dict(drink,carbs=35)]),path="/v1/preview").status_code,422)

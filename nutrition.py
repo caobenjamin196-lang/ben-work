@@ -352,6 +352,17 @@ def name_check(name, key):
     return 2 if key == "cola" or n[-1] in _ANOTHER_ZH and n[-1] not in own else 1
 
 
+_WATER = r"(矿泉|纯净|白开|温开|苏打|气泡|饮用)?水|开水|agua( mineral| con gas| sin gas| de la canilla| potable)*|[aá]gua( mineral| com g[aá]s| sem g[aá]s)*|soda"
+_DIET = r"零度|零卡|零糖|无糖|0 ?糖|0 ?卡|zero|light|diet|sin az[uú]car|sem a[cç][uú]car"
+_DRINK = r"可乐|雪碧|芬达|汽水|茶|咖啡|气泡水|苏打水|\bcoca\b|cola\b|pepsi|sprite|fanta|gaseosa|refresco|refrigerante|\bt[eé]\b|\bch[aá]\b|\bmate\b|caf[eé]"
+
+
+def zero_drink(name):
+    """A drink that really has no energy by its own name. "Cola" alone does not: 0 kcal there is worth a question."""
+    name = str(name or "").strip().casefold()
+    return bool(re.fullmatch(_WATER, name) or re.search(_DIET, name) and re.search(_DRINK, name) and not re.search(r"奶|leche|leite", name))
+
+
 def review_foods(data, description, lang="zh"):
     """Return a copy and review prompts. Never infer which cheese belongs to which dish.
 
