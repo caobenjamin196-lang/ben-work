@@ -24,6 +24,15 @@ class TestPersonal(unittest.TestCase):
                           ("carbs",100),("energy","NaN"),("protein",-1),("fat","<0.5"),("energy_unit","")):
             self.assertRaises(ValueError,pf.checked,dict(self.raw,**{field:bad}))
         self.assertTrue(pf.checked(dict(self.raw,energy=1900))[1])
+    def test_kj_called_kcal(self):
+        with self.assertRaisesRegex(ValueError,"kJ"):
+            pf.checked(dict(self.raw,energy=2139,energy_unit="kcal",protein=9.7,carbs=57.4,fat=26.1))
+        self.assertFalse(pf.checked(dict(self.raw,energy=2139,protein=9.7,carbs=57.4,fat=26.1))[1])
+    def test_zero_energy(self):
+        tea=dict(self.raw,unit="ml",energy=0,protein=0,carbs=0,fat=0)
+        product,warn=pf.checked(tea)
+        self.assertEqual((product["values"],warn),([0,0,0,0],False))
+        self.assertRaises(ValueError,pf.checked,dict(tea,carbs=10))
     def test_store(self):
         p,_=pf.checked(dict(self.raw,image="drop",uid="ignore"))
         self.assertNotIn("image",p)

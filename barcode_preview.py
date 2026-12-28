@@ -90,6 +90,14 @@ def portion(item,amount,unit):
     return Label(item["name"],"","",unit,100,item["values"],0).portion(amount)
 
 
+def to_label(st,code):
+    """on_click: go to "new label" with the camera ready and the code filled in."""
+    ss=st.session_state
+    ss["label_source"]="new"
+    ss["pf_code"]=code
+    ss["pf_"+str(ss.get("pf_cycle",0))+"mode"]=2
+
+
 def panel(st,tr,market=None):
     from food_markets import restrict
     st.caption(tr("仅在点击查询时将条码发给 Open Food Facts。社区数据仅供核对，不保存。请核实包装、每百克或每百毫升单位。","Solo se envía el código al consultar. Datos comunitarios sin guardar. Verificá el envase y la unidad por 100 g o ml."))
@@ -114,8 +122,11 @@ def panel(st,tr,market=None):
     if item["status"]!="preview":
         messages={"check_market":tr("未确认该销售市场，请核对当地包装。","Mercado sin confirmar. Verificá el envase local."),"rate_limit":tr("查询过快，请稍后再试。","Esperá antes de reintentar."),
                   "unavailable":tr("查询服务暂不可用。","Servicio no disponible."),
-                  "not_found":tr("未找到条码，可到「新增」核对包装。","Sin resultados. Revisá la etiqueta en Nuevo.")}
+                  "not_found":tr("未找到条码，可以拍下包装上的营养标签。","Sin resultados. Podés fotografiar la etiqueta.")}
         st.info(messages.get(item["status"],tr("资料不完整或有冲突，请核对实物标签。","Datos incompletos o inconsistentes. Revisá el envase.")))
+        if item["status"]!="rate_limit":
+            st.button(tr("改为拍营养标签","Fotografiar la etiqueta"),key="off_to_label",type="primary",on_click=to_label,args=(st,barcode(raw)))
+            st.caption(tr("收藏一次，以后用条码就能找到。","La guardás una vez y después la encontrás por el código."))
         return
     if item.get("missing_serving"):
         st.caption(tr("缺少每份大小，仅按百克或百毫升数据预览。","Sin tamaño de porción. Solo se usa la base de 100 g o ml."))

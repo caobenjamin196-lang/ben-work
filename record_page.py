@@ -398,6 +398,8 @@ def render(ctx, d):
     if not ex and ctx["me"]["role"]=="admin" and cfg.get("text"):
         model_check(ctx)
         label_check(ctx)
+        import label_photos
+        label_photos.panel(ctx,st)
     if ex:
         recent = {}
         for r in sorted(ctx["rows_all"].values(), key=lambda r: (r["date"], r.get("created", "")), reverse=True):

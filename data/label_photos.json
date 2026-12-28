@@ -1,0 +1,23 @@
+{"note": "Values read by eye from 20 package photos of Open Food Facts (CC BY-SA). The photos are not in this repository. Each column: base, unit, kcal, kJ, protein, carbs, fat. null: not legible in the photo, so a reader must leave it empty.",
+"photos": {
+"china_01": [[100,"g",null,2139,9.7,57.4,26.1]],
+"china_02": [[100,"g",null,1574,14.0,null,null]],
+"china_03": [[100,"g",null,1926,12.2,66.7,15.8]],
+"china_04": [[100,"g",null,794,1.4,18.1,12.5]],
+"china_05": [[100,"g",null,289,0,17.0,0],[100,"g",null,292,0,17.2,0],[100,"g",null,258,0,15.2,0]],
+"china_06": [[100,"g",null,2375,7.4,47.4,39.0]],
+"china_07": [[100,"ml",75,315,1,14,0.7]],
+"china_08": [[100,"ml",null,0,0,0,0]],
+"china_09": [[130,"g",null,2304,8.0,84.0,20.0]],
+"china_10": [[100,"g",null,1359,18.0,0,28.0]],
+"uruguay_01": [[100,"g",23,95,1.3,3.6,0.1]],
+"uruguay_02": [[13,"ml",108,452,0,0,12]],
+"uruguay_03": [[100,"g",490,2058,5.5,65,23],[30,"g",147,null,1.6,19,6.9]],
+"uruguay_04": [[2,"g",20,10,0.2,0.1,0.0]],
+"uruguay_05": [[100,"g",389,null,12,68,7.7],[30,"g",115,null,3.6,20,2.3]],
+"uruguay_06": [[100,"g",436,null,7.5,70,14]],
+"uruguay_07": [[100,"g",444,null,5.9,70,15],[30,"g",133,null,1.8,21,4.4]],
+"uruguay_08": [[100,"g",392,null,6.1,61,14],[46,"g",180,null,2.8,28,6.4]],
+"uruguay_09": [[13,"ml",107,439,0,0,12]],
+"uruguay_10": [[20,"g",30,null,0,7.3,0],[100,"g",148,null,0,null,0]]
+}}
