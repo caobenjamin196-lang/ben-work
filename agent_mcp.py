@@ -1,9 +1,15 @@
 """Local stdio client. The Agent never receives the bearer credential as a tool argument."""
 import os
 import httpx
+import chain_menu
 from mcp.server.fastmcp import FastMCP
 from agent_api import Meal, MealEntry, Exercise, Revision, LabelQuery
 from datetime import date
+from recipe_preview import Recipe, Drink
+from cn_index import Query
+from regional_catalog import MENU as REGIONAL, Entry
+from latam_recipes import Request as RegionalRequest, DISHES
+from home_dish import Dish, MENU
 
 mcp=FastMCP("Nutrition diary")
 
@@ -12,6 +18,61 @@ def call(path, payload=None):
                       headers={"Authorization":"Bearer "+os.environ["DIARY_TOKEN"]}) as client:
         response=client.get(path) if payload is None else client.post(path,json=payload.model_dump(mode="json"))
         return {"status":response.status_code,"result":response.json()}
+
+@mcp.tool()
+def local_brands(market:str)->dict:
+    """Verified local product names and unit grams by UY AR PE MX BR. Missing grams means units only. Never substitute another country."""
+    return {k:v[:2] for k,v in chain_menu.ITEMS.get(market.upper(),{}).items()}
+
+@mcp.tool()
+def preview_local_product(request:chain_menu.Serving)->dict:
+    """Choose exact market and item code using local_brands. Use consumed units OR consumed grams. Confirm local product and amount first. Read-only."""
+    return call("/v1/latam/brand/preview",request)
+
+@mcp.tool()
+def regional_directory(market:str)->dict:
+    """List local names for one country code UY AR MX BR CO PE CL VE. Use preview_directory_entry."""
+    return {r["dish"]:bool(r["recipe_source"]) for r in REGIONAL.get(market.upper(),{}).values()}
+
+@mcp.tool()
+def preview_directory_entry(request:Entry)->dict:
+    """Use exact country and dish. First ask with country, dish and context. For home, supply actual grams and label overrides per 100g. For restaurant/chain request local label per 100g, reference, size_g, brand if chain. Never infer weights, use checked only on explicit confirmation. Read only."""
+    return call("/v1/latam/catalog/preview",request)
+
+@mcp.tool()
+def regional_menu()->dict:
+    """List supported country-specific dishes. No writes."""
+    return {k:v[:2] for k,v in DISHES.items()}
+
+@mcp.tool()
+def preview_regional_dish(request:RegionalRequest)->dict:
+    """Use regional_menu and exact country and dish. Ask about all weights including retained oil and sugar, extras and fraction. No inferred amounts. Only set checked after explicit confirmation, no writes."""
+    return call("/v1/latam/preview",request)
+
+@mcp.tool()
+def reference_dish(request:Query)->dict:
+    """Read-only Chinese guide lookup. Pass exact dish first. Ask user to select variant id and confirm raw edible weights, proxies, oil_g, sugar_g and fraction. Set checked only after explicit confirmation. Never infer missing weights or record."""
+    return call("/v1/home-dishes/reference",request)
+
+@mcp.tool()
+def list_home_dishes()->dict:
+    """Supported Chinese names and aliases for read-only preview."""
+    return {names[0]:list(names[1:]) for names in MENU.values()}
+
+@mcp.tool()
+def preview_home_dish(request:Dish)->dict:
+    """Estimate one supported Chinese dish (see list_home_dishes). First pass dish only. Show template assumptions, ask questions, update grams by ingredient key, eggs OR net egg grams, oil_steps OR total oil, fraction eaten (0,1]. Do not infer an eaten portion or add rice. No writes."""
+    return call("/v1/home-dishes/preview",request)
+
+@mcp.tool()
+def preview_recipe(recipe:Recipe)->dict:
+    """Split one batch into weighed ingredients. Resolve questions with the user, then submit confirmed choices keyed by index with exact fragment and FDC:ID, fraction eaten and extras_checked for oils and sauces. Never invent amounts or save."""
+    return call("/v1/recipes/preview",recipe)
+
+@mcp.tool()
+def preview_drink(drink:Drink)->dict:
+    """Use full beverage kcal per 100 ml with consumed ml OR grams of pure ethanol for partial energy only. Never add the two or infer mixers."""
+    return call("/v1/drinks/preview",drink)
 
 @mcp.tool()
 def lookup_food_label(request:LabelQuery)->dict:

@@ -249,13 +249,136 @@ def _labels():
 
 def local_name(code,lang="zh"):
     """The everyday name and state of an entry, for people who do not read the English description. May be empty."""
+    if code in _BEEF.values():
+        pct=next(k for k,v in _BEEF.items() if v==code)
+        return f"生牛肉末 · {pct}%脂肪" if lang=="zh" else f"Carne vacuna molida cruda · {pct}% grasa"
+    specific={
+        "171474":("带皮鸡胸 · 生","Pechuga con piel · cruda"),
+        "171075":("带皮鸡胸 · 烤","Pechuga con piel · asada"),
+        "171076":("带皮鸡胸 · 炖煮","Pechuga con piel · guisada"),
+        "171478":("去皮鸡胸 · 炖煮","Pechuga sin piel · guisada"),
+        "168249":("猪小里脊 · 生","Solomillo de cerdo · crudo"),
+        "168250":("猪小里脊 · 烤","Solomillo de cerdo · asado"),
+        "168313":("猪小里脊 · 上火烤","Solomillo de cerdo · a la parrilla"),
+    }
+    if code in specific:
+        return specific[code][0 if lang=="zh" else 1]
+    if code not in _labels() and code in candidate_index()[2]:
+        return candidate_index()[2][code][{"zh":0,"es":1,"pt":2}.get(lang,1)]
     if code not in _labels():
         return ""
     state,zh,es=_labels()[code]
     return " · ".join(x for x in ((zh if lang=="zh" else es),SHOWN["zh" if lang=="zh" else "es"].get(state)) if x)
 
 
+# Narrow exact grammar. None delegates to ordinary search, [] means the requested
+# preparation is unsupported or conflicting. Never strip unknown brand words.
+_CUTS = {
+    "breast": ("鸡胸肉", "鸡胸", "鸡脯肉", "pechuga de pollo", "pechuga", "peito de frango"),
+    "belly": ("猪五花", "猪五花肉", "五花肉", "panceta de cerdo", "barriga de porco"),
+    "loin": ("猪里脊", "猪里脊肉", "猪小里脊", "solomillo de cerdo", "file mignon suino"),
+    "ground": ("牛肉末", "牛肉馅", "牛绞肉", "carne picada vacuna", "carne molida de res",
+               "carne bovina moida", "carne moida", "carne picada"),
+}
+_BEEF = {3:"173111", 5:"171790", 7:"173110", 10:"174030",
+         20:"174036", 25:"174037", 30:"168652"}
+_PREP = {
+    "grill": r"炭烤|\b(?:a la plancha|a la parrilla|grelhad[oa]s?|na chapa)\b",
+    "fried": r"油炸|炸|\bfrit[oa]s?\b",
+    "raw": r"生重|生的|生|\b(?:crud[oa]s?|cru[as]?|cruas)\b",
+    "wet": r"水煮|煮熟|煮|炖|\b(?:hervid[oa]s?|sancochad[oa]s?|cozid[oa]s?|cocid[oa]s?)\b",
+    "roast": r"烤制|烤|\b(?:al horno|ao forno|asad[oa]s?|assad[oa]s?)\b",
+    "cooked": r"熟重|熟",
+    "skin": r"带皮|有皮|\b(?:con piel|com pele)\b",
+    "plain": r"去皮|无皮|\b(?:sin piel|sem pele)\b",
+}
+_PREP = {k:re.compile(v) for k,v in _PREP.items()}
+
+
+def cut_candidates(text):
+    q=norm(text)
+    if not any(alias in q for group in _CUTS.values() for alias in group):
+        return None
+    # norm removes percent signs, so require an actual percentage in the input.
+    ratio=re.search(r"(?<![0-9.,])([0-9]{1,2})\s*%",unicodedata.normalize("NFKC",text))
+    fat=None
+    if ratio:
+        fat=int(ratio[1])
+        q=re.sub(r"(?:脂肪含量|脂肪|含脂)\s*"+ratio[1]+r"(?![0-9])|(?<![0-9])"+ratio[1]+
+                 r"\s*(?:脂肪|de grasa\b|grasa\b|de gordura\b|gordura\b)", " ",q,count=1)
+    flags=set()
+    for flag,pattern in _PREP.items():
+        if pattern.search(q):
+            flags.add(flag)
+            q=pattern.sub(" ",q)
+    if not flags and not ratio:
+        return None
+    q=" ".join(q.split())
+    cut=next((k for k,v in _CUTS.items() if q in v),None)
+    if not cut:
+        return [] if ratio or flags & {"skin","plain"} else None
+    modes=flags-{"skin","plain"}
+    if len(modes)>1 or {"plain","skin"} <= flags:
+        return []
+    mode=next(iter(modes),None)
+    if cut!="breast" and flags & {"plain","skin"}:
+        return []
+    if fat is not None:
+        return [_BEEF[fat]] if cut=="ground" and mode=="raw" and fat in _BEEF else []
+    if cut=="ground":
+        return list(_BEEF.values()) if mode=="raw" else []
+    if cut=="breast":
+        if mode in ("fried","grill"):
+            if "skin" in flags:
+                return []
+            return ["171078" if mode=="fried" else "171534"]
+        raw,wet,roast=("171474","171076","171075") if "skin" in flags else ("171077","171478","171477")
+        return {"raw":[raw],"wet":[wet],"roast":[roast],"cooked":[wet,roast],None:[raw,wet,roast]}[mode]
+    if cut=="belly":
+        return ["167812"] if mode=="raw" else []
+    return {"raw":["168249"],"roast":["168250"],"cooked":["168250","168313"]}.get(mode,[])
+
+
+@lru_cache(maxsize=1)
+def candidate_index():
+    """Separate candidates from the curated everyday names."""
+    path=FILE.parent/"alias_candidates.json"
+    if not path.is_file():
+        return {},{},{}
+    records=json.loads(path.read_text(encoding="utf8"))
+    exact,facets,labels={},{},{}
+    for code,(english,*translations) in records.items():
+        if code not in index() or index()[code][0]!=english:
+            continue
+        labels[code]=translations
+        for lang,label in zip(("zh","es","pt"),translations):
+            exact.setdefault(norm(label),set()).add(code)
+            for term in label.split(" · "):
+                facets.setdefault((lang,norm(term)),set()).add(code)
+    return exact,facets,labels
+
+
+def candidate_matches(text,limit):
+    exact,facets,labels=candidate_index()
+    codes=exact.get(norm(text),set())
+    if not codes and "·" in text:
+        parts=[norm(part) for part in text.split("·")]
+        if len(set(parts))>=2:
+            codes=set()
+            for lang in ("zh","es","pt"):
+                codes.update(set.intersection(*(facets.get((lang,part),set()) for part in parts)))
+    return [dict(name=index()[i][0],query="FDC:"+i,unit="g",source="USDA SR Legacy",
+                 review_required=True,labels=dict(zip(("zh","es","pt"),labels[i])))
+            for i in sorted(codes)[:limit]]
+
+
 def search(text,limit=15,market=None):
+    if "·" in text or "+" in text:
+        return candidate_matches(text.replace("+","·"),limit)
+    strict=cut_candidates(text)
+    if strict is not None:
+        return [dict(name=index()[i][0], query="FDC:"+i, unit="g", source="USDA SR Legacy")
+                for i in strict if i in index()][:limit]
     first=[i for i in by_name(text,market) if i in index()]
     others=[r for r in _words(text,limit) if r["query"][4:] not in first]
     return ([dict(name=index()[i][0],query="FDC:"+i,unit="g",source="USDA SR Legacy") for i in first]+others)[:limit]

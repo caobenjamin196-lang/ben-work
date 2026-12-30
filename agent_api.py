@@ -15,6 +15,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 import agent_ledger as ledger
+import recipe_preview as recipes
+import home_dish
+import cn_index
+import latam_recipes
+import regional_catalog
+import chain_menu
 import nutrition
 import core
 
@@ -96,8 +102,19 @@ def lookup_label(store, uid, request):
                                   values=label.values,market=label.market), "manufacturer", label.url)
         if any(name.casefold() in alias for alias in aliases):
             candidates.append(dict(name=product, zh=label.zh, unit=label.unit, market=label.market))
+    from portion_query import parse
+    parsed=parse(name)
+    if parsed and not candidates:
+        if "reason" in parsed:
+            return dict(status="clarify",candidates=[],**parsed)
+        if request.unit!="g" or request.amount!=parsed["edible_g"]:
+            return dict(status="clarify",reason="weight_conflict",candidates=[],**parsed)
+        return dict(status="clarify",candidates=usda.search(parsed["food"],market=request.market),
+                    **parsed)
     if not candidates and not code:
         candidates=usda.search(name,market=request.market)
+        if not candidates and usda.cut_candidates(name)==[]:
+            return dict(status="clarify", candidates=[], reason="check_cut_preparation_or_fat")
     return dict(status="clarify" if candidates else "not_found", candidates=candidates)
 
 
@@ -301,6 +318,50 @@ def make_app(store, grants, per_minute=60, max_body=100_000):
             return lookup_label(store, grant["uid"], request)
         except ValueError:
             raise HTTPException(422, "Portion outside supported range") from None
+
+    @app.post("/v1/latam/brand/preview")
+    def brand_serving(request:chain_menu.Serving,authorization:str=Header(default="")):
+        identity(authorization,"preview")
+        return chain_menu.preview(request)
+
+    @app.post("/v1/latam/catalog/preview")
+    def catalog_preview(request:regional_catalog.Entry,authorization:str=Header(default="")):
+        identity(authorization,"preview")
+        try:
+            return regional_catalog.preview(request)
+        except ValueError:
+            raise HTTPException(422,"Check evidence, ingredients or quantities") from None
+
+    @app.post("/v1/latam/preview")
+    def regional_preview(request:latam_recipes.Request,authorization:str=Header(default="")):
+        identity(authorization,"preview")
+        try:
+            return latam_recipes.preview(request)
+        except ValueError:
+            raise HTTPException(422,"Invalid ingredients or amounts") from None
+
+    @app.post("/v1/home-dishes/reference")
+    def guide_reference(request:cn_index.Query,authorization:str=Header(default="")):
+        identity(authorization,"preview")
+        try:
+            return cn_index.lookup(request)
+        except ValueError:
+            raise HTTPException(422,"Invalid variant or quantities") from None
+
+    @app.post("/v1/home-dishes/preview")
+    def home_estimate(request:home_dish.Dish,authorization:str=Header(default="")):
+        identity(authorization,"preview")
+        return home_dish.preview(request)
+
+    @app.post("/v1/recipes/preview")
+    def recipe_estimate(recipe:recipes.Recipe,authorization:str=Header(default="")):
+        identity(authorization,"preview")
+        return recipes.preview(recipe)
+
+    @app.post("/v1/drinks/preview")
+    def drink_estimate(drink:recipes.Drink,authorization:str=Header(default="")):
+        identity(authorization,"preview")
+        return drink.result()
 
     @app.post("/v1/preview")
     def estimate(meal:Meal,authorization:str=Header(default="")):

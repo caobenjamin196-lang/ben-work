@@ -1,0 +1,2 @@
+market,brand,name,pack,gtin,version,base,unit,energy,energy_unit,protein,carbs,fat,source,license,grade,verified
+UY,Demo,Milk,1 L,,2025-01-01,200,ml,"418,4",kJ,5,20,0,https://example.invalid/test,synthetic only,B,2025-01-02

@@ -212,8 +212,69 @@ class AgentTests(unittest.TestCase):
         body["query"]="4006381333932"
         self.assertEqual(query().status_code,422)
 
+    def test_recipe_routes(self):
+        path="/v1/recipes/preview"
+        body={"text":"200克熟米饭和10克橄榄油"}
+        self.assertEqual(self.c.post(path,headers=self.reader,json=body).status_code,403)
+        result=self.c.post(path,headers=self.a,json=body).json()
+        self.assertEqual(len(result["items"]),2)
+        self.assertNotIn("portion",result)
+        drink=self.c.post("/v1/drinks/preview",headers=self.a,json={"ethanol_g":10})
+        self.assertIsNone(drink.json()["total_kcal"])
+        self.assertEqual(self.c.post("/v1/drinks/preview",headers=self.a,
+                         json={"ethanol_g":10,"label_kcal_per_100ml":40,"consumed_ml":100}).status_code,422)
+
+    def test_home_dish_preview(self):
+        path="/v1/home-dishes/preview"
+        body={"dish":"番茄炒蛋"}
+        self.assertEqual(self.c.post(path,headers=self.reader,json=body).status_code,403)
+        result=self.c.post(path,headers=self.a,json=body).json()
+        self.assertIsNone(result["portion"])
+        self.assertEqual(result["ingredients"]["oil"],10)
+        body.update(eggs=3,oil_steps=[6,4],fraction=.5,grams={"sugar":0,"tomato":200})
+        self.assertEqual(self.c.post(path,headers=self.a,json=body).json()["portion"]["kcal"],169.45)
+        body["grams"]["oil"]=10
+        self.assertEqual(self.c.post(path,headers=self.a,json=body).status_code,422)
+
+    def test_cn_reference(self):
+        path="/v1/home-dishes/reference"
+        body={"dish":"土豆炖牛肉"}
+        self.assertEqual(self.c.post(path,headers=self.reader,json=body).status_code,403)
+        data=self.c.post(path,headers=self.a,json=body).json()
+        self.assertEqual(data["status"],"choose")
+        body.update(variant=data["variants"][0]["id"],oil_g=0,sugar_g=0,fraction=.5,checked=True)
+        self.assertEqual(self.c.post(path,headers=self.a,json=body).json()["status"],"estimate")
+        body["variant"]="stale"
+        self.assertEqual(self.c.post(path,headers=self.a,json=body).status_code,422)
+
+    def test_regional(self):
+        path="/v1/latam/preview"
+        body=dict(market="VE",dish="Arepa reina pepiada")
+        self.assertEqual(self.c.post(path,headers=self.reader,json=body).status_code,403)
+        self.assertEqual(self.c.post(path,headers=self.a,json=body).json()["status"],"clarify")
+        body.update(grams=dict(maiz=50,pollo=60,palta=25,oil=0,sugar=0),checked=True,fraction=.5)
+        self.assertEqual(self.c.post(path,headers=self.a,json=body).json()["status"],"estimate")
+        body["grams"]["extra"]=3
+        self.assertEqual(self.c.post(path,headers=self.a,json=body).status_code,422)
+
+    def test_directory(self):
+        path="/v1/latam/catalog/preview"
+        body=dict(market="UY",dish="Fainá",grams=dict(garbanzo=100,oil=5,sugar=0),fraction=.5,checked=True)
+        self.assertEqual(self.c.post(path,headers=self.reader,json=body).status_code,403)
+        self.assertEqual(self.c.post(path,headers=self.a,json=body).json()["status"],"estimate")
+        body["context"]="restaurant"
+        self.assertEqual(self.c.post(path,headers=self.a,json=body).status_code,422)
+
+    def test_local_product(self):
+        path="/v1/latam/brand/preview"
+        body=dict(market="UY",item="big-mac",units=.5,confirmed=True)
+        self.assertEqual(self.c.post(path,headers=self.reader,json=body).status_code,403)
+        self.assertEqual(self.c.post(path,headers=self.a,json=body).json()["portion"]["kcal"],266)
+        body["grams"]=108
+        self.assertEqual(self.c.post(path,headers=self.a,json=body).status_code,422)
+
     def test_tools(self):
-        self.assertEqual({x.name for x in asyncio.run(mcp.list_tools())},{"lookup_food_label","period_summary","revise_entry","daily_summary","log_meal","log_exercise","preview_meal"})
+        self.assertEqual({x.name for x in asyncio.run(mcp.list_tools())},{"local_brands","preview_local_product","regional_directory","preview_directory_entry","regional_menu","preview_regional_dish","reference_dish","list_home_dishes","preview_home_dish","preview_recipe","preview_drink","lookup_food_label","period_summary","revise_entry","daily_summary","log_meal","log_exercise","preview_meal"})
     def test_range(self):
         self.post(self.exercise)
         url="/v1/range/"+self.day+"/"

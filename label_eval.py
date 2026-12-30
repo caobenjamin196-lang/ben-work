@@ -125,15 +125,31 @@ def score(label, answer):
     return out
 
 
-def costs(events, ledger):
-    """Missing costs remain unknown. All ledger amounts cover the same period in USD."""
+def costs(events, ledger, *, accepted=None):
+    """Batch costs in USD, including every failed/retried request. None means unknown."""
+    def amount(v):
+        if type(v) not in (int, float) or not 0 <= v < math.inf:
+            raise ValueError("Invalid USD amount")
+        return v
     categories=("cloud","storage","network","human_review","other")
-    priced=[e for e in events if e.get("low_usd") is not None and e.get("high_usd") is not None]
+    if set(ledger)-set(categories):
+        raise ValueError("Unknown batch cost category")
     missing=[k for k in categories if ledger.get(k) is None]
-    overhead=sum(float(ledger[k]) for k in categories if k not in missing)
-    if any(not math.isfinite(float(ledger[k])) or float(ledger[k])<0 for k in categories if k not in missing):
-        raise ValueError("invalid cost")
-    model=[sum(e[k] for e in priced) for k in ("low_usd","high_usd")]
-    unpriced=len(events)-len(priced)
+    overhead=sum(amount(ledger[k]) for k in categories if k not in missing)
+    model=[0.,0.]
+    unpriced=0
+    for event in events:
+        low,high=event.get("low_usd"),event.get("high_usd")
+        if low is None or high is None:
+            unpriced+=1
+            continue
+        if amount(low)>amount(high):
+            raise ValueError("Reversed estimate")
+        model[0]+=low
+        model[1]+=high
+    if accepted is not None and (type(accepted) is not int or not 0<=accepted<=len(events)):
+        raise ValueError("Invalid completed count")
+    total=None if missing or unpriced else [x+overhead for x in model]
     return dict(attempts=len(events),unpriced=unpriced,model_usd=model,missing=missing,
-                total_usd=None if missing or unpriced else [x+overhead for x in model])
+                overhead_usd=overhead,total_usd=total,accepted=accepted,
+                per_complete_usd=[x/accepted for x in total] if total and accepted else None)

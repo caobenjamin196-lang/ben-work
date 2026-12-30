@@ -164,6 +164,7 @@ def render(ctx, d):
             modes["text"] = tr("文字", "Texto")
         modes["again"] = tr("常吃", "Repetir")
         modes["label"] = tr("标签","Etiqueta")
+        modes["home_dish"] = tr("家常菜","Casera")
         modes["manual"] = tr("手填", "Manual")
         if st.session_state.get("rec_mode") not in modes:
             st.session_state.rec_mode = next((m for m in ("photo", "text") if m in modes), "manual")
@@ -188,6 +189,19 @@ def render(ctx, d):
         result_slot = ctx["notice"] = st.container()        # an estimate shows up here, above the inputs, with its confirm button in view
         if mode == "again":
             pass
+        elif mode == "home_dish":
+            import home_dish
+            result=home_dish.panel(st,tr,"home_"+scope+"_"+str(st.session_state.get("saves",0)))
+            if result:
+                values=dict(result["portion"])
+                values["calories"]=values.pop("kcal")
+                name=result["dish"]+tr("（估算）"," (estimación)")+f" {result['fraction']:.1%}"
+                item=validate(dict(food=name,**values))
+                reliability.save_entry(ctx,dict(item,origin="home_dish_estimate",date=day,kind=kind,
+                    created=now_iso(),recipe_grams=result["ingredients"],recipe_basis=result["basis"],
+                    recipe_fraction=result["fraction"]))
+                st.session_state.saves=st.session_state.get("saves",0)+1
+                st.rerun()
         elif mode == "label":
             import personal_foods
             saved_product=st.session_state.pop("pf_saved",None)
@@ -212,13 +226,32 @@ def render(ctx, d):
                               "USDA FoodData Central · SR Legacy 2018. Peso comestible. Revisá corte y cocción."))
                 if market:
                     st.caption(tr("试试这些关键词 · ","Probá con · ")+MARKETS[market][3])
+                st.caption(tr("三语候选筛选可输入 鸡肉+翅+生 或 pollo+ala+crudo。仅供核对，请确认英文部位和做法。",
+                              "Filtrá candidatos con pollo+ala+crudo o frango+asa+cru. Verificá el corte y la preparación en inglés."))
+                from portion_query import calculator
+                calculator(st,tr,"weight_"+str(scope))
+                from recipe_preview import panel as recipe_panel
+                recipe_panel(st,tr,"batch_"+str(scope),market)
                 query=st.text_input(tr("查食材（如鸡胸肉、熟牛肉、rice）","Buscar alimento (pollo, boniato, rice)"),
                                     max_chars=100,key="usda_search")
                 if len(query.strip())>=2:
-                    options={r["query"]:" · ".join(x for x in (usda.local_name(r["query"][4:],ctx.get("lang","zh")),r["name"]) if x)
-                             for r in usda.search(query,40,market)}
-                    if not options:
-                        near=usda.similar(query,ctx.get("lang","zh"))
+                    from portion_query import parse
+                    parsed=parse(query) or {}
+                    blocked="reason" in parsed
+                    lookup=parsed.get("food",query)
+                    options={} if blocked else {r["query"]:" · ".join(x for x in (usda.local_name(r["query"][4:],ctx.get("lang","zh")),r["name"]) if x)
+                             for r in usda.search(lookup,40,market)}
+                    if blocked:
+                        if parsed["reason"]=="confirm_edible_weight":
+                            st.info(tr("请确认称重是否含骨，改填同一状态下去骨后的可食重量。","Confirmá si incluye hueso. Usá el peso comestible sin hueso en el mismo estado."))
+                        elif parsed["reason"]=="confirm_rib_cut_and_method":
+                            st.info(tr("请核对肋排部位和做法，暂不自动匹配。","Verificá corte y cocción de las costillas."))
+                        else:
+                            st.info(tr("请一次查一种食材，核对重量和生熟状态。","Buscá un alimento por vez y revisá el peso y la cocción."))
+                    elif not options and any(s in query for s in ("+","·")):
+                        st.info(tr("候选库没有符合所有条件的条目。","Ningún candidato cumple todos los filtros."))
+                    elif not options:
+                        near=usda.similar(lookup,ctx.get("lang","zh"))
                         st.info(tr("没有完全对应的条目，看看是不是其中一种：","Sin coincidencia exacta. ¿Es alguno de estos?") if near else
                                 tr("没有这种食材的数据。可以换个常用叫法，或用「文字」估算。","No hay datos de este alimento. Probá otro nombre o estimá con «Texto»."))
                         for name in near:
@@ -231,7 +264,8 @@ def render(ctx, d):
                             food=usda.product(selected.split(":")[1])
                             st.link_button("USDA · "+selected,food["url"])
                             prefix=f"fdc_{scope}_{selected}_{st.session_state.get('saves',0)}"
-                            grams=st.number_input(tr("可食重量 (g)","Peso comestible (g)"),1.0,3000.0,100.0,key=prefix)
+                            prefix+=hashlib.sha256(query.encode()).hexdigest()[:16]
+                            grams=st.number_input(tr("可食重量 (g)","Peso comestible (g)"),1.0,3000.0,parsed.get("edible_g",100.0),key=prefix)
                             values=Label(food["name"],"","","g",100,food["values"],0).portion(grams)
                             st.write(f"{values['calories']:g} kcal · "+tr("蛋白质","Proteína")+f" {values['protein']:g} g · "+
                                      tr("碳水","Carbohidratos")+f" {values['carbs']:g} g · "+tr("脂肪","Grasas")+f" {values['fat']:g} g")

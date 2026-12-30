@@ -1,0 +1,62 @@
+{
+  "MX": {
+    "Tacos al pastor": "https://bonviveur.com/es/recetas/tacos-pastor",
+    "Quesadillas": "https://www.recetasnestle.com.co/recetas/quesadillas-mexicanas",
+    "Chiles rellenos": "https://www.casademexico.es/noticia/receta/chiles-rellenos/",
+    "Esquites": "https://www.unicef.org/mexico/media/6916/file/Recetario%20Refrigerios%20Escolares.pdf#page=12",
+    "Churros": "https://www.gob.mx/agricultura%7Cdgsiap/articulos/churros-el-postre-mas-mexicano",
+    "Arroz con leche": "https://laroussecocina.mx/receta/arroz-con-leche",
+    "Huevos rancheros": "https://www.recetasnestle.com.mx/recetas/huevos-rancheros",
+    "Frijoles refritos": "https://laroussecocina.mx/receta/frijoles-refritos/"
+  },
+  "BR": {
+    "Feijoada": "https://www.receitasnestle.com.br/receitas/feijoada",
+    "Pão de queijo": "https://www.receitasnestle.com.br/receitas/pao-de-queijo?_bhlid=0541f5c1eddf62b3cde52329e64440b7ec72e6bd",
+    "Arroz carreteiro": "https://www.seara.com.br/receita/arroz-carreteiro/",
+    "Picanha": "https://www.swift.com.br/receitas/picanha-a-brasileira",
+    "Coxinha": "https://www.receitasnestle.com.br/receitas/coxinha",
+    "Beijinho": "https://www.receitasnestle.com.br/receitas/beijinho",
+    "Bolo de cenoura": "https://www.receitasnestle.com.br/receitas/bolo-de-cenoura-com-cobertura-de-brigadeiro",
+    "Farofa": "https://www.saboresajinomoto.com.br/receita/farofa-a-brasileira"
+  },
+  "PE": {
+    "Ceviche": "https://www.tottus.com.pe/tottus-pe/content/recetas/ceviche-de-pescado-peruano",
+    "Pollo a la brasa": "https://www.ceciliatupac.com/post/pollo-a-la-brasa",
+    "Arroz chaufa": "https://www.tottus.com.pe/tottus-pe/content/recetas/arroz-chaufa",
+    "Arroz con pollo": "https://www.tottus.com.pe/tottus-pe/content/recetas/arroz-con-pollo",
+    "Tallarines verdes": "https://www.tottus.com.pe/tottus-pe/content/recetas/tallarines-verdes",
+    "Chupe de camarones": "https://elcomercio.pe/mag/recetas/receta-de-chupe-de-camarones-3372-noticia/",
+    "Papa rellena": "https://www.recetasnestle.com.pe/recetas/papa-rellena?amp=",
+    "Arroz con leche": "https://www.recetasnestle.com.pe/recetas/arroz-con-leche-2"
+  },
+  "CL": {
+    "Completo italiano": "https://www.bakelschile.cl/recetas/completo-italiano/pdf/#page=1",
+    "Barros Luco": "https://www.bakelschile.cl/recetas/barros-luco-2/",
+    "Barros Jarpa": "https://www.cdbp.gob.cl/noticias/de-comida-rapida-al-sabor-gourmet-4-imperdibles-de-la-sangucheria-chilena",
+    "Chacarero": "https://www.gourmet.cl/recetas/chacarero/",
+    "Empanada de pino": "https://www.tottus.cl/tottus-cl/content/recetas/empanada-de-pino",
+    "Porotos granados": "https://www.tottus.cl/tottus-cl/content/recetas/porotos-granados",
+    "Leche asada": "https://www.tipicochileno.cl/recetas/leche-asada/",
+    "Arroz con leche": "https://iansaagro.cl/recetas/arroz-con-leche/"
+  },
+  "CO": {
+    "Arepa de huevo": "https://www.recetasnestle.com.co/recetas/arepa-de-huevo",
+    "Arepa de choclo": "https://www.recetasnestle.com.co/recetas/arepa-de-choclo",
+    "Arroz con coco": "https://sac.org.co/receta-fedearroz-arroz-con-coco/",
+    "Papas chorreadas": "https://www.alimentosparaaprender.gov.co/sites/default/files/2025-04/Documento%20te%CC%81cnico%20de%20recetas%20y%20a%CC%81lbum%20fotogra%CC%81fico.pdf#page=84",
+    "Changua": "https://www.recetasnestle.com.co/index.php/recetas/changua",
+    "Caldo de costilla": "https://www.recetasnestle.com.co/recetas/caldo-de-costilla",
+    "Buñuelos": "https://www.cocinafacil.okidoki.com.co/paginas/recetas/obtener_receta.php?oid=19",
+    "Bandeja paisa": "https://www.recetasnestle.com.co/recetas/bandeja-paisa"
+  },
+  "VE": {
+    "Pabellón criollo": "https://edge.fscdn.org/assets/static/media/MSR2022_Recetario_ES.4728d9fe8f9c821ec9c3.pdf#page=7",
+    "Cachapa": "https://www.196flavors.com/es/cachapas/",
+    "Tequeños": "https://celiacosvenezuela.org.ve/wp-content/uploads/2025/03/recetas_basicas.pdf#page=4",
+    "Arepa dominó": "https://venmundo.org/recetas/Las-mejores-50-recetas-del-dia-mundial-de-la-arepa-1.pdf#page=69",
+    "Arepa pelúa": "https://bonviveur.com/es/recetas/arepa-pelua",
+    "Quesillo": "https://www.recetasnestle.com.ve/recetas/quesillo",
+    "Arroz con leche": "https://www.recetasnestle.com.ve/index.php/recetas/arroz-con-leche",
+    "Guasacaca": "https://elbullirdeagus.com/guasacaca-salsa-venezolana/"
+  }
+}

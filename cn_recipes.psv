@@ -1,0 +1,54 @@
+id|name|es|method|source|ingredients|aliases|locator|source_names
+tomato_egg_rice|西红柿炒鸡蛋|Huevos con tomate|egg|A|tomato:70 egg:50|番茄炒蛋,西红柿炒蛋,番茄炒鸡蛋|西红柿炒鸡蛋|西红柿,鸡蛋
+bitter_melon_egg|苦瓜炒蛋|Huevo con melón amargo|egg|A|bitter_melon:150 egg:50|苦瓜炒鸡蛋|苦瓜炒蛋|苦瓜,鸡蛋
+bitter_melon_egg|苦瓜炒蛋|Huevo con melón amargo|egg|B|bitter_melon:50 egg:50||苦瓜炒蛋|苦瓜,鸡蛋
+egg_fried_rice|蛋炒饭|Arroz salteado con huevo|rice|A|rice_raw:50 carrot:15 egg:50 green_pepper:10|鸡蛋炒饭|蛋炒饭|大米,胡萝卜,鸡蛋,青椒
+egg_fried_rice|蛋炒饭|Arroz salteado con huevo|rice|B|rice_raw:100 carrot:15 egg:50 green_pepper:10||蛋炒饭|大米,胡萝卜,鸡蛋,青椒
+pepper_pork_rice|青椒肉丝|Cerdo con pimiento|meat|A|pork_lean:50 green_pepper:200|青椒炒肉丝|青椒肉丝|猪瘦肉,青椒
+pepper_pork_rice|青椒肉丝|Cerdo con pimiento|meat|B|pork_lean:50 green_pepper:50||青椒肉丝|猪肉,青椒
+eggplant_minced_pork|肉末茄子|Berenjena con cerdo|braise|A|eggplant:200 pork_lean:50|肉沫茄子|肉末茄子|茄子,猪瘦肉
+eggplant_minced_pork|肉末茄子|Berenjena con cerdo|braise|B|eggplant:200 pork_lean:50||肉末茄子|茄子,猪瘦肉
+garlic_broccoli_beef|西兰花炒牛肉|Brócoli con carne|meat|APP||牛肉炒西兰花|garlic_broccoli_beef|
+onion_egg|洋葱炒蛋|Huevo con cebolla|egg|A|onion:100 egg:30|洋葱炒鸡蛋|洋葱炒蛋|洋葱,鸡蛋
+onion_egg|洋葱炒蛋|Huevo con cebolla|egg|B|onion:100 egg:30||洋葱炒蛋|洋葱,鸡蛋
+spinach_egg|菠菜炒蛋|Huevo con espinaca|egg|B|spinach:200 egg:50 garlic:3|菠菜炒鸡蛋|菠菜炒蛋|菠菜,鸡蛋,大蒜
+loofah_egg|丝瓜炒蛋|Huevo con lufa|egg|B|loofah:100 egg:50|丝瓜炒鸡蛋|丝瓜炒蛋|丝瓜,鸡蛋
+custard|鸡蛋羹|Huevo al vapor|steam|A|egg:50|蒸蛋羹,水蒸蛋,蒸鸡蛋|鸡蛋羹|鸡蛋
+minced_custard|肉末蒸蛋|Huevo al vapor con cerdo|steam|A|pork_lean:30 egg:40|肉沫蒸蛋|肉末蒸蛋|猪肉,鸡蛋
+minced_tofu|肉末蒸豆腐|Tofu al vapor con cerdo|steam|B|tofu_soft:80 pork_lean:10||肉末蒸豆腐|豆腐,肉末
+tofu_meat|肉末豆腐|Tofu con cerdo|braise|A|pork_lean:10 tofu_soft:50||肉末豆腐|猪肉,南豆腐
+tofu_meat|肉末豆腐|Tofu con cerdo|braise|B|pork_lean:25 tofu_soft:100||肉末豆腐|猪肉,南豆腐
+onion_beef|洋葱炒牛肉|Carne con cebolla|meat|A|beef_lean:30 onion:100|洋葱牛肉|洋葱炒牛肉|牛肉,洋葱
+pepper_beef|青椒炒牛肉|Carne con pimiento|meat|A|beef_lean:50 green_pepper:100|青椒牛肉|青椒炒牛肉|牛肉,青椒
+pepper_beef|青椒炒牛肉|Carne con pimiento|meat|B|beef_lean:50 green_pepper:50||青椒炒牛肉|瘦牛肉,青椒
+celery_pork|芹菜炒肉丝|Cerdo con apio|meat|A|celery:150 pork_lean:25|芹菜肉丝|芹菜炒肉丝|芹菜,猪瘦肉
+cucumber_pork|黄瓜炒肉|Cerdo con pepino|meat|A|cucumber:100 pork_lean:25|黄瓜炒肉片|黄瓜炒肉|黄瓜,猪瘦肉
+cauli_pork|菜花炒肉|Cerdo con coliflor|meat|A|cauliflower:150 pork_lean:40|花菜炒肉|菜花炒肉|菜花,猪瘦肉
+cauli_pork|菜花炒肉|Cerdo con coliflor|meat|B|cauliflower:100 pork_lean:25||菜花炒肉|菜花,猪里脊肉
+broccoli_pork|西兰花炒猪肉|Brócoli con cerdo|meat|A|broccoli:100 pork_lean:30||西兰花炒肉|西兰花,猪瘦肉
+broccoli_chicken|西兰花炒鸡胸肉|Brócoli con pollo|meat|A|broccoli:100 chicken_breast:50||西兰花炒肉|西兰花,鸡胸肉
+lotus_pork|莲藕西芹炒瘦肉|Loto con apio y cerdo|meat|B|lotus_root:50 celery:80 pork_lean:20||莲藕西芹炒瘦肉|莲藕,西芹,猪瘦肉
+chicken_dice|黄瓜青椒炒鸡丁|Pollo con pepino y pimiento|meat|A|chicken_breast:50 cucumber:100 green_pepper:50||炒鸡丁|鸡肉,黄瓜,柿子椒
+shrimp_broccoli_cn|西兰花炒虾仁|Brócoli con camarones|seafood|A|broccoli:100 shrimp:50|虾仁炒西兰花|西兰花炒虾仁|西兰花,虾仁
+shrimp_broccoli_cn|西兰花炒虾仁|Brócoli con camarones|seafood|A|broccoli:70 shrimp:20||西兰花炒虾仁|西兰花,虾仁
+shrimp_celery|西芹炒虾仁|Apio con camarones|seafood|A|celery:100 shrimp:40||西芹炒虾仁|西芹,虾仁
+shrimp_bitter|苦瓜炒虾仁|Melón amargo con camarones|seafood|A|bitter_melon:100 shrimp:50||苦瓜炒虾仁|苦瓜,虾仁
+tomato_egg_soup|西红柿蛋花汤|Sopa de tomate y huevo|soup|A|tomato:100 egg:50|西红柿鸡蛋汤,番茄蛋汤,番茄鸡蛋汤|西红柿蛋花汤|西红柿,鸡蛋
+tomato_egg_soup|西红柿蛋花汤|Sopa de tomate y huevo|soup|B|tomato:150 egg:30||西红柿蛋花汤|西红柿,鸡蛋
+loofah_soup|丝瓜蛋花汤|Sopa de lufa y huevo|soup|A|loofah:50 egg:50|丝瓜鸡蛋汤|丝瓜蛋花汤|丝瓜,鸡蛋
+loofah_soup|丝瓜蛋花汤|Sopa de lufa y huevo|soup|B|loofah:100 egg:50||丝瓜鸡蛋汤|丝瓜,鸡蛋
+tomato_tofu|番茄豆腐汤|Sopa de tomate y tofu|soup|A|tomato:100 tofu_soft:100|西红柿豆腐汤|番茄豆腐汤|番茄,南豆腐
+cabbage_tofu|小白菜豆腐汤|Sopa de pak choi y tofu|soup|A|bok_choy:150 tofu_firm:50||小白菜豆腐汤|小白菜,北豆腐
+spinach_tofu|菠菜豆腐汤|Sopa de espinacas y tofu|soup|A|spinach:150 tofu_soft:10||菠菜豆腐汤|菠菜,豆腐
+loofah_pork|丝瓜肉丝汤|Sopa de lufa con cerdo|soup|A|loofah:50 pork_lean:25||丝瓜肉丝汤|丝瓜,猪瘦肉
+pmush_pork|平菇肉丝汤|Sopa de gírgolas con cerdo|soup|A|oyster_mushroom:50 pork_lean:25||平菇肉丝汤|平菇,猪瘦肉
+cucumber_salad|凉拌黄瓜|Ensalada de pepino|cold|A|cucumber:50|拌黄瓜|凉拌黄瓜|黄瓜
+pepper_potato|青椒土豆丝|Papa con pimiento|veg|A|green_pepper:50 potato:50||青椒土豆丝|青椒,土豆
+pepper_potato|青椒土豆丝|Papa con pimiento|veg|A|green_pepper:150 potato:50||青椒土豆丝|青椒,土豆
+tomato_broccoli|西红柿炒西兰花|Brócoli con tomate|veg|A|broccoli:100 tomato:50||西红柿炒西兰花|西兰花,西红柿
+spinach_wok|清炒菠菜|Espinaca salteada|veg|A|spinach:150|炒菠菜|清炒菠菜|菠菜
+water_wok|清炒空心菜|Espinaca de agua salteada|veg|A|water_spinach:150|炒空心菜|清炒空心菜|空心菜
+okra_wok|清炒秋葵|Quimbombó salteado|veg|B|okra:100|炒秋葵|清炒秋葵|秋葵
+beans_wok|清炒四季豆|Chauchas salteadas|veg|B|green_beans:150|炒四季豆|清炒四季豆|四季豆
+kailan|蒜蓉炒芥蓝|Brócoli chino al ajo|veg|B|garlic:5 kailan:200|蒜蓉芥蓝|蒜蓉炒芥蓝|蒜米,芥蓝
+pepper_eggplant|青椒炒茄子|Berenjena con pimiento|veg|A|green_pepper:50 eggplant:200||青椒炒茄子|青椒,茄子
