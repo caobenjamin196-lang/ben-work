@@ -451,7 +451,7 @@ def render(ctx, d):
                         if notes_scope == scope and notes:
                             st.caption(" · ".join(notes))
                         info_level = quality.meal_evidence(
-                            sum(k in nutrition.FOODS for k,_,_ in parts), len(parts), ai=True,
+                            sum(p[0] in nutrition.FOODS or bool(getattr(p,"official",None)) for p in parts), len(parts), ai=True,
                             missing=missing[0] == scope and bool(missing[1]),
                             review=review_scope == scope and bool(reasons))
                         st.caption(quality.caption(info_level, tr))
@@ -528,6 +528,9 @@ AGAIN = ("\n注意：上一次的回答无法使用。这次务必返回完整�
 def label_check(ctx):
     import label_eval as le
     tr=ctx["tr"]
+    with st.expander(tr("管理员 · 估算经验库","Admin · Lecciones de estimación")):
+        import lessons
+        lessons.panel(st,tr)
     with st.expander(tr("管理员 · 品牌与读图对照","Admin · Marcas y lectura visual")):
         st.caption(tr("每组 4 次，使用同款产品。文字组不提供营养表，读图组提供模拟表格，均不写入日记。","4 consultas por grupo. Texto sin etiqueta o tabla simulada en imagen. No se guarda comida."))
         group=st.selectbox(tr("对照组","Grupo de referencia"),[0,1],key="label_group",
@@ -661,7 +664,7 @@ def estimate(ctx, info, photos, ex, scope):
                 prompt = food_prompt(info,lang)
                 observation=run_cost.begin(st.session_state,ctx,images)
                 try:
-                    parsed=ask_twice(cfg,prompt,images,lambda raw:meal_parse.read(raw,info,lang),observation=observation)
+                    parsed=ask_twice(cfg,prompt,images,lambda raw:meal_parse.read(raw,info,lang,zone=ctx.get("zone","")),observation=observation)
                 except CookieDetailsNeeded:
                     if observation is not None:
                         observation["status"]="clarify"

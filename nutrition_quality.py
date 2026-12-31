@@ -41,10 +41,12 @@ def usage_event(channel, response, vision, elapsed):
 
 
 def source_lines(parts, foods, zh):
-    for key, grams, kcal in parts:
+    for part in parts:
+        key, grams, kcal = part
         f = foods.get(key, {})
-        label = f.get("zh" if zh else "es") or ("未匹配项" if zh else "Sin coincidencia")
-        ref = ("B · USDA SR28 #" + str(f["ndb"]) if f.get("ndb") else
+        label = f.get("zh" if zh else "es") or getattr(part, "label", "") or ("未匹配项" if zh else "Sin coincidencia")
+        official = getattr(part, "official", None)
+        ref = (("A · 官网整份 · " if zh else "A · Web oficial · ") + official["checked_on"] if official else "B · USDA SR28 #" + str(f["ndb"]) if f.get("ndb") else
                ("E · 估算，请核对" if zh else "E · Estimación, revisar"))
         amount = f"{grams:g} g · " if grams else ""
         yield f"{label} · {amount}{kcal:.1f} kcal · {ref}"
