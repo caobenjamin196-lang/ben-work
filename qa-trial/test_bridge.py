@@ -37,7 +37,7 @@ class Bridge(unittest.TestCase):
         rows[-1]["tests"] = 1
         with self.assertRaises(ValueError):
             b.validate(rows, 0, "test")
-        rows[-1]["tests"] = 11
+        rows[-1]["tests"] = 12
         rows[1]["tests"] = 341
         with self.assertRaises(ValueError):
             b.validate(rows, 0, "test")
