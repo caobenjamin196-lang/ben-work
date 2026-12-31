@@ -1,4 +1,6 @@
 """Local release gate. Never silently count blocked modules as passes."""
+import argparse
+import tempfile
 import json
 import os
 from pathlib import Path
@@ -27,13 +29,41 @@ def run(name,*args):
     return dict(check=name,status=status,tests=int(total[1]) if total and status=="passed" else None)
 
 
-if __name__=="__main__":
+def save_report(path, payload):
+    """Publish only complete JSON. Never replace an earlier run or a symlink."""
+    with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+        temp = Path(folder) / "report.json"
+        temp.write_text(payload, encoding="utf-8")
+        os.link(temp, path)
+
+
+def main(argv=None):
     if not __debug__:
         raise SystemExit("Run without -O")
-    tests=sorted(p.stem for p in ROOT.glob("test_*.py") if p.stem not in BLOCKABLE)
-    results=[run("smoke","smoke_agent.py"),run("core","-m","unittest",*tests)]
-    for module in sorted(BLOCKABLE):
-        results.append(run(module,"-m","unittest",module))
-    print(json.dumps(results,indent=2))
-    raise SystemExit(1 if any(r["status"]=="failed" for r in results)
-                     else 2 if any(r["status"]=="blocked" for r in results) else 0)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--report", type=Path, help="Write a new JSON file, separate from diagnostic logs")
+    report = parser.parse_args(argv).report
+    if report and (not report.parent.is_dir() or os.path.lexists(report)):
+        parser.error("Choose an unused report filename in an existing directory")
+    tests = sorted(p.stem for p in ROOT.glob("test_*.py") if p.stem not in BLOCKABLE)
+    checks = [("smoke", "smoke_agent.py"), ("core", "-m", "unittest", *tests)]
+    checks.extend((module, "-m", "unittest", module) for module in sorted(BLOCKABLE))
+    results = []
+    for i, (name, *args) in enumerate(checks, 1):
+        print(f"[{i}/{len(checks)}] {name}", file=sys.stderr, flush=True)
+        try:
+            result = run(name, *args)
+        except subprocess.TimeoutExpired:
+            print(f"{name} timed out", file=sys.stderr)
+            result = dict(check=name, status="failed", tests=None)
+        results.append(result)
+    payload = json.dumps(results, indent=2) + "\n"
+    if report:
+        save_report(report, payload)
+    sys.stdout.write(payload)
+    return (1 if any(r["status"] == "failed" for r in results)
+            else 2 if any(r["status"] == "blocked" for r in results) else 0)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
