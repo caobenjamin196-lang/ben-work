@@ -26,6 +26,7 @@ def usage_event(channel, response, vision, elapsed):
     hit = count("prompt_cache_hit_tokens")
     event = dict(provider=channel["provider"], model=channel["model"],
                  returned_model=response.get("model") or channel["model"],
+                 model_reported=bool(response.get("model")),
                  route="photo" if vision else "text", ms=round(elapsed*1000),
                  incoming=incoming, outgoing=outgoing, hit=hit)
     # USD per million tokens. Save a range, not a reconstructed invoice.

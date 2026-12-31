@@ -243,6 +243,29 @@ class Whole(unittest.TestCase):
             self.assertEqual(logged.to_dict()["food"],"Test breakfast")
             self.assertEqual(logged.to_dict()["kind"],"breakfast")
 
+    def test_text_decisions(self):
+        import meal_parse
+        for at, root, day, say, lang in self.sessions():
+            at.secrets.update(DEEPSEEK_API_KEY="offline-only",AI_DAILY_LIMIT=8)
+            at.session_state["nav_next"]="rec"
+            at.session_state["rec_kind"]="lunch"
+            at.session_state["rec_mode"]="text"
+            self.ok(at.run())
+            import record_page
+            for text,action,field in [(say("一盘菜分着吃","Comimos de un plato compartido"),"clarify","portion"),
+                                      (say("计划吃苹果","Pienso comer manzana"),"skip",None)]:
+                desc=next(w for w in at.text_input if (w.key or "").startswith("desc"))
+                self.ok(desc.set_value(text).run())
+                reply=dict(action=action)
+                if field:
+                    reply["field"]=field
+                with patch.object(record_page,"ask",return_value=json.dumps(reply)) as send:
+                    self.click(at,key="estimate_"+day+"lunch")
+                    send.assert_called_once()
+                self.assertNotIn("draft",at.session_state)
+                self.assertEqual(list(root.collection("entries").stream()),[])
+                self.assertIn(say(*meal_parse.Decision(action,field).message()),[w.value for w in at.info])
+
     def test_from_login_to_goodbye(self):
         for at, root, day, say, lang in self.sessions():
             row = dict(food="炸鸡", calories=165, protein=30, carbs=0, fat=4, kind="lunch", date=day, created=day + "T12:00:00+00:00", origin="agent", agent_id="claw", agent_request="f")

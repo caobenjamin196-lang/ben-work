@@ -18,6 +18,8 @@ import stage
 import meal_reuse
 import quick
 import nutrition
+import meal_parse
+from meal_parse import food_prompt
 import nutrition_quality as quality
 import portion_memory as pm
 import ui
@@ -515,16 +517,7 @@ def render(ctx, d):
 
 
 AGAIN = ("\n注意：上一次的回答无法使用。这次务必返回完整的 JSON 对象，每一项的 grams 和 kcal 都写成纯数字（不带单位、不写范围）。"
-         "用户描述里写到的食物都要列出来；拿不准时给出最可能的估计。")
-
-
-def food_prompt(info, lang):
-    return ("辨认中国或乌拉圭常见饮食，拆成配料并估算每样可食部分克数。未给出生熟状态时标明假设。"
-                          "只返回 JSON：{\"items\":[{\"key\":\"配料清单里的 key，没有合适的就留空\",\"name\":\"配料名\",\"grams\":数字,"
-                          "\"kcal\":数字,\"protein\":数字,\"carbs\":数字,\"fat\":数字}]}。"
-                          "仅名称与配料完全相符才填 key。巧克力饼干不能使用通用 cookies，保留具体品种、品牌和包装信息。芝士蛋糕、六黑粉等清单外成品保留原名，key 留空，营养值填整份，不得重复拆算。三明治、咖喱饭拆出主食和配料，饮品分别计入奶、粉和酒精。炒菜记得把食用油单独列出（清单里注明已含油或黄油的不用再列）。"
-                          "照片和用户描述都要看：描述里另外写到的食物也要算进去，描述给出的克数以描述为准。看不准时给出最可能的估计，完全没有食物才返回 {}。"
-                          "按用户说明区分生熟重。只计可食部分，去掉骨重；已去骨不重复扣除。不得把生重直接套用熟食数据，无法匹配则留空 key。配料清单（key=名称）：" + nutrition.catalog(lang) + "。用户描述：" + info)
+         "仅列实际摄入项。继续遵守原有追问与跳过规则，不得编造缺失用量。")
 
 
 def label_check(ctx):
@@ -575,6 +568,8 @@ def label_check(ctx):
 
 
 def model_check(ctx):
+    import flash_trial
+    flash_trial.panel(ctx,st)
     import food_benchmark as bench
     tr = ctx["tr"]
     with st.expander(tr("管理员 · 识别抽测与成本", "Admin · Pruebas y costos")):
@@ -629,8 +624,7 @@ def ask_twice(cfg, prompt, images, read):
                 raise
 
 
-class CookieDetailsNeeded(Exception):
-    """Ask for a serving instead of silently dropping an incomplete item."""
+CookieDetailsNeeded = meal_parse.CookieDetailsNeeded
 
 
 def estimate(ctx, info, photos, ex, scope):
@@ -660,21 +654,14 @@ def estimate(ctx, info, photos, ex, scope):
                 st.session_state.std_note = None
             else:
                 prompt = food_prompt(info,lang)
-                def read(raw):
-                    data, parts, skipped = parse_json(raw), [], []
-                    data, review = nutrition.review_foods(data, info, lang)
-                    if isinstance(data, dict) and isinstance(data.get("items"), list) and any(
-                            nutrition.cookie_needs_details(i) for i in data["items"]):
-                        raise CookieDetailsNeeded()
-                    try:
-                        found = nutrition.from_ai(data, lang, breakdown=parts, skipped=skipped)
-                    except ValueError:
-                        if review or "calories" not in data:
-                            raise
-                        found = {**data, **{k: num(data.get(k) or 0) for k in FIELDS}}, 0, 0
-                    validate(found[0])
-                    return (*found, parts, skipped, review, data.get("notes", []))
-                result, matched, total_items, parts, skipped, review, notes = ask_twice(cfg, prompt, images, read)
+                parsed=ask_twice(cfg,prompt,images,lambda raw:meal_parse.read(raw,info,lang))
+                if isinstance(parsed,meal_parse.Decision):
+                    stage.idle()
+                    ctx["notice"].info(tr(*parsed.message()))
+                    if st.session_state.get("draft",("",))[0]==scope:
+                        ctx["notice"].warning(tr("下方仍为上次的草稿。","Abajo sigue el borrador anterior."))
+                    return
+                result, matched, total_items, parts, skipped, review, notes = parsed
                 st.session_state.food_notes = (scope, notes)
                 st.session_state.food_review = (scope, review)
                 st.session_state.draft_missing = (scope, skipped)

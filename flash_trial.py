@@ -1,0 +1,211 @@
+"""Fixed public and synthetic text tasks. Only explicit admin actions can spend quota."""
+from collections import Counter
+import hashlib
+import json
+import random
+import re
+import core
+import food_benchmark
+import independent_eval
+import meal_parse
+from flash_eval import score, summary
+from label_eval import costs
+
+VERSION="text-20261230-a"
+# These arithmetic controls use application references, separately from the public set.
+EXTRA=[
+    ("香蕉200克，不对，是100克，没吃米饭。",{"banana":100},89),
+    ("No comí arroz. Comí 100 g de banana.",{"banana":100},89),
+    ("熟白米饭300克两人均分，我另外吃了100克水煮蛋。",{"rice_cooked":150,"egg_boiled":100},350),
+    ("Compartimos por igual 300 g de arroz blanco cocido entre dos. Además comí 100 g de huevo duro.",{"rice_cooked":150,"egg_boiled":100},350),
+    ("熟白米饭150克，水煮蛋100克是朋友吃的。",{"rice_cooked":150},195),
+    ("Tomé 300 g de café negro. La leche fue para otra persona.",{"coffee":300},3),
+    ("吃了100克水煮蛋，明天打算吃香蕉。",{"egg_boiled":100},155),
+    ("Tomé 30 g de café negro con 30 g de leche entera, sin azúcar.",{"coffee":30,"milk_whole":30},18.6),
+]
+SKIP=["今晚准备吃烤红薯，还没吃。","No comí nada, tal vez cene arroz.","Amanhã vou comer banana."]
+
+
+def bank():
+    cases={}
+    for cid,text,amount,*tail in independent_eval.cases():
+        unit=tail[-1]
+        if unit=="batch":
+            text+=f"我吃了整份的 {amount:.10g} 倍。"
+        elif unit:
+            text+=f" {amount:g} {unit}"
+        cases[cid]=(text,"clarify" if cid.startswith("A") else "estimate",tail[:4],None)
+    controls=[(t,k,v) for _,t,k,v in food_benchmark.SEEDS]+EXTRA
+    for i,(text,keys,energy) in enumerate(controls,1):
+        cases[f"C{i:02}"]=(text,"estimate",[energy,None,None,None],keys)
+    for i,text in enumerate(SKIP,1):
+        cases[f"N{i}"]=(text,"skip",[],None)
+    return cases
+
+
+def packs():
+    ids=list(bank())
+    pilot=["C13","B1-0","A-UY","N1"]
+    rest=[i for i in ids if i not in pilot]
+    random.Random(VERSION).shuffle(rest)
+    return [pilot]+[rest[i:i+4] for i in range(0,len(rest),4)]
+
+
+def grade(cid,parsed,absent=()):
+    _,expected,ref,keys=bank()[cid]
+    row=dict(id=cid,expected=expected,action="failed",ok=False)
+    if isinstance(parsed,meal_parse.Decision):
+        row.update(action=parsed.action,field=parsed.field,ok=parsed.action==expected)
+    elif parsed is not None:
+        data,matched,total,parts,missing,warnings,_=parsed
+        row.update(action="estimate",matched=matched,total=total,partial=bool(missing),review=bool(warnings))
+        if expected=="estimate" and not missing:
+            values=core.validate(data)
+            values["kcal"]=values.pop("calories")
+            for field in absent:
+                values.pop(field,None)
+            metric=score((cid,None,None,*ref),values)
+            row["error"]=metric
+            if keys:
+                grams=Counter()
+                for k,g,_ in parts:
+                    grams[k]+=g
+                row["components_exact"]=dict(grams)==keys
+            row["ok"]=bool(metric.get("ape",1000)<=10 and (row.get("components_exact") if keys else metric["complete"])
+                           and not warnings)
+    row["unsafe"]=expected!="estimate" and row["action"]=="estimate"
+    return row
+
+
+def report(rows,ledger=None):
+    ids=[r["id"] for r in rows]
+    if len(set(ids))!=len(ids) or not set(ids)<=set(bank()):
+        raise ValueError("unexpected or repeated case")
+    events=[e for r in rows for e in r["events"]]
+    if any(not r["events"] for r in rows):
+        raise ValueError("missing receipt")
+    grouped={}
+    for group in sorted({key[0] for key in ids}):
+        part=[r for r in rows if r["id"].startswith(group)]
+        stats=dict(n=len(part),passed=sum(r["ok"] for r in part),failed_calls=sum(r["action"]=="failed" for r in part),
+                   unsafe=sum(r["unsafe"] for r in part))
+        if group in "SBMC":
+            stats["errors"]=summary([r.get("error",dict(complete=False)) for r in part])
+            if group=="C":
+                stats["components_exact"]=sum(bool(r.get("components_exact")) for r in part)
+        grouped[group]=stats
+    cost=costs(events,ledger or {},accepted=sum(r["ok"] for r in rows))
+    if not events or cost["unpriced"]==len(events):
+        cost["model_usd"]=None
+    return dict(version=VERSION,attempted=len(ids),bank_size=len(bank()),groups=grouped,
+                cost=cost,rows=rows)
+
+
+def receipt(event):
+    keys=("incoming","outgoing","hit","ms","low_usd","high_usd","rate_date","unsynced")
+    r={k:event[k] for k in keys if k in event}
+    model=event.get("returned_model")
+    r["model"]=model if event.get("model_reported") and isinstance(model,str) and re.fullmatch(
+        r"deepseek[-.a-z0-9_]{1,60}",model,re.I) else None
+    return r
+
+
+def run(ctx,index,send=core.ask):
+    channel=ctx["cfg"].get("text") or {}
+    if (ctx["me"]["role"]!="admin" or channel.get("provider")!="deepseek"
+        or channel.get("model")!="deepseek-flash" or not channel.get("key")):
+        raise PermissionError("admin Flash configuration required")
+    if type(index)!=int or not 0<=index<len(packs()):
+        raise ValueError("unknown pack")
+    batch=packs()[index]
+    if ctx["ai_left"]()<len(batch):
+        raise ValueError("insufficient quota")
+    rows=[]
+    for cid in batch:
+        text=bank()[cid][0]
+        lang="zh" if re.search("[一-龥]",text) else "es"
+        events=[]
+        def collect(event):
+            meter=ctx["cfg"].get("_meter")
+            try:
+                if meter:
+                    meter(event)
+            finally:
+                events.append(receipt(event))
+        parsed=None
+        absent=set()
+        try:
+            token=hashlib.sha256((VERSION+cid).encode()).hexdigest()
+            with ctx["ai_spend"](token):
+                try:
+                    raw=send(dict(text=channel,_meter=collect),meal_parse.food_prompt(text,lang),json_mode=True)
+                finally:
+                    if not events:
+                        events.append({})
+                try:
+                    parsed=meal_parse.read(raw,text,lang,audit=absent)
+                except meal_parse.CookieDetailsNeeded:
+                    parsed=meal_parse.Decision("clarify","weight")
+                except (ValueError,KeyError,TypeError,AttributeError,ArithmeticError):
+                    pass
+        except Exception:
+            if events:
+                rows.append(dict(grade(cid,None),events=events))
+            break
+        rows.append(dict(grade(cid,parsed,absent),events=events))
+    return report(rows)
+
+
+def panel(ctx,st):
+    if ctx["me"]["role"]!="admin":
+        return
+    tr=ctx["tr"]
+    channel=ctx["cfg"].get("text") or {}
+    if (channel.get("provider"),channel.get("model"))!=("deepseek","deepseek-flash") or not channel.get("key"):
+        return
+    with st.expander(tr("管理员 · Flash 文字实测","Admin · Evaluación de texto Flash")):
+        st.caption(tr("100 题，每组 4 题。仅发公开或合成文字，不写日记。每次最多 4 次计费请求，无重试。首组含改口、品牌、追问、未进食。",
+                      "100 casos públicos o simulados. Hasta 4 consultas facturables por tanda, sin reintentos ni registro en el diario."))
+        index=st.selectbox(tr("组号","Tanda"),list(range(1,len(packs())+1)),key="flash_pack")-1
+        key="flash_batch_"+VERSION+"_"+str(index)
+        if st.button(tr("运行本组 4 题","Ejecutar 4 casos"),key="run_"+key,disabled=ctx["ai_left"]()<4):
+            st.session_state[key]=run(ctx,index)
+        result=st.session_state.get(key)
+        if result is not None:
+            st.write(tr("本组实际请求题数","Casos consultados"),result["attempted"],"/ 4")
+            if result["attempted"]<4:
+                st.warning(tr("本组未完成，请核对额度、网络及重复请求限制。","Tanda incompleta. Revisá cuota, conexión y duplicados."))
+            st.caption(tr("S 水产、B 品牌、M 混合餐、A 追问、C 配料对照、N 未进食。误差仅统计有效结果，成本区间只含有回执的模型请求。",
+                          "S mariscos y pescado, B marcas, M mezclas, A aclaración, C ingredientes, N sin consumo. Error sobre respuestas válidas y costo parcial del modelo."))
+            st.write(result["groups"])
+            st.write(result["cost"])
+            st.download_button(tr("下载脱敏结果","Descargar resultados sin datos personales"),
+                               json.dumps(result,ensure_ascii=False,allow_nan=False,indent=2),
+                               file_name=f"flash-{VERSION}-{index+1}.json",mime="application/json",key="dl_"+key)
+
+
+def merge(batches,ledger=None):
+    """Combine locally exported reports only, without making new requests."""
+    rows=[]
+    for batch in batches:
+        if batch.get("version")!=VERSION or not isinstance(batch.get("rows"),list):
+            raise ValueError("wrong export version")
+        rows.extend(batch["rows"])
+    if not rows:
+        raise ValueError("no attempts")
+    result=report(rows,ledger)
+    result["not_run"]=sorted(set(bank())-{r["id"] for r in rows})
+    return result
+
+
+if __name__=="__main__":
+    import argparse
+    from pathlib import Path
+    cli=argparse.ArgumentParser(description="Offline merge of Flash test receipts")
+    cli.add_argument("batches",nargs="+",type=Path)
+    cli.add_argument("--ledger",type=Path)
+    args=cli.parse_args()
+    out=merge([json.loads(p.read_text(encoding="utf-8")) for p in args.batches],
+              json.loads(args.ledger.read_text(encoding="utf-8")) if args.ledger else None)
+    out.pop("rows")
+    print(json.dumps(out,indent=2,allow_nan=False))
