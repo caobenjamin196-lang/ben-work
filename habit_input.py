@@ -30,6 +30,9 @@ def parse(text, kind, aliases):
         return ("menu",)
     if q.replace("，","").replace(",","") in HALF:
         return ("half",)
+    # Only strip an explicit first-person past-tense prefix for a complete
+    # quantity + alias match. A verb alone cannot authorize a usual portion.
+    measured=re.sub(r"^(?:(?:我)?(?:吃了|喝了) *|(?:yo )?(?:comí|tomé|bebí) )", "", q, count=1)
     matches=[]
     for key,name in aliases.items():
         name=clean(name)
@@ -43,8 +46,8 @@ def parse(text, kind, aliases):
             matches.append(("volume",key,None,"ml"))
             continue
         amount=r"([0-9]{1,5}(?:[.,][0-9]{1,2})?|[一二两三四五六七八九十])\s*(毫升|克|ml|g|块|片|个|unidades?)"
-        found=(re.fullmatch(r"(?:还是那个牌子的)?"+alias+r"[，, ]*(?:今天)?(?:吃了|喝了)?\s*"+amount,q)
-               or re.fullmatch(amount+r"\s*(?:de )?"+alias,q))
+        found=(re.fullmatch(r"(?:还是那个牌子的)?"+alias+r"[，, ]*(?:今天)?(?:吃了|喝了)?\s*"+amount,measured)
+               or re.fullmatch(amount+r"\s*(?:de )?"+alias,measured))
         if found:
             value,unit=found.groups()
             digits="零一二三四五六七八九十"

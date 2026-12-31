@@ -176,7 +176,7 @@ class Whole(unittest.TestCase):
             at.session_state["rec_mode"]="again"
             self.ok(at.run())
             query=next(w for w in at.text_input if (w.key or "").startswith("usual_"))
-            self.ok(query.set_value(say("还是那个牌子的饼干，今天吃了九块","9 unidades de galletas")).run())
+            self.ok(query.set_value(say("今天吃了九块饼干","Hoy comí 9 unidades de galletas")).run())
             self.assertFalse(any(b.key and b.key.startswith("habit_") for b in at.button))
             grams=next(w for w in at.number_input if (w.key or "").endswith("each"))
             self.assertIsNone(grams.value)

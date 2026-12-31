@@ -33,6 +33,32 @@ class Habits(unittest.TestCase):
         self.assertEqual(self.parse("café 125,5 ml"),("amount","c",125.5,"ml"))
         self.assertEqual(self.parse("平时的奶咖"),("usual","b",None,None))
 
+    def test_quantity_word_orders(self):
+        aliases={"c":"饼干","g":"galletas","l":"牛奶","m":"leche"}
+        for phrases,expected in [
+            (['饼干72克', '72克饼干', '今天吃了72克饼干', '我吃了饼干72克'], ('amount', 'c', 72.0, 'g')),
+            (['galletas 72 g', '72 g de galletas', 'comí 72 g de galletas', 'hoy comí galletas 72 g'], ('amount', 'g', 72.0, 'g')),
+            (['牛奶250毫升', '250ml牛奶', '喝了250毫升牛奶', '我喝了牛奶250ml'], ('amount', 'l', 250.0, 'ml')),
+            (['leche 250 ml', '250 ml de leche', 'tomé 250 ml de leche', 'hoy tomé leche 250 ml'], ('amount', 'm', 250.0, 'ml')),
+            (['没吃饼干72克', '打算吃饼干72克', '没喝牛奶250ml', '明天喝牛奶250ml'], None),
+            (['no comí 72 g de galletas', 'voy a comer 72 g de galletas', 'no tomé 250 ml de leche', 'mañana voy a tomar 250 ml de leche'], None),
+        ]:
+            for q in phrases:
+                with self.subTest(text=q):
+                    self.assertEqual(h.parse(q,"snacks",aliases),expected)
+
+    def test_past_verbs_do_not_imply_amount(self):
+        for q in ("今天吃了饼干","我喝了奶咖","comí galletas","yo tomé café",
+                  "我吃了饼干72克和苹果","喝了奶咖250ml，不对，是200ml",
+                  "tomé café 100 ml y leche","mi amigo comió 9 unidades de galletas",
+                  "我打算吃了饼干72克","no comí galletas 72 g"):
+            self.assertIsNone(self.parse(q),q)
+
+    def test_spoken_counts(self):
+        self.assertEqual(self.parse("我吃了九块饼干"),("pieces","a",9.,"块"))
+        self.assertEqual(self.parse("Hoy comí 9 unidades de galletas"),("pieces","d",9.,"unidades"))
+        self.assertEqual(self.parse("yo bebí 250 ml de café"),("amount","c",250.,"ml"))
+
     def test_no_guess(self):
         for q in ("没吃饼干","打算喝奶咖","奶咖一杯加饼干","no tomé café","café 4 ml y galletas",
                   "饼干-3克","昨天奶咖","奶咖 10 ml 20 ml","奶咖换了牌子","跟昨天一样，少糖"):
