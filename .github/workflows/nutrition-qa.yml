@@ -1,0 +1,58 @@
+name: Nutrition test branch QA
+on:
+  push:
+    branches: [nutrition-phase1-test]
+permissions:
+  contents: read
+concurrency:
+  group: nutrition-test-branch-qa
+  cancel-in-progress: true
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Stage the pushed version of the approved QA files
+        run: |
+          python3 -I - <<'PY'
+          from pathlib import Path
+          import os, json, shutil
+          root = Path.cwd()
+          dest = Path(os.environ['RUNNER_TEMP']) / 'suite'
+          for name in json.loads(Path('qa-trial/files.json').read_bytes()):
+              source = root / name
+              if not source.resolve().is_relative_to(root) or source.is_symlink() or Path(name).is_absolute() or '..' in Path(name).parts:
+                  raise ValueError("Invalid QA path")
+              target = dest / name
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(source, target)
+          PY
+          (cd qa-trial && python3 -m unittest test_bridge > "$RUNNER_TEMP/bridge.log" 2>&1)
+      - name: Install test dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/env"
+          cd "$RUNNER_TEMP/suite"
+          "$RUNNER_TEMP/env/bin/python" -I -m pip install --only-binary=:all: -q -r requirements.txt -r requirements-agent.txt
+      - name: Smoke and seven regression groups
+        run: |
+          cd "$RUNNER_TEMP/suite"
+          rc=0
+          "$RUNNER_TEMP/env/bin/python" -I qa_runner.py --report "$RUNNER_TEMP/report.json" > "$RUNNER_TEMP/private.log" 2>&1 || rc=$?
+          cd "$GITHUB_WORKSPACE/qa-trial"
+          python3 - "$rc" <<'PY'
+          import json, os, sys, bridge
+          from pathlib import Path
+          rows = json.loads((Path(os.environ['RUNNER_TEMP']) / 'report.json').read_bytes())
+          rc = int(sys.argv[1])
+          result = bridge.validate(rows, rc, os.environ['GITHUB_SHA'])
+          with open(os.environ['GITHUB_STEP_SUMMARY'], "a") as summary:
+              for name, status in result["automated"].items():
+                  print(f"- {name} = {status}", file=summary)
+                  print(name, status)
+          sys.exit(rc)
+          PY
