@@ -105,6 +105,20 @@ class Preferences(unittest.TestCase):
             self.assertEqual(pm.amount_input(self.ctx,self.st,state,"x","ml","ml",200,"k"),expected)
             self.assertIsNone(self.st.selectbox.call_args.kwargs["index"])
 
+    def test_only_current_form_can_carry_an_edit(self):
+        product=pm.catalog_id(CATALOG[0])
+        state=save(self.state,dict(type="product",product=product,name="Test",unit="ml",amount=210.))
+        self.st.selectbox.return_value=None
+        self.st.number_input.side_effect=lambda *a,**kw:kw["value"]
+        def render():
+            return pm.amount_input(self.ctx,self.st,state,product,"ml","ml",200.,"form")
+        for uid,key,revision in [("b","form",state["revision"]),("a","other",state["revision"]),
+                                 ("a","form",self.state["revision"]),("a","form",state["revision"])]:
+            self.st.session_state["pending_amount_edit"]=pm.token(uid,key,revision)
+            expected=210. if (uid,key,revision)==("a","form",state["revision"]) else 200.
+            self.assertEqual(render(),expected)
+            self.assertNotIn("pending_amount_edit", self.st.session_state)
+
     def test_recipe(self):
         state=json.loads(json.dumps(save(self.state,self.recipe)))
         item=pm.get_item(state,pm.token("recipe",h.TOMATO))

@@ -34,7 +34,7 @@ class Whole(unittest.TestCase):
         self.assertTrue(found, (label or key, [b.label for b in at.button]))
         return self.ok(found[0].click().run())
 
-    def test_from_login_to_goodbye(self):
+    def sessions(self):
         for lang, say in (("zh", lambda a, b: a), ("es", lambda a, b: b)):
             self.db.docs.clear()
             self.gone.clear()
@@ -62,6 +62,105 @@ class Whole(unittest.TestCase):
 
             import qa_local
             day = qa_local.clock(root.get().to_dict()["timezone"]).date().isoformat()
+            # AppTest evaluates widget formatters on the test thread between runs.
+            import streamlit as st
+            before = st.session_state.get("lang")
+            st.session_state["lang"] = lang
+            try:
+                yield at, root, day, say, lang
+            finally:
+                if before is None:
+                    st.session_state.pop("lang", None)
+                else:
+                    st.session_state["lang"] = before
+
+    def test_manual_round_trip(self):
+        for at, root, day, say, lang in self.sessions():
+            scope = day + "snacks"
+            at.session_state["nav_next"] = "rec"
+            at.session_state["rec_kind"] = "snacks"
+            at.session_state["rec_mode"] = "manual"
+            at.session_state["draft"] = (scope, dict(food="Test", calories=150, protein=0, carbs=0, fat=0))
+            at.session_state["draft_meta"] = (scope, dict(original_food="Test", keys=["cookies"], origin="ai_db"))
+            self.ok(at.run())
+            entries = root.collection("entries")
+            def add(kcal):
+                next(w for w in at.text_input if (w.key or "").startswith("manual_")).set_value("Test")
+                next(w for w in at.number_input if (w.key or "").endswith("calories")).set_value(kcal)
+                self.click(at, say("确认记下", "Guardar"))
+
+            add(0.)
+            self.assertTrue(at.warning)
+            self.assertIn("draft", at.session_state)
+            self.assertEqual(list(entries.stream()), [])
+            add(150.)
+            self.assertNotIn("draft", at.session_state)
+            record, = entries.stream()
+            ref = entries.document(record.id)
+            self.assertEqual(record.to_dict()["origin"], "manual")
+            self.assertNotIn("keys", record.to_dict())
+            add(150.)
+            self.assertEqual(len(list(entries.stream())), 1)
+            self.assertTrue(any("10" in msg.value for msg in at.info))
+            self.ok(at.run())
+            self.click(at, key="edit_row_" + record.id)
+            at.number_input(key="edit" + record.id + "calories").set_value(175.)
+            self.click(at, say("保存修改", "Guardar cambios"))
+            self.assertEqual(ref.get().to_dict()["calories"], 175)
+            self.click(at, key="edit_row_" + record.id)
+            self.ok(at.checkbox(key="check" + record.id).check().run())
+            self.click(at, key="remove" + record.id)
+            self.assertTrue(ref.get().to_dict()["removed"])
+            self.click(at, key="restore" + record.id)
+            self.assertFalse(ref.get().to_dict()["removed"])
+            self.assertEqual(len(list(entries.stream())), 1)
+
+    def test_preferences_in_profile(self):
+        for at, root, day, say, lang in self.sessions():
+            at.session_state["nav_next"] = "me"
+            self.ok(at.run())
+            self.click(at, key="me_portions")
+            doc = root.collection("portion_preferences").document("current")
+            self.assertFalse(doc.get().exists)
+            self.ok(next(w for w in at.checkbox if (w.key or "").endswith("opt")).check().run())
+            self.click(at, say("启用常用量", "Activar preferencias"))
+            self.assertEqual(doc.get().to_dict()["items"], {})
+            next(w for w in at.text_input if w.label == say("杯碗名称","Nombre del recipiente")).set_value("Taza")
+            next(w for w in at.number_input if "ml" in w.label).set_value(240.)
+            self.click(at, say("保存容量","Guardar volumen"))
+            cup, = doc.get().to_dict()["items"].values()
+            self.assertEqual((cup["name"],cup["amount"]), ("Taza",240.))
+            self.assertFalse(self.db.document("nutrition_v2/u2/portion_preferences/current").get().exists)
+            at.session_state["nav_next"] = "rec"
+            at.session_state["rec_mode"] = "label"
+            self.ok(at.run())
+            def amount():
+                return next(w for w in at.number_input if w.label.endswith("(ml)"))
+            self.assertEqual(amount().value, 200.)
+            self.ok(next(w for w in at.selectbox if "pick" in (w.key or "")).select_index(0).run())
+            self.assertEqual(amount().value, 240.)
+            self.ok(amount().set_value(210.).run())
+            self.click(at, say("只保存这个规格的常用量","Guardar solo esta presentación"))
+            self.assertEqual(amount().value, 210.)
+            self.ok(at.run())
+            self.assertEqual(amount().value, 210.)
+            self.assertEqual(list(root.collection("entries").stream()), [])
+            self.click(at, say("确认记下", "Guardar"))
+            entry, = root.collection("entries").stream()
+            self.assertIn("210 ml", entry.to_dict()["food"])
+            self.assertEqual(entry.to_dict()["calories"], 130.2)
+            self.assertEqual(amount().value, 200.)
+            at.session_state["nav_next"] = "me"
+            at.session_state["me_sub"] = "portions"
+            self.ok(at.run())
+            self.ok(next(w for w in at.checkbox if (w.key or "").endswith("sure")).check().run())
+            self.click(at, say("关闭并清除","Desactivar y borrar"))
+            self.assertFalse(doc.get().exists)
+            unchanged, = root.collection("entries").stream()
+            self.assertEqual(unchanged.to_dict(), entry.to_dict())
+
+    def test_from_login_to_goodbye(self):
+        for at, root, day, say, lang in self.sessions():
             row = dict(food="炸鸡", calories=165, protein=30, carbs=0, fat=4, kind="lunch", date=day, created=day + "T12:00:00+00:00", origin="agent", agent_id="claw", agent_request="f")
             ledger.in_cloud(self.db, root, ledger.submit, "p", row, ["?"])
             if lang == "zh":

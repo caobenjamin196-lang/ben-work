@@ -91,7 +91,7 @@ def transition(old, revision, action, value=None):
     return dict(notice=NOTICE,revision=uuid.uuid4().hex,items=items)
 
 
-def change(ctx, st, state, action, value=None):
+def change(ctx, st, state, action, value=None, *, amount_key=None):
     from google.cloud import firestore
     doc=ref(ctx)
     @firestore.transactional
@@ -102,11 +102,16 @@ def change(ctx, st, state, action, value=None):
             tx.delete(doc)
         else:
             tx.set(doc,new)
+        return new
     try:
-        apply(ctx["db"].transaction())
+        committed=apply(ctx["db"].transaction())
     except Exception:
         st.warning(ctx["tr"]("未确认偏好变更。请刷新核对，最多保存 80 条。","No se confirmó el cambio. Actualizá la página. Máximo 80 preferencias."))
         return
+    st.session_state.pop("pending_amount_edit",None)
+    if amount_key and committed and action=="save" and value["type"]=="product":
+        # Preserve this form only. Never preselect a preference on the next meal.
+        st.session_state["pending_amount_edit"]=token(ctx["me"]["uid"],amount_key,committed["revision"])
     st.session_state.pop("backup_raw",None)
     st.session_state["portion_changed"]=token(ctx["me"]["uid"])
     st.rerun()
@@ -142,6 +147,11 @@ def amount_input(ctx,st,state,product,unit,label,default,key,step=.5):
     if selected:
         default=rows[selected]["amount"]
         st.caption(tr("这是上次保存的参考量，请按今天实际用量修改。","Es una referencia guardada. Ajustá la cantidad de hoy."))
+    carry=st.session_state.pop("pending_amount_edit",None)
+    if carry and not selected and carry==token(ctx["me"]["uid"],key,state.get("revision")):
+        saved=get_item(state,token("product",product))
+        if saved and saved["unit"]==unit:
+            default=saved["amount"]
     return st.number_input(label,min_value=.01,max_value=20. if unit=="serving" else 3000.,
                            value=float(default),step=step,key=key+"amount"+(selected+state["revision"] if selected else ""))
 
@@ -156,7 +166,7 @@ def remember_product(ctx,st,state,product,unit,amount,prefix,title):
                             max_chars=60,key=prefix+"alias"+state["revision"]).strip()
         if st.button(tr("只保存这个规格的常用量","Guardar solo esta presentación"),
                      disabled=not alias,key=prefix+"remember"+token(product,amount,alias,state["revision"])):
-            change(ctx,st,state,"save",dict(type="product",name=alias,unit=unit,amount=amount,product=product))
+            change(ctx,st,state,"save",dict(type="product",name=alias,unit=unit,amount=amount,product=product),amount_key=prefix)
 
 
 def manage(ctx,st):
