@@ -22,7 +22,7 @@ def food_note(tr, parts):
     official = sum(bool(getattr(p, "official", None)) for p in parts)
     if official:
         rest = [p for p in parts if not getattr(p, "official", None)]
-        note = tr(f"{official} 项用官网整份数值，请核对份数", f"{official} con valores oficiales por unidad. Revisá la cantidad")
+        note = tr(f"{official} 项用官网或标签数值，请核对用量", f"{official} con valores oficiales o de etiqueta. Revisá la cantidad")
         return note + (" · " + food_note(tr, rest) if rest else "")
     matched = sum(k in FOODS for k,_,_ in parts)
     if not matched:

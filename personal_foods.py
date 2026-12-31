@@ -102,6 +102,38 @@ def save(root,product):
     doc.create(product)
 
 
+def keep(root, product):
+    """saved, exists or failed. The meal itself is already logged at this point."""
+    if not product:
+        return "failed"
+    try:
+        save(root, product)
+        return "saved"
+    except Exception as e:
+        return "exists" if type(e).__name__ == "AlreadyExists" else "failed"
+
+
+def library(ctx):
+    """The user's verified labels for estimating. An unreadable library must not stop the estimate."""
+    try:
+        return [d.to_dict() for d in ctx["root"].collection("personal_foods").stream()]
+    except Exception:
+        return []
+
+
+def from_entry(food, item):
+    """A label product from one corrected entry such as "Oreo helado 81g". None when it is not one measured food."""
+    m = re.fullmatch(r"\s*([^、;；]+?)\s*(\d+(?:[.,]\d+)?)\s*(g|ml|克|毫升)\s*", str(food), re.I)
+    if not m:
+        return None
+    raw = dict(name=m[1], base=m[2], unit={"克": "g", "毫升": "ml"}.get(m[3].lower(), m[3].lower()),
+               energy=item["calories"], energy_unit="kcal", **{k: item[k] for k in ("protein", "carbs", "fat")})
+    try:
+        return checked(raw)[0]
+    except ValueError:
+        return None
+
+
 def portion(product, amount):
     label=Label(product["name"],"","",product["unit"],Decimal(str(product["base"])),product["values"],0)
     return validate(dict(food=f"{product['name']} {amount:g} {product['unit']}",**label.portion(amount)))

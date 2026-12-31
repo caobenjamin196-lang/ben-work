@@ -7,6 +7,7 @@ import lessons
 import meal_parse
 import nutrition
 import nutrition_quality as quality
+import personal_foods
 
 UY = "America/Montevideo"
 TEXT = ("麦当劳（乌拉圭）：McNífica 单层牛肉芝士汉堡 1个（约262g）；Tostado Criollo 里脊火腿芝士鸡蛋三明治 1个；"
@@ -27,8 +28,8 @@ MCNIFICA = guess("McNífica 单层牛肉芝士汉堡（麦当劳，约262g）", 
 CRIOLLO = guess("McDonald's Criollo con Lomito Queso y Huevo", 500, 25, 50, 22, grams=180, units=1)
 
 
-def read(items, info=TEXT, zone=UY, lang="zh"):
-    food, matched, total, parts, skipped, review, notes = meal_parse.read(json.dumps({"items": items}), info, lang, zone=zone)
+def read(items, info=TEXT, zone=UY, lang="zh", foods=()):
+    food, matched, total, parts, skipped, review, notes = meal_parse.read(json.dumps({"items": items}), info, lang, zone=zone, foods=foods)
     return food, parts, " ".join(review), " ".join(notes)
 
 
@@ -49,7 +50,7 @@ class Breakfast(unittest.TestCase):
         lines = list(quality.source_lines(parts, nutrition.FOODS, True))
         self.assertIn("McNífica", lines[0])
         self.assertIn("官网", lines[0])
-        self.assertIn("2 项用官网", evidence.food_note(lambda a, b: a, parts))
+        self.assertIn("2 项用官网或标签", evidence.food_note(lambda a, b: a, parts))
 
     def test_whole_and_parts(self):
         _, _, review, _ = read([MCNIFICA, CRIOLLO, known("ham", 30), *COFFEE])
@@ -128,6 +129,78 @@ class Checks(unittest.TestCase):
         for items in ([None, known("ham", 30)], [dict(key=["x"], name=None, grams="30", kcal="90")], [dict(name=5, kcal=100, units="两")]):
             read(items, "x")
         self.assertIn("McNífica", read([MCNIFICA, *SPLIT], TEXT.replace("；", "，"), lang="es")[0]["food"])
+
+
+OREO = dict(name="Oreo Sandwich Helado 奥利奥冰淇淋三明治", barcode="", unit="g", base=81, values=[244, 4.6, 36, 8.5])
+
+
+def oreo(name=OREO["name"], **more):
+    return guess(name, **{**dict(kcal=245, p=4, c=33, f=12, grams=81), **more})
+
+
+class Labels(unittest.TestCase):
+    """A packaged ice cream: 245 against 244 kcal, yet 12 g of fat against 8.5 g on the label."""
+    def test_verified_label_replaces_the_guess(self):
+        food, parts, review, notes = read([oreo()], "奥利奥冰淇淋三明治 81g", foods=[OREO])
+        self.assertEqual([food[k] for k in ("calories", "protein", "carbs", "fat")], [244, 4.6, 36, 8.5])
+        self.assertEqual((review, notes), ("", ""))
+        self.assertIn("我的食品标签", next(quality.source_lines(parts, nutrition.FOODS, True)))
+        half = read([oreo("奥利奥冰淇淋三明治", grams=40.5)], "半个", foods=[OREO])[0]
+        self.assertEqual(half["calories"], 122)
+
+    def test_without_the_label_nothing_changes(self):
+        self.assertEqual(read([oreo()], "奥利奥冰淇淋三明治 81g")[0]["calories"], 245)
+
+    def test_other_products_keep_their_own_values(self):
+        for name in ("Oreo", "奥利奥", "Oreo Sandwich Helado Chocolate", "Oreo Sandwich Helado 无糖奥利奥冰淇淋三明治", "Oreo Cookies 奥利奥饼干"):
+            self.assertEqual(read([oreo(name)], name, foods=[OREO])[0]["calories"], 245, name)
+        self.assertIn("名称相近", read([oreo("Oreo Sandwich Helado 奥利奥冰淇淋")], "x", foods=[OREO])[3])
+        self.assertFalse(lessons.same_product("Leche 3,2%", "Leche 1,5%"))
+        self.assertFalse(lessons.same_product("Coca Cola", "Coca Cola Zero"))
+        self.assertTrue(lessons.same_product("Coca-Cola 600 ml", "coca cola"))
+
+    def test_unit_and_duplicates_are_asked(self):
+        self.assertIn("补充克数或毫升", read([oreo(grams=None, ml=80)], "x", foods=[OREO])[2])
+        twin = dict(OREO, values=[300, 5, 40, 12])
+        food, _, review, _ = read([oreo()], "x", foods=[OREO, twin])
+        self.assertIn("多个同名标签", review)
+        self.assertEqual(food["calories"], 245)
+
+    def test_maker_sheet_needs_the_same_market(self):
+        milk = guess("Conaprole Leche larga vida entera", 180, 9, 14, 9, ml=300)
+        self.assertEqual(read([milk], "x")[0]["calories"], 186)
+        self.assertEqual(read([milk], "x", "Asia/Shanghai")[0]["calories"], 180)
+
+    def test_broken_library(self):
+        for foods in ([{}], [dict(OREO, values=None)], [dict(OREO, base=0)], None):
+            self.assertEqual(read([oreo()], "x", foods=foods)[0]["calories"], 245)
+
+    def test_written_figures_are_used(self):
+        text = "冰淇淋一个 81g，244千卡，蛋白质4.6g，碳水36g，脂肪8,5g，饱和脂肪5.3g"
+        self.assertEqual(lessons.stated_values(text), dict(kcal=244, protein=4.6, carbs=36, fat=8.5))
+        self.assertEqual(read([oreo()], text)[0]["fat"], 8.5)
+        for other in ("每100g 301千卡", "预算 2000 千卡", "大概 300 千卡", "por 100 g 301 kcal", "244千卡和300千卡", "81g"):
+            self.assertEqual(lessons.stated_values(other), {}, other)
+        rice = read([known("rice_cooked", 100)], "米饭 100g 120千卡")[0]
+        self.assertEqual(rice["calories"], 120)
+        self.assertGreater(rice["carbs"], 20)
+
+    def test_errors_that_cancel_out(self):
+        truth = dict(calories=244, protein=4.6, carbs=36, fat=8.5)
+        gap = lessons.gap(dict(calories=245, protein=4, carbs=33, fat=12), truth)
+        self.assertEqual(gap, dict(calories=1, protein=-.6, carbs=-3, fat=3.5))
+        self.assertEqual(lessons.hidden_error(gap, truth), ["fat"])
+        result = lessons.accuracy([dict(truth, ai_gap=gap), dict(calories=100), dict(truth, ai_gap=gap, removed=True), dict(truth, ai_gap={"calories": "x"})])
+        self.assertEqual((result["n"], result["hidden"], result["fat"]), (1, 1, 3.5))
+        self.assertIsNone(lessons.accuracy([]))
+
+    def test_entry_becomes_a_label(self):
+        item = dict(calories=244, protein=4.6, carbs=36, fat=8.5)
+        product = personal_foods.from_entry(OREO["name"] + " 81g", item)
+        self.assertEqual((product["name"], product["base"], product["values"]), (OREO["name"], 81, [244, 4.6, 36, 8.5]))
+        for food in ("米饭 100g、鸡蛋 50g", "奥利奥一个", ""):
+            self.assertIsNone(personal_foods.from_entry(food, item), food)
+        self.assertIsNone(personal_foods.from_entry("x 81g", dict(item, fat=90)))
 
 
 if __name__ == "__main__":

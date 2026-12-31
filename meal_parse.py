@@ -39,7 +39,7 @@ def food_prompt(info, lang):
                           "按用户说明区分生熟重。只计可食部分，去掉骨重；已去骨不重复扣除。不得把生重直接套用熟食数据，无法匹配则留空 key。配料清单（key=名称）：" + nutrition.catalog(lang) + "。用户描述：" + info)
 
 
-def read(raw, info, lang, *, audit=None, zone=""):
+def read(raw, info, lang, *, audit=None, zone="", foods=()):
     data, parts, skipped = parse_json(raw), [], []
     action=data.get("action") if isinstance(data,dict) else None
     if action in ("clarify","skip"):
@@ -51,7 +51,7 @@ def read(raw, info, lang, *, audit=None, zone=""):
     if action not in (None,"estimate"):
         raise BadReply("unknown action")
     data, review = nutrition.review_foods(data, info, lang)
-    data, doubts, notes = lessons.apply(data, info, lang, zone)
+    data, doubts, notes = lessons.apply(data, info, lang, zone, foods)
     review = list(dict.fromkeys([*review, *doubts]))
     if notes:
         data["notes"] = list(dict.fromkeys([*data.get("notes", []), *notes]))

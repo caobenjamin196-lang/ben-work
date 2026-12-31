@@ -5,6 +5,7 @@ To add one: append to LESSONS, write the check, add a case to test_lessons.py. S
 """
 import re
 import unicodedata
+from decimal import Decimal
 
 import chain_menu
 import nutrition
@@ -27,6 +28,16 @@ LESSONS = (
     dict(id="L5", title=("大头没有来源要说清楚", "Avisar si lo principal no tiene fuente"),
          rule=("一餐四成以上热量来自没有来源的单项时，写明是哪一样、占多少。",
                "Si un ítem sin fuente aporta 40 % o más de la comida, se indica cuál y cuánto."), prompt=""),
+    dict(id="L6", title=("包装食品先查标签", "Envasados: primero la etiqueta"),
+         rule=("同名产品在「我的食品」或厂商标签里时，按实际克数或毫升换算，不用 AI 估值。名称、规格或单位对不上就不套用。",
+               "Si el producto está en Mis alimentos o en fichas del fabricante, se usa esa etiqueta según la cantidad. Si no coincide, no se aplica."),
+         prompt="包装食品只列一项，不拆配料，name 只写完整的品牌、品名、口味和规格，不加说明；净重或毫升以用户写的为准。"),
+    dict(id="L7", title=("写了标签数值就照用", "Usar los valores escritos"),
+         rule=("用户为单项食物写明整份的热量或营养素时，直接采用，不重新估。写的是每 100 克时不直接套用。",
+               "Si el texto indica los valores totales de un solo alimento, se usan tal cual. Los valores por 100 g no se copian."), prompt=""),
+    dict(id="L8", title=("热量对，不等于营养素也对", "Acertar las kcal no valida los macros"),
+         rule=("脂肪估高、碳水估低会互相抵消。准确率要把热量、蛋白质、碳水、脂肪分开算。",
+               "Un exceso de grasa y un defecto de carbohidratos se compensan. Cada valor se mide por separado."), prompt=""),
 )
 
 
@@ -140,7 +151,109 @@ def _split_meat(items, info):
                     yield a, b
 
 
-def apply(data, info, lang="zh", zone=""):
+# --- L6. Packaged products: the user's own verified labels first, then the makers' sheets of the same market. ---
+_FILLER = r"(?:净重|约|一|两|半|\d+(?:[.,]\d+)?)\s*(?:个|份|支|包|袋|盒|瓶|块|unidad(?:es)?\b)|\d+(?:[.,]\d+)?\s*(?:kg|g|gr|ml|cc|l|克|千克|毫升|升)(?![a-z])|净重|peso neto"
+
+
+def _words(name):
+    """Latin words (with figures such as 3,2 % that tell variants apart) and the Chinese part, without sizes."""
+    text = re.sub(_FILLER, " ", _fold(name))
+    return frozenset(re.findall(r"[a-z]+|\d+(?:[.,]\d+)?", text)) - {"de", "la", "el", "con", "y"}, \
+        "".join(re.findall(r"[\u4e00-\u9fff]+", text))
+
+
+def same_product(a, b):
+    """The same name in every script both use. "Sin azúcar" or another flavour is another product."""
+    (la, za), (lb, zb) = _words(a), _words(b)
+    if la and lb and la != lb or za and zb and za != zb:
+        return False
+    return bool(la and lb and (len(la) > 1 or za and zb) or za and zb and len(za) > 2)
+
+
+def _labels(foods, market):
+    for p in foods or ():
+        try:
+            base, values = float(p["base"]), [float(v) for v in p["values"]]
+            if p["unit"] not in ("g", "ml") or not base > 0 or len(values) != 4:
+                continue
+            row = (p["name"],), p["unit"], base, values, dict(kind="personal", item=p["name"], url="", checked_on="")
+        except (KeyError, TypeError, ValueError):
+            continue
+        yield row
+    from label_eval import CATALOG
+    for p in CATALOG:
+        if p.market == market:
+            yield (p.title, p.zh), p.unit, float(p.base), [float(v) for v in p.values], \
+                dict(kind="manufacturer", item=p.title, url=p.url, checked_on="")
+
+
+def _from_label(item, foods, market):
+    """(status, title). Changes the item only for one clear product with an amount in the label's own unit."""
+    own = isinstance(item.get("key"), str) and item["key"] in nutrition.FOODS
+    hits = [x for x in _labels(foods, market) if any(same_product(item.get("name"), n) for n in x[0])]
+    hits = [x for x in hits if x[4]["kind"] == "personal"] or ([] if own else hits)
+    if not hits:
+        latin = _words(item.get("name"))[0]
+        near = [x[0][0] for x in _labels(foods, market) if x[4]["kind"] == "personal" and len(latin) > 1 and _words(x[0][0])[0] == latin]
+        return ("near", near[0]) if near else (None, "")
+    if len(hits) > 1:
+        return "several", hits[0][0][0]
+    names, unit, base, values, source = hits[0]
+    amount = nutrition._num(item.get({"g": "grams", "ml": "ml", "serving": "units"}[unit]), 3000)
+    if not amount:
+        return "unit", names[0]
+    scaled = [float(round(Decimal(str(v)) * Decimal(str(amount)) / Decimal(str(base)), 2)) for v in values]
+    item.update(zip(("kcal", "protein", "carbs", "fat"), scaled))
+    item.update(key="", name=names[0], _official=source)
+    return "used", names[0]
+
+
+# --- L7. Figures the person copied into the text. ---
+_FIELD = {"kcal": r"(\d+(?:[.,]\d+)?)\s*(?:kcal|千卡|大卡)",
+          "protein": r"(?:蛋白质?|proteinas?)\s*[:：]?\s*(\d+(?:[.,]\d+)?)\s*(?:g|克)",
+          "carbs": r"(?:碳水(?:化合物)?|carbohidratos|carbos)\s*[:：]?\s*(\d+(?:[.,]\d+)?)\s*(?:g|克)",
+          "fat": r"(?<!饱和)(?<!反式)(?:总?脂肪|grasas?(?: totales)?)\s*[:：]?\s*(\d+(?:[.,]\d+)?)\s*(?:g|克)"}
+_NOT_TOTAL = r"每\s*(?:份|个|块|\d)|/\s*100|por\s*(?:100|porcion|unidad)|cada|预算|目标|还能|剩|不超过|最多|约|大概|估|aprox|limite|meta|presupuesto"
+
+
+def stated_values(info):
+    """Whole-portion figures written once each. Empty when they might be per 100 g, a budget or a guess."""
+    text = _fold(info)
+    if re.search(_NOT_TOTAL, text):
+        return {}
+    found = {k: re.findall(p, text) for k, p in _FIELD.items()}
+    if len(found["kcal"]) != 1 or any(len(v) > 1 for v in found.values()):
+        return {}
+    return {k: float(v[0].replace(",", ".")) for k, v in found.items() if v}
+
+
+# --- L8. Compare field by field. ---
+MACROS = ("protein", "carbs", "fat")
+
+
+def gap(estimate, truth):
+    """Estimate minus verified value for each field, for the accuracy log."""
+    return {k: round(float(estimate.get(k) or 0) - float(truth.get(k) or 0), 1) for k in ("calories", *MACROS)}
+
+
+def hidden_error(difference, truth):
+    """Fields that are clearly off although the energy looks right."""
+    if abs(difference["calories"]) > .1 * max(float(truth.get("calories") or 0), 1):
+        return []
+    return [k for k in MACROS if abs(difference[k]) > max(2, .2 * float(truth.get(k) or 0))]
+
+
+def accuracy(rows):
+    """Mean absolute error of the entries whose figures the person copied from a label."""
+    log = [(r["ai_gap"], r) for r in rows if isinstance(r.get("ai_gap"), dict) and not r.get("removed")
+           and all(type(r["ai_gap"].get(k)) in (int, float) for k in ("calories", *MACROS))]
+    if not log:
+        return None
+    return dict(n=len(log), hidden=sum(bool(hidden_error(g, r)) for g, r in log),
+                **{k: round(sum(abs(g[k]) for g, _ in log) / len(log), 1) for k in ("calories", *MACROS)})
+
+
+def apply(data, info, lang="zh", zone="", foods=()):
     """(corrected copy, reasons to confirm, notes). Reasons need the user's confirmation, notes do not."""
     # record_page.py may append yesterday's foods for reference. They were not named as eaten today.
     info = str(info or "").split(" 前一天同餐内容为")[0]
@@ -152,7 +265,7 @@ def apply(data, info, lang="zh", zone=""):
         return data, [], []
     # "_official" is only ever set here, never taken from the model.
     items = [{k: v for k, v in i.items() if k != "_official"} if isinstance(i, dict) else i for i in raw]
-    foods = [i for i in items if isinstance(i, dict)]
+    foods_ = [i for i in items if isinstance(i, dict)]
     reasons, notes = [], []
     market = market_of(info, zone)
     menu = chain_menu.ITEMS.get(market, {})
@@ -165,7 +278,7 @@ def apply(data, info, lang="zh", zone=""):
             mentioned.setdefault(hit[0], []).append(hit[1])
             own.add(n)
     used = {}
-    for item in foods:
+    for item in foods_:
         hit = product(item.get("name"), market)
         if not hit:
             hit = product(item.get("name"), market, True)
@@ -197,15 +310,39 @@ def apply(data, info, lang="zh", zone=""):
         reasons.append(say(f"「{title}」官网整份为 {values[0]:g} kcal，本次估算没有采用，请核对",
                            f"«{title}»: la web oficial indica {values[0]:g} kcal por unidad y no se usó. Revisalo"))
 
+    # L6
+    for item in foods_:
+        if item.get("_official"):
+            continue
+        status, title = _from_label(item, foods, market)
+        if status == "several":
+            reasons.append(say(f"「{title}」有多个同名标签，请到「标签」里选定规格", f"Hay varias etiquetas de «{title}». Elegila en Etiquetas"))
+        elif status == "near":
+            notes.append(say(f"和「我的食品」里的「{title}」名称相近，如果是同一款，请到「标签」里选",
+                             f"Se parece a «{title}» de Mis alimentos. Si es el mismo, elegilo en Etiquetas"))
+        elif status == "unit":
+            reasons.append(say(f"「{title}」有标签，但缺少同单位的用量，请补充克数或毫升", f"«{title}» tiene etiqueta, pero falta la cantidad en su unidad"))
+
+    # L7
+    if len(foods_) == 1 and not foods_[0].get("_official") and (stated := stated_values(info)):
+        only = foods_[0]
+        if isinstance(only.get("key"), str) and only["key"] in nutrition.FOODS:
+            # The model gives no figures of its own for a catalog food: keep the database values nobody restated.
+            grams = nutrition._num(only.get("grams"), 3000) or 0
+            only.update({k: round(nutrition.FOODS[only["key"]][k] * grams / 100, 2) for k in ("kcal", *MACROS)})
+        only.update(stated, key="")
+        if len(stated) == 4:
+            only["_official"] = dict(kind="stated", item="", url="", checked_on="")
+
     # L2
-    for a, b in _split_meat(foods, info):
+    for a, b in _split_meat(foods_, info):
         reasons.append(say(f"「{name(a)}」和「{name(b)}」可能是同一样，请核对是否重复计算",
                            f"«{name(a)}» y «{name(b)}» pueden ser lo mismo. Revisá que no estén duplicados"))
 
     # L3. If a named product was left out, these may be its parts, and the reason above already covers them.
     others = " ".join(_fold(part) for n, (part, _) in enumerate(segments) if n not in own)
     parts = set().union(*(_NAMES[c][3] for c in used)) if used else set()
-    repeated = [i["key"] for i in foods if isinstance(i.get("key"), str) and i["key"] in parts
+    repeated = [i["key"] for i in foods_ if isinstance(i.get("key"), str) and i["key"] in parts
                 and not any(n in others for n in _known(i["key"]))]
     if repeated and not mentioned.keys() - used.keys():
         reasons.append(say("可能重复计算：", "Posible duplicado: ") + say("、", ", ").join(map(name, dict.fromkeys(repeated)))
@@ -214,8 +351,8 @@ def apply(data, info, lang="zh", zone=""):
     # L4 and L5
     energy = lambda i: (nutrition.FOODS[i["key"]]["kcal"] * (nutrition._num(i.get("grams"), 3000) or 0) / 100
                         if isinstance(i.get("key"), str) and i["key"] in nutrition.FOODS else nutrition._num(i.get("kcal"), 5000) or 0)
-    total = sum(map(energy, foods))
-    for item in foods:
+    total = sum(map(energy, foods_))
+    for item in foods_:
         if item.get("_official") or isinstance(item.get("key"), str) and item["key"] in nutrition.FOODS:
             continue
         label = str(item.get("name") or "?").strip()[:40]
@@ -230,14 +367,19 @@ def apply(data, info, lang="zh", zone=""):
             if abs(kcal - expected) > max(40, .25 * max(kcal, expected)):
                 reasons.append(say(f"「{label}」写的是 {kcal:.0f} kcal，按营养素算约 {expected:.0f} kcal，请核对",
                                    f"«{label}» dice {kcal:.0f} kcal, pero sus macros suman unas {expected:.0f}. Revisalo"))
-        if len(foods) > 1 and kcal >= 300 and kcal >= .4 * total:
+        if len(foods_) > 1 and kcal >= 300 and kcal >= .4 * total:
             notes.append(say(f"这一餐约 {100 * kcal / total:.0f}% 的热量来自「{label}」，是 AI 估值，没有数据来源",
                              f"Cerca del {100 * kcal / total:.0f} % de las kcal viene de «{label}», estimado por IA sin fuente"))
     return {**data, "items": items}, list(dict.fromkeys(reasons)), list(dict.fromkeys(notes))
 
 
-def panel(st, tr):
+def panel(st, tr, rows=()):
     """Read-only list for admins."""
+    if a := accuracy(rows):
+        st.write(tr(f"按包装标签核对过 {a['n']} 条。平均差：热量 {a['calories']:g} kcal，蛋白质 {a['protein']:g} g，碳水 {a['carbs']:g} g，脂肪 {a['fat']:g} g。"
+                    f"其中 {a['hidden']} 条热量对、营养素不对。",
+                    f"{a['n']} registros verificados con etiqueta. Error medio: {a['calories']:g} kcal, proteína {a['protein']:g} g, "
+                    f"carbohidratos {a['carbs']:g} g, grasa {a['fat']:g} g. En {a['hidden']} las kcal coinciden y los macros no."))
     for x in LESSONS:
         st.markdown(f"**{x['id']} · {tr(*x['title'])}**")
         st.caption(tr(*x["rule"]))
