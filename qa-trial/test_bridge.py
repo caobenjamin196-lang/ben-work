@@ -13,7 +13,7 @@ class Bridge(unittest.TestCase):
         raw = Path(__file__).with_name("current.json").read_bytes()
         opts = argparse.Namespace(setup=False, review=True, publish=True)
         def run(ticket, job, setup):
-            rows = [dict(check=k, status="passed", tests=183, extra="private") for k in b.CHECKS]
+            rows = [dict(check=k, status="passed", tests=190, extra="private") for k in b.CHECKS]
             (job/"automated.json").write_text(json.dumps(rows))
             return 0
         with tempfile.TemporaryDirectory() as t, patch.object(b, "get", return_value=raw) as get, \
@@ -30,7 +30,7 @@ class Bridge(unittest.TestCase):
             self.assertNotIn("private", str(send.call_args)+str(agent.call_args))
 
     def test_invalid(self):
-        rows = [dict(check=k, status="passed", tests=183) for k in b.CHECKS]
+        rows = [dict(check=k, status="passed", tests=190) for k in b.CHECKS]
         for data, code in [(rows[:-1],0), (rows,2), (rows[::-1],0)]:
             with self.assertRaises(ValueError):
                 b.validate(data, code, "test")
