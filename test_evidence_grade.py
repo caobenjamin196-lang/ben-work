@@ -124,3 +124,17 @@ class Evidence(unittest.TestCase):
         item=dict(market="BR",item="big-mac",confirmed=True)
         self.assertIsNone(self.call("latam/brand/preview",grams=50,**item)["quality"]["grade"])
         self.assertEqual(self.call("latam/brand/preview",units=.5,**item)["quality"]["grade"],"A")
+
+    def test_followup_preserves_preview_gates(self):
+        for path,args,expected in [
+            ("home-dishes/preview",dict(dish="番茄炒蛋"),"fraction"),
+            ("home-dishes/reference",dict(dish="鱼香肉丝"),"variant"),
+            ("latam/catalog/preview",dict(market="CO",dish="Arepa con queso"),"fraction"),
+            ("latam/preview",dict(market="VE",dish="Arepa con queso"),"dish")]:
+            result=self.call(path,**args)
+            self.assertEqual(result["next_question"]["field"],expected)
+            self.assertIsNone(result.get("portion"))
+            self.assertIsNone(result["quality"]["grade"])
+        r=self.call("home-dishes/preview",dish="番茄炒蛋",fraction=.5,eggs=3)
+        self.assertEqual(r["next_question"]["ingredient"],"oil")
+        self.assertEqual(r["quality"]["grade"],"D")

@@ -1,5 +1,6 @@
 """Home cooking scenarios. Estimates only, never write through the Agent."""
 import re
+import meal_questions as mq
 from typing import Annotated
 from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -106,7 +107,7 @@ def preview(req):
             scenarios.append(dict(oil_g=oil,batch_kcal=float(round(kcal,2)),
                                  portion_kcal=None if req.fraction is None else
                                  float(round(kcal*Decimal(str(req.fraction)),2))))
-    return dict(status="estimate",oil_scenarios=scenarios,oil_steps=req.oil_steps,dish=MENU[k][0],steps=STEPS[k],ingredients=amounts,
+    result=dict(status="estimate",oil_scenarios=scenarios,oil_steps=req.oil_steps,dish=MENU[k][0],steps=STEPS[k],ingredients=amounts,
                 basis=why,questions=ask,batch=totals(1),
                 portion=None if req.fraction is None else totals(req.fraction),
                 fraction=req.fraction,oil_kcal_per_5g=round(n.FOODS["oil"]["kcal"]*.05,2),
@@ -116,6 +117,9 @@ def preview(req):
                 proxies={x:foods(k)[x]["usda"] for x in amounts},
                 oil_unconfirmed=why["oil"]=="template",
                 note="指南仅供对照。做法、默认油量和肉类部位为假设。按整盘均匀分配，计入所填全部油量。未计额外酱料、锅底残油或烹饪损耗。")
+
+    result["next_question"]=mq.home(result,foods(k),cooked(k),MAIN[k],k not in LEGACY)
+    return result
 
 
 def panel(st,tr,scope):
@@ -190,8 +194,7 @@ def panel(st,tr,scope):
     st.write(tr("估计整盘","Receta estimada"),result["batch"]["kcal"],"kcal")
     st.caption(tr("总油量每差 5 克，整盘相差约 44 千卡。按均匀分配估算，未扣除锅底残油。",
                   "5 g de aceite cambian el total en unas 44 kcal. Se supone mezcla uniforme y todo el aceite consumido."))
-    if result["questions"]:
-        st.info(tr(" ".join(result["questions"]),"Revisá las cantidades de referencia y tu porción."))
+    mq.show(st,tr,result["next_question"])
     if result["oil_scenarios"]:
         st.caption(tr("不同用油量下的整盘试算（仅作对比）","Total con distintas cantidades de aceite (ejemplos)"))
         st.text("  /  ".join(f"{s['oil_g']} g → {s['batch_kcal']:.0f} kcal" for s in result["oil_scenarios"]))
@@ -203,7 +206,6 @@ def panel(st,tr,scope):
         st.write(tr("本份估算","Porción estimada"),v["kcal"],"kcal")
         st.text(tr("蛋白质 / 碳水 / 脂肪","Proteína / carbohidratos / grasa")+f" (g) {v['protein']} / {v['carbs']} / {v['fat']}")
         if result["oil_unconfirmed"] and key not in LEGACY:
-            st.info(tr("请核对整道菜的用油克数，没放油填 0，未知可保留预览。","Indicá el aceite en gramos antes de guardar. Sin aceite, ingresá 0."))
             return
         confirm=prefix+hashlib.sha256(req.model_dump_json().encode()).hexdigest()
         if not 0.05<=v["kcal"]<=50000:

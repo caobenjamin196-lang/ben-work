@@ -36,7 +36,7 @@ def regional_directory(market:str)->dict:
 
 @mcp.tool()
 def preview_directory_entry(request:Entry)->dict:
-    """Use exact country and dish. First ask with country, dish and context. For home, supply actual grams and label overrides per 100g. For restaurant/chain request local label per 100g, reference, size_g, brand if chain. Never infer weights, use checked only on explicit confirmation. Read only."""
+    """Use exact country and dish. Ask only next_question.text in the user language, retain prior explicit answers and preview again. Never treat a scenario as input. First ask with country, dish and context. For home, supply actual grams and label overrides per 100g. For restaurant/chain request local label per 100g, reference, size_g, brand if chain. Never infer weights, use checked only on explicit confirmation. Read only."""
     return call("/v1/latam/catalog/preview",request)
 
 @mcp.tool()
@@ -46,12 +46,12 @@ def regional_menu()->dict:
 
 @mcp.tool()
 def preview_regional_dish(request:RegionalRequest)->dict:
-    """Use regional_menu and exact country and dish. Ask about all weights including retained oil and sugar, extras and fraction. No inferred amounts. Only set checked after explicit confirmation, no writes."""
+    """Use regional_menu and exact country and dish. Ask only next_question.text in the user language, retain prior explicit answers and preview again. Never treat a scenario as input. Collect required weights, retained oil, sugar, extras and fraction one at a time. No inferred amounts. Only set checked after explicit confirmation, no writes."""
     return call("/v1/latam/preview",request)
 
 @mcp.tool()
 def reference_dish(request:Query)->dict:
-    """Read-only Chinese guide lookup. Pass exact dish first. Ask user to select variant id and confirm raw edible weights, proxies, oil_g, sugar_g and fraction. Set checked only after explicit confirmation. Never infer missing weights or record."""
+    """Read-only Chinese guide lookup. Ask only next_question.text in the user language, retain prior explicit answers and preview again. Never treat a scenario as input. Pass exact dish first. Ask user to select variant id and confirm raw edible weights, proxies, oil_g, sugar_g and fraction. Set checked only after explicit confirmation. Never infer missing weights or record."""
     return call("/v1/home-dishes/reference",request)
 
 @mcp.tool()
@@ -61,7 +61,7 @@ def list_home_dishes()->dict:
 
 @mcp.tool()
 def preview_home_dish(request:Dish)->dict:
-    """Estimate one supported Chinese dish (see list_home_dishes). First pass dish only. Show template assumptions, ask questions, update grams by ingredient key, eggs OR net egg grams, oil_steps OR total oil, fraction eaten (0,1]. Do not infer an eaten portion or add rice. No writes."""
+    """Estimate one supported Chinese dish (see list_home_dishes). Ask only next_question.text in the user language, retain prior explicit answers and preview again. Never treat a scenario as input. First pass dish only. Show template assumptions. Stop optional prompts when next_question is null. Update grams by ingredient key, eggs OR net egg grams, oil_steps OR total oil, fraction eaten (0,1]. Do not infer an eaten portion or add rice. No writes."""
     return call("/v1/home-dishes/preview",request)
 
 @mcp.tool()

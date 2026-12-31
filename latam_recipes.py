@@ -1,5 +1,6 @@
 """Read-only ingredient worksheets. Local variants, never automatic portion assignments."""
 import hashlib
+import meal_questions as mq
 import unicodedata
 from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field
@@ -84,6 +85,12 @@ def norm(name):
 
 
 def preview(q):
+    result=_preview(q)
+    result["next_question"]=mq.regional(q,result,FOODS)
+    return result
+
+
+def _preview(q):
     name,zh,main,extra,tip,local=DISHES[q.market]
     if norm(q.dish) not in (norm(name),zh):
         return dict(status="clarify",market=q.market,supported=name,question="请核实国家、菜名和馅料。")
@@ -140,7 +147,7 @@ def panel(st,tr,scope):
                           key=prefix+hashlib.sha256(q.model_dump_json().encode()).hexdigest())
     result=preview(q)
     if result["status"]!="estimate":
-        st.info(tr("请补齐星号项和食用比例后确认。","Completá los campos con * y la porción, luego confirmá."))
+        mq.show(st,tr,result["next_question"])
         return
     st.write(tr("整份估算","Total"),result["batch"]["kcal"],"kcal")
     import nutrition_quality as quality

@@ -4,6 +4,7 @@ import rio
 import six_cuisines as six
 import chain_menu
 import hashlib
+import meal_questions as mq
 import json
 from pathlib import Path
 from typing import Literal
@@ -111,6 +112,12 @@ class Entry(BaseModel):
 
 
 def preview(q):
+    result=_preview(q)
+    result["next_question"]=mq.regional(q,result,INGREDIENTS,rio.MANUAL)
+    return result
+
+
+def _preview(q):
     row=MENU[q.market].get(norm(q.dish))
     if not row:
         return dict(status="unknown",question="请核实国家和菜名，不自动替换。")
@@ -216,6 +223,8 @@ def panel(st,tr,scope):
     st.caption(f'[{name}]({row["name_source"]}) · '+tr(row["tips"][0],row["tips"][2 if market=="BR" else 1]))
     q=Entry(market=market,dish=name,context=mode)
     try:
+        pct=st.number_input(tr("吃了百分之几？","¿Qué porcentaje comiste?"),.1,100.,value=None,key=prefix+"pct")
+        q.fraction=pct/100 if pct else None
         if mode=="home":
             if row["recipe_source"]:
                 st.caption(tr("配料仅作参考，需核对实际用量。","Verificá ingredientes y cantidades.")+
@@ -232,11 +241,15 @@ def panel(st,tr,scope):
                 return tr(*INGREDIENTS[x][:2])
             extra=st.multiselect(tr("添加食材或配菜","Agregar ingredientes"),choices,format_func=title,key=prefix+"extra")
             st.caption(tr("输入整批克数。煎炒与油炸的净留油分开计，没有填零。","Gramos de la receta completa. Separá aceite retenido al saltear y al freír. Si no usaste, ingresá 0."))
+            # Keep every selected input visible. A selected extra with missing
+            # weight must never disappear from the calculation as an implicit zero.
+            pending=[]
             for x in req+extra:
                 lo=0. if x in ("oil","fry","sugar") else .1
                 g=st.number_input(title(x)+" g",lo,5000.,value=None,key=prefix+"g"+x)
                 if g is None:
-                    return
+                    pending.append(x)
+                    continue
                 q.grams[x]=g
                 if g:
                     if x not in rio.MANUAL:
@@ -263,6 +276,14 @@ def panel(st,tr,scope):
             if not row["required"] and not count and not any(x not in ("oil","sugar","fry") for x in extra):
                 st.info(tr("请添加主料。","Agregá ingredientes principales."))
                 return
+            if pending:
+                x=pending[0]
+                zh,es=INGREDIENTS[x][:2]
+                hint=preview(q)["next_question"]
+                if not hint or hint["field"]=="checked":
+                    hint=mq.ask("grams",f"整份的{zh}有多少克？",f"¿Cuántos gramos de {es} usaste?",ingredient=x)
+                mq.show(st,tr,hint)
+                return
         elif mode=="chain" and (market,k) in PRODUCTS and st.checkbox(
                 tr("确认与该产品一致","Confirmo el producto")+" · "+PRODUCTS[market,k][0],key=prefix+"sku"):
             q.sku,values,link=PRODUCTS[market,k]
@@ -275,8 +296,6 @@ def panel(st,tr,scope):
             q.reference=st.text_input(tr("营养表出处","Fuente nutricional"),key=prefix+"ref",max_chars=160).strip() or None
             q.size_g=st.number_input(tr("整份可食净重 g","Peso comestible total g"),.1,10000.,value=None,key=prefix+"size")
             q.label=label_panel(st,tr,prefix+"whole")
-        pct=st.number_input(tr("吃了百分之几？","¿Qué porcentaje comiste?"),.1,100.,value=None,key=prefix+"pct")
-        q.fraction=pct/100 if pct else None
         q.checked=st.checkbox(tr("已核对全部用量和营养来源","Confirmo cantidades y fuentes"),
                               key=prefix+hashlib.sha256(q.model_dump_json().encode()).hexdigest())
         result=preview(Entry.model_validate(q.model_dump()))
@@ -284,7 +303,7 @@ def panel(st,tr,scope):
         st.warning(tr("请检查重量、标签单位及配料。","Verificá cantidades, unidades e ingredientes."))
         return
     if result["status"]!="estimate":
-        st.info(tr(" ".join(result["questions"]),"Completá y confirmá los datos."))
+        mq.show(st,tr,result["next_question"])
         return
     import nutrition_quality as quality
     st.caption(quality.caption(quality.recipe_evidence(result),tr))

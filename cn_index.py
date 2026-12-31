@@ -1,5 +1,6 @@
 """Exact source lookup and read-only, explicitly chosen reference calculations."""
 import csv
+import meal_questions as mq
 from cooking import Label100, RULES, FRIED, LABELS, ES, label_panel
 from typing import Literal
 import hashlib
@@ -84,6 +85,13 @@ SPECIAL={
 
 
 def lookup(q):
+    result=_lookup(q)
+    missing=sorted(set(INDEX[q.dish][q.variant]["missing"])-q.labels.keys()) if result["status"]=="unmapped" else []
+    result["next_question"]=mq.chinese(q,result,SPECIAL,missing)
+    return result
+
+
+def _lookup(q):
     rows=INDEX.get(q.dish)
     if not rows:
         return dict(status="unknown",questions=["请确认菜名和主料，组合餐请拆开。"])
@@ -220,7 +228,7 @@ def panel(st,tr,scope):
     q.checked=st.checkbox(tr("确认配料、部位和干湿重量与上述对应项一致","Confirmo ingredientes, cortes y pesos"),key=checkkey)
     result=lookup(q)
     if result["status"]!="estimate":
-        st.info(tr(" ".join(result["questions"]),"Completá los datos y confirmá las equivalencias."))
+        mq.show(st,tr,result["next_question"])
         return
     st.write(tr("整份估算","Total estimado"),result["batch"]["kcal"],"kcal")
     import nutrition_quality as quality
