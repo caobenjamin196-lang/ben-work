@@ -18,6 +18,7 @@ import stage
 import meal_reuse
 import quick
 import nutrition
+import nutrition_quality as quality
 import ui
 from core import FIELDS, BadReply, ask, num, parse_json, validate
 
@@ -269,6 +270,7 @@ def render(ctx, d):
                             prefix=f"fdc_{scope}_{selected}_{st.session_state.get('saves',0)}"
                             prefix+=hashlib.sha256(query.encode()).hexdigest()[:16]
                             grams=st.number_input(tr("可食重量 (g)","Peso comestible (g)"),1.0,3000.0,parsed.get("edible_g",100.0),key=prefix)
+                            st.caption(quality.caption(quality.evidence("database"), tr))
                             values=Label(food["name"],"","","g",100,food["values"],0).portion(grams)
                             st.write(f"{values['calories']:g} kcal · "+tr("蛋白质","Proteína")+f" {values['protein']:g} g · "+
                                      tr("碳水","Carbohidratos")+f" {values['carbs']:g} g · "+tr("脂肪","Grasas")+f" {values['fat']:g} g")
@@ -313,6 +315,7 @@ def render(ctx, d):
                     amount = st.number_input(tr("实际用量","Cantidad consumida")+" ("+unit+")",
                                              min_value=0.1,max_value=20.0 if serving else 3000.0,
                                              value=float(product.base),step=0.5 if serving else 1.0,key=prefix+"_amount")
+                    st.caption(quality.caption(quality.evidence("manufacturer"), tr))
                     values = product.portion(amount)
                     st.write(f"{values['calories']:g} kcal · "+tr("蛋白质","Proteína")+f" {values['protein']:g} g · "+
                              tr("碳水","Carbohidratos")+f" {values['carbs']:g} g · "+tr("脂肪","Grasas")+f" {values['fat']:g} g")
@@ -420,8 +423,12 @@ def render(ctx, d):
                         notes_scope, notes = st.session_state.get("food_notes", (None, []))
                         if notes_scope == scope and notes:
                             st.caption(" · ".join(notes))
+                        info_level = quality.meal_evidence(
+                            sum(k in nutrition.FOODS for k,_,_ in parts), len(parts), ai=True,
+                            missing=missing[0] == scope and bool(missing[1]),
+                            review=review_scope == scope and bool(reasons))
+                        st.caption(quality.caption(info_level, tr))
                         st.caption(evidence.food_note(tr, parts))
-                        import nutrition_quality as quality
                         if parts and quality.enabled("food_sources"):
                             with st.expander(tr("逐项查看营养来源", "Fuentes por ingrediente")):
                                 for line in quality.source_lines(parts, nutrition.FOODS, ctx.get("lang","zh")=="zh"):
@@ -692,7 +699,14 @@ def one_entry(ctx, doc, r):
     sources = {"personal_label":("个人核对标签","Etiqueta verificada por vos"),"label_uy":("厂商标签换算","Etiqueta del fabricante"),"met":("按体重和时长估算","Estimado por peso y duración"),"manual":("手动录入或修改","Manual o editado"),"copy":("历史复制","Copia del historial"),"quick":("顺手记","Un toque"),
                "recipe":("食谱库计算","Receta calculada"),"ai":("AI 估算 · 请核对","Estimación IA · Revisar"),
                "ai_db":("AI 估份量，含数据库匹配 · 请核对","Porción estimada con IA y base de datos · Revisar")}
-    if origin != "met" or not r.get("met_value"):
+    if origin == "home_dish_estimate" and r.get("recipe_basis"):
+        info = quality.recipe_evidence(dict(status="estimate",portion=r,basis=r.get("recipe_basis") or {}))
+        st.caption(quality.caption(info,tr))
+    elif origin == "usda_sr_legacy":
+        st.caption(quality.caption(quality.evidence("database"),tr))
+    elif isinstance(origin,str) and origin.startswith("label_") and r.get("label_url"):
+        st.caption(quality.caption(quality.evidence("manufacturer"),tr))
+    elif origin != "met" or not r.get("met_value"):
         st.caption(tr(*sources.get(origin,("历史记录 · 来源未标注","Historial sin fuente"))))
     if origin=="met" and r.get("activity") in evidence.MET and r.get("met_value"):
         evidence.activity_note(tr, r["activity"], r["met_weight"], r["met_value"])

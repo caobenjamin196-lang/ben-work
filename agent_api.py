@@ -22,6 +22,7 @@ import latam_recipes
 import regional_catalog
 import chain_menu
 import nutrition
+import nutrition_quality as quality
 import core
 
 class Strict(BaseModel):
@@ -175,7 +176,8 @@ def preview(meal):
         raise HTTPException(422,"Invalid food estimate") from None
     if skipped or count!=len(meal.items):
         raise HTTPException(422,"Incomplete estimate")
-    return dict(record=result,matched=matched,count=count,review=list(dict.fromkeys(warnings)),notes=data.get("notes",[]))
+    return dict(record=result,matched=matched,count=count,
+                quality=quality.meal_evidence(matched,count,review=bool(warnings)),review=list(dict.fromkeys(warnings)),notes=data.get("notes",[]))
 
 class Revision(Strict):
     request_id: UUID
@@ -320,20 +322,20 @@ def make_app(store, grants, per_minute=60, max_body=100_000):
             identity(authorization,"barcode:external")
         grant=identity(authorization,"labels:read" if request.personal else "preview")
         try:
-            return lookup_label(store, grant["uid"], request)
+            return quality.with_quality(lookup_label(store, grant["uid"], request), "label")
         except ValueError:
             raise HTTPException(422, "Portion outside supported range") from None
 
     @app.post("/v1/latam/brand/preview")
     def brand_serving(request:chain_menu.Serving,authorization:str=Header(default="")):
         identity(authorization,"preview")
-        return chain_menu.preview(request)
+        return quality.with_quality(chain_menu.preview(request), "chain")
 
     @app.post("/v1/latam/catalog/preview")
     def catalog_preview(request:regional_catalog.Entry,authorization:str=Header(default="")):
         identity(authorization,"preview")
         try:
-            return regional_catalog.preview(request)
+            return quality.with_quality(regional_catalog.preview(request))
         except ValueError:
             raise HTTPException(422,"Check evidence, ingredients or quantities") from None
 
@@ -341,7 +343,7 @@ def make_app(store, grants, per_minute=60, max_body=100_000):
     def regional_preview(request:latam_recipes.Request,authorization:str=Header(default="")):
         identity(authorization,"preview")
         try:
-            return latam_recipes.preview(request)
+            return quality.with_quality(latam_recipes.preview(request))
         except ValueError:
             raise HTTPException(422,"Invalid ingredients or amounts") from None
 
@@ -349,24 +351,24 @@ def make_app(store, grants, per_minute=60, max_body=100_000):
     def guide_reference(request:cn_index.Query,authorization:str=Header(default="")):
         identity(authorization,"preview")
         try:
-            return cn_index.lookup(request)
+            return quality.with_quality(cn_index.lookup(request))
         except ValueError:
             raise HTTPException(422,"Invalid variant or quantities") from None
 
     @app.post("/v1/home-dishes/preview")
     def home_estimate(request:home_dish.Dish,authorization:str=Header(default="")):
         identity(authorization,"preview")
-        return home_dish.preview(request)
+        return quality.with_quality(home_dish.preview(request))
 
     @app.post("/v1/recipes/preview")
     def recipe_estimate(recipe:recipes.Recipe,authorization:str=Header(default="")):
         identity(authorization,"preview")
-        return recipes.preview(recipe)
+        return quality.with_quality(recipes.preview(recipe))
 
     @app.post("/v1/drinks/preview")
     def drink_estimate(drink:recipes.Drink,authorization:str=Header(default="")):
         identity(authorization,"preview")
-        return drink.result()
+        return quality.with_quality(drink.result(), "drink")
 
     @app.post("/v1/preview")
     def estimate(meal:Meal,authorization:str=Header(default="")):

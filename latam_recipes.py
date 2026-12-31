@@ -143,6 +143,8 @@ def panel(st,tr,scope):
         st.info(tr("请补齐星号项和食用比例后确认。","Completá los campos con * y la porción, luego confirmá."))
         return
     st.write(tr("整份估算","Total"),result["batch"]["kcal"],"kcal")
+    import nutrition_quality as quality
+    st.caption(quality.caption(quality.recipe_evidence(result),tr))
     v=result["portion"]
     st.write(tr("本份估算","Porción"),v["kcal"],"kcal")
     st.text(tr("蛋白质 / 碳水 / 脂肪","Proteína / carbohidratos / grasa")+f" (g) {v['protein']} / {v['carbs']} / {v['fat']}")

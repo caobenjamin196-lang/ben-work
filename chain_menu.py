@@ -94,6 +94,8 @@ def panel(st,tr,market,scope):
     if not st.checkbox(tr("核对过当地产品和份量","Confirmo producto local y cantidad"),key=key+str(by_weight)+str(amount)):
         return
     r=preview(Serving(market=market,item=item,confirmed=True,**{"grams" if by_weight else "units":amount}))
+    import nutrition_quality as quality
+    st.caption(quality.caption(quality.with_quality(r,"chain")["quality"],tr))
     p=r["portion"]
     if r["basis"]=="scaled_from_unit":
         st.caption(tr("按公布的单份克数等比例估算。","Estimación proporcional al peso por unidad."))

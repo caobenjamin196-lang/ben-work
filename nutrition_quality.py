@@ -89,3 +89,90 @@ def window_stats(rows, weights, today, span, checks=None):
         if all(abs(kg-statistics.median(first)) <= .02*statistics.median(first) for kg in w.values()):
             result["stable_intake"] = result["mean"]
     return result
+
+
+# Evidence grades describe provenance, never a measured accuracy probability.
+_LEVELS = {
+    "manufacturer": ("A", "厂商标示值，核对市场、规格和用量", "Ficha del fabricante. Verificá país, presentación y cantidad"),
+    "database": ("B", "数据库参考，核对品种、生熟和可食重量", "Base de datos. Revisá variedad, cocción y peso comestible"),
+    "recipe": ("C", "按所填配料计算，假设整份混合均匀", "Cálculo con ingredientes indicados. Se supone mezcla uniforme"),
+    "personal": ("C", "按自填标签换算，核对每份单位", "Etiqueta ingresada por vos. Verificá la unidad de la porción"),
+    "template": ("D", "含参考用量，替换成实际克数可减少误差", "Incluye cantidades de referencia. Ingresá los pesos reales"),
+    "estimated_amount": ("D", "食材已匹配数据库，份量仍需核对", "Ingredientes de la base. Revisá las cantidades"),
+    "mixed": ("E", "部分食材未匹配，请逐项核对", "Hay ingredientes sin coincidencia. Revisá cada uno"),
+    "estimate": ("E", "估算值，请核对营养表和份量", "Estimación. Verificá la etiqueta y la cantidad"),
+    "incomplete": (None, "信息不全，不能当作完整摄入量", "Faltan datos. No usar como total consumido"),
+}
+
+
+def evidence(kind, *, reasons=(), defaults=()):
+    grade, zh, es = _LEVELS[kind]
+    amount = {"incomplete":"unresolved", "template":"includes_defaults",
+              "estimated_amount":"check_amount", "mixed":"check_amount",
+              "estimate":"check_amount"}.get(kind, "supplied")
+    return dict(grade=grade, basis=kind, portion_basis=amount, reasons=list(dict.fromkeys(reasons)),
+                defaults=sorted(set(defaults)), text=dict(zh=zh, es=es))
+
+
+def caption(info, tr):
+    prefix = tr("依据 ", "Fuente ") + info["grade"] + " · " if info["grade"] else ""
+    return prefix + tr(info["text"]["zh"], info["text"]["es"])
+
+
+def meal_evidence(matched, count, *, missing=False, review=False, ai=False):
+    reasons = ["check_portion"]
+    if review:
+        reasons.append("review_ingredients")
+    if missing:
+        return evidence("incomplete", reasons=["omitted_items", *reasons])
+    if not matched:
+        kind = "estimate"
+    elif matched < count:
+        kind = "mixed"
+    else:
+        kind = "estimated_amount" if ai or review else "database"
+    info = evidence(kind, reasons=reasons)
+    # An agent can supply estimated grams. No measurement can be inferred.
+    info["portion_basis"] = "ai_estimate" if ai else "check_amount"
+    return info
+
+
+def recipe_evidence(result):
+    if not result.get("portion") or result.get("status") not in ("estimate", "preview"):
+        return evidence("incomplete", reasons=["resolve_questions"])
+    if result.get("source_type") == "manufacturer":
+        return evidence("manufacturer", reasons=["check_market_and_size"])
+    if result.get("source_type") == "user_reported":
+        return evidence("personal", reasons=["check_label"])
+    basis = result.get("basis", {})
+    defaults = {k for k,v in basis.items() if v not in ("input","sum_of_two_steps")} if isinstance(basis,dict) else set()
+    if "overrides" in result:
+        defaults.update(set(result["grams"]) - set(result["overrides"]))
+    info = evidence("template" if defaults else "recipe", defaults=defaults,
+                    reasons=["check_ingredients"] if defaults else ["uniform_share"])
+    # Explicit oil scenarios from the calculator, not statistical confidence limits.
+    scenarios = result.get("oil_scenarios", [])
+    if "oil" in defaults and len(scenarios) >= 2:
+        info["oil_comparison"] = [dict(batch_oil_g=s["oil_g"],portion_kcal=s["portion_kcal"])
+                                  for s in scenarios]
+    return info
+
+
+def label_evidence(result):
+    if result.get("status")!="matched" or not result.get("record"):
+        return evidence("incomplete", reasons=["verify_product_and_unit"])
+    return evidence({"manufacturer":"manufacturer","USDA SR Legacy":"database",
+                     "user_confirmed":"personal"}.get(result.get("source"),"estimate"),
+                    reasons=["check_portion"])
+
+
+def with_quality(result, kind="recipe"):
+    if kind=="label":
+        info=label_evidence(result)
+    elif kind=="chain":
+        info=evidence("manufacturer",reasons=["check_market_and_size"]) if result.get("portion") else evidence("incomplete")
+    elif kind=="drink":
+        info=evidence("personal") if result.get("total_kcal") is not None else evidence("incomplete",reasons=["partial_energy"])
+    else:
+        info=recipe_evidence(result)
+    return dict(result, quality=info)

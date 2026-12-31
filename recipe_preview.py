@@ -160,6 +160,8 @@ def panel(st,tr,scope,market):
                 result=preview(Recipe(text=text,market=recipe.market,choices=choices,
                                       fraction=percent/100,extras_checked=True))
                 if result["status"]=="preview":
+                    import nutrition_quality as quality
+                    st.caption(quality.caption(quality.recipe_evidence(result),tr))
                     st.caption(tr("按均匀分配计算，不估算烹饪流失。","Supone mezcla uniforme, sin estimar pérdidas."))
                     for field,title in (("batch",tr("整锅","Receta")),("portion",tr("本份","Porción"))):
                         v=result[field]

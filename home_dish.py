@@ -177,6 +177,16 @@ def panel(st,tr,scope):
             overrides[code]=value
     req=Dish(dish=MENU[key][0],grams=overrides,eggs=eggs,oil_steps=oil,fraction=pct/100 if pct else None)
     result=preview(req)
+    import nutrition_quality as quality
+    level=quality.recipe_evidence(result)
+    st.caption(quality.caption(level,tr))
+    if level["defaults"]:
+        default_names=[tr(foods(key)[x]["zh"],foods(key)[x]["es"]) for x in level["defaults"]]
+        st.caption(tr("仍按参考量或个数折算 · ","Cantidades de referencia o por unidad · ")+", ".join(default_names))
+    if level.get("oil_comparison"):
+        scenarios=level["oil_comparison"]
+        st.caption(tr("只改变整盘用油时，你这份的热量对比","Tu porción si solo cambia el aceite de la receta"))
+        st.text(" / ".join(f"{s['batch_oil_g']:g} g → {s['portion_kcal']:g} kcal" for s in scenarios))
     st.write(tr("估计整盘","Receta estimada"),result["batch"]["kcal"],"kcal")
     st.caption(tr("总油量每差 5 克，整盘相差约 44 千卡。按均匀分配估算，未扣除锅底残油。",
                   "5 g de aceite cambian el total en unas 44 kcal. Se supone mezcla uniforme y todo el aceite consumido."))

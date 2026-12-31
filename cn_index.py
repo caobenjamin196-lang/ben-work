@@ -223,6 +223,8 @@ def panel(st,tr,scope):
         st.info(tr(" ".join(result["questions"]),"Completá los datos y confirmá las equivalencias."))
         return
     st.write(tr("整份估算","Total estimado"),result["batch"]["kcal"],"kcal")
+    import nutrition_quality as quality
+    st.caption(quality.caption(quality.recipe_evidence(result),tr))
     v=result["portion"]
     st.write(tr("个人份量估算","Tu porción"),v["kcal"],"kcal")
     st.text(tr("蛋白质 / 碳水 / 脂肪","Proteína / carbohidratos / grasa")+f" (g) {v['protein']} / {v['carbs']} / {v['fat']}")

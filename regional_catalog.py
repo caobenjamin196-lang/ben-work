@@ -286,6 +286,8 @@ def panel(st,tr,scope):
     if result["status"]!="estimate":
         st.info(tr(" ".join(result["questions"]),"Completá y confirmá los datos."))
         return
+    import nutrition_quality as quality
+    st.caption(quality.caption(quality.recipe_evidence(result),tr))
     v=result["portion"]
     st.write(tr("整份估算","Total"),result["batch"]["kcal"],"kcal")
     st.write(tr("个人份量","Tu porción"),v["kcal"],"kcal")

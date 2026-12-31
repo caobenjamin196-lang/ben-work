@@ -221,6 +221,8 @@ def choose(ctx,st,scope):
     amount=st.number_input(tr("实际用量","Cantidad consumida")+" ("+p["unit"]+")",min_value=0.01,max_value=3000.,value=float(p["base"]),key=prefix+"amount")
     try:
         item=portion(p,amount)
+        import nutrition_quality as quality
+        st.caption(quality.caption(quality.evidence("personal"),tr))
     except ValueError:
         st.warning(tr("请核对用量。","Revisá la cantidad."))
         return
