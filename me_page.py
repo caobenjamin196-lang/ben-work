@@ -299,6 +299,8 @@ def s_admin(ctx):
         return
     tr = ctx["tr"]
     back(tr, tr("管理后台", "Administración"))
+    import run_cost
+    run_cost.panel(ctx,st)
     ctx["admin_panel"]()
 
 

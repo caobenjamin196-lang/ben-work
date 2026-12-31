@@ -19,6 +19,7 @@ import meal_reuse
 import quick
 import nutrition
 import meal_parse
+import run_cost
 from meal_parse import food_prompt
 import nutrition_quality as quality
 import portion_memory as pm
@@ -614,12 +615,12 @@ def model_check(ctx):
                 st.warning(tr("用量汇总未同步","No se guardó el consumo"))
 
 
-def ask_twice(cfg, prompt, images, read):
+def ask_twice(cfg, prompt, images, read, *, observation=None):
     """read(raw) turns the reply into a result and raises ValueError if it cannot. One more try before giving up:
     most unusable replies are a one-off. Network and HTTP errors are not repeated here."""
     for again in ("", AGAIN):
         try:
-            return read(ask(cfg, prompt + again, images, json_mode=True))
+            return read(ask(run_cost.measured(cfg,observation), prompt + again, images, json_mode=True))
         except (ValueError, KeyError, TypeError) as e:
             print(f"AI reply unusable ({'second' if again else 'first'} try): {e if isinstance(e, BadReply) else type(e).__name__}", file=sys.stderr, flush=True)
             if again:
@@ -656,8 +657,16 @@ def estimate(ctx, info, photos, ex, scope):
                 st.session_state.std_note = None
             else:
                 prompt = food_prompt(info,lang)
-                parsed=ask_twice(cfg,prompt,images,lambda raw:meal_parse.read(raw,info,lang))
+                observation=run_cost.begin(st.session_state,ctx,images)
+                try:
+                    parsed=ask_twice(cfg,prompt,images,lambda raw:meal_parse.read(raw,info,lang),observation=observation)
+                except CookieDetailsNeeded:
+                    if observation is not None:
+                        observation["status"]="clarify"
+                    raise
                 if isinstance(parsed,meal_parse.Decision):
+                    if observation is not None:
+                        observation["status"]=parsed.action
                     stage.idle()
                     ctx["notice"].info(tr(*parsed.message()))
                     if st.session_state.get("draft",("",))[0]==scope:
@@ -674,6 +683,8 @@ def estimate(ctx, info, photos, ex, scope):
         meta["original_food"] = result["food"]
         st.session_state.draft = (scope, result)
         st.session_state.draft_meta = (scope, meta)
+        if not ex:
+            run_cost.draft(st.session_state,ctx,observation)
         st.session_state.version = st.session_state.get("version", 0) + 1
         st.session_state.look_up = True
         st.rerun()
@@ -781,6 +792,9 @@ def editor(ctx, key, r, kind, doc=None, fold=False, require_review=False):
                 if exercise:
                     st.session_state.rec_kind = default_kind(ctx["hour"])
                 if st.session_state.get("draft", ("",))[0] == ctx["day"] + kind:
+                    if not exercise:
+                        run_cost.confirmed(st.session_state,ctx,from_draft=fold and meta_scope==ctx["day"]+kind,
+                                           edited=extra.get("origin")=="manual")
                     st.session_state.pop("draft", None)
                     st.session_state.pop("draft_meta", None)
                 st.session_state.version = st.session_state.get("version", 0) + 1

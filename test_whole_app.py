@@ -34,12 +34,14 @@ class Whole(unittest.TestCase):
         self.assertTrue(found, (label or key, [b.label for b in at.button]))
         return self.ok(found[0].click().run())
 
-    def sessions(self):
+    def sessions(self, admin=False):
         for lang, say in (("zh", lambda a, b: a), ("es", lambda a, b: b)):
             self.db.docs.clear()
             self.gone.clear()
             at = AppTest.from_file(str(Path(__file__).parent / "app.py"), default_timeout=90)
             at.secrets.update(FIREBASE_WEB_API_KEY="k", FIREBASE_JSON="{}", REGISTRATION="open", AI_DAILY_LIMIT=0)
+            if admin:
+                at.secrets.update(ADMIN_EMAILS=[EMAIL])
             at.session_state["memory"] = dict(token=None, lang=lang, email=None)
             self.ok(at.run())
             self.assertIn("DeepSeek", "".join(m.value for m in at.markdown))        # the policy can be read before signing in
@@ -295,6 +297,49 @@ plate_trial.panel(ctx,st,record_page.compress)
             self.ok(at.button[0].click().run())
             self.assertTrue(at.warning)
             self.assertEqual(at.session_state["plate_trials_v1"],{})
+
+    def test_meal_cost_roundtrip(self):
+        import record_page, run_cost
+        for at,root,day,say,lang in self.sessions(admin=True):
+            def admin():
+                at.session_state["nav_next"]="me"
+                at.session_state["me_sub"]="admin"
+                self.ok(at.run())
+            admin()
+            self.click(at,key="cost_start")
+            at.secrets.update(DEEPSEEK_API_KEY="offline-only",AI_DAILY_LIMIT=8)
+            at.session_state["nav_next"]="rec"
+            at.session_state["rec_kind"]="lunch"
+            at.session_state["rec_mode"]="text"
+            self.ok(at.run())
+            desc=next(w for w in at.text_input if (w.key or "").startswith("desc"))
+            self.ok(desc.set_value(say("香蕉100克","banana 100 g")).run())
+            replies=iter(["invalid",json.dumps(dict(items=[dict(name="banana",key="banana",grams=100)]))])
+            def send(cfg,*args,**kwargs):
+                cfg["_meter"](dict(low_usd=.01,high_usd=.02,returned_model="test",route="text",incoming=100,outgoing=30,ms=50,hit=0,model="test",rate_date="test"))
+                return next(replies)
+            with patch.object(record_page,"ask",side_effect=send) as ask:
+                self.click(at,key="estimate_"+day+"lunch")
+                self.assertEqual(ask.call_count,2)
+            def summary():
+                return run_cost.summarize(at.session_state[run_cost.SLOT]["rows"])
+            self.assertEqual(summary()["confirmed"],0)
+            self.assertEqual(summary()["retries"],1)
+            self.click(at,say("确认记下","Guardar"))
+            self.assertEqual(summary()["confirmed"],1)
+            self.assertEqual(summary()["model_usd"],[.02,.04])
+            entry,=root.collection("entries").stream()
+            self.assertNotIn("events",entry.to_dict())
+            admin()
+            prefix=at.session_state[run_cost.SLOT]["cycle"]
+            self.click(at,key=prefix+"finish")
+            for k in run_cost.CATEGORIES:
+                at.number_input(key=prefix+k).set_value(.1 if k=="cloud" else 0.)
+            self.ok(at.run())
+            self.assertIn("USD 0.12000000 – 0.14000000",str([x.value for x in at.markdown]))
+            self.click(at,key=prefix+"clear")
+            self.assertNotIn(run_cost.SLOT,at.session_state)
+            self.assertEqual(len(list(root.collection("entries").stream())),1)
 
     def test_from_login_to_goodbye(self):
         for at, root, day, say, lang in self.sessions():
