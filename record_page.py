@@ -19,6 +19,7 @@ import meal_reuse
 import quick
 import nutrition
 import nutrition_quality as quality
+import portion_memory as pm
 import ui
 from core import FIELDS, BadReply, ask, num, parse_json, validate
 
@@ -192,7 +193,7 @@ def render(ctx, d):
             pass
         elif mode == "home_dish":
             import home_dish
-            result=home_dish.panel(st,tr,"home_"+scope+"_"+str(st.session_state.get("saves",0)))
+            result=home_dish.panel(st,tr,"home_"+scope+"_"+str(st.session_state.get("saves",0)),ctx=ctx)
             if result:
                 values=dict(result["portion"])
                 values["calories"]=values.pop("kcal")
@@ -303,8 +304,14 @@ def render(ctx, d):
                     st.info(tr("该市场还没有已核实的厂商条目。请用条码查询或新增包装标签。","Aún no hay fichas verificadas para este país. Consultá el código o agregá la etiqueta."))
                 else:
                     st.caption(tr("按厂商公布的营养值换算，请核对地区、版本和单位。","Verificá el país, la versión y la unidad."))
+                    memory=pm.enabled(ctx,st)
+                    def display(i):
+                        p=CATALOG[i]
+                        saved=pm.get_item(memory,pm.token("product",pm.catalog_id(p)))
+                        alias=" · "+saved["name"] if saved else ""
+                        return p.market+" · "+p.title+tr(" · "+p.zh,"")+alias
                     sku = st.selectbox(tr("选择产品","Elegí el producto"),choices,
-                                       format_func=lambda i:CATALOG[i].market+" · "+CATALOG[i].title+tr(" · "+CATALOG[i].zh,""),
+                                       format_func=display,
                                        key="label_sku_"+scope+str(market))
                     product = CATALOG[sku]
                     serving = product.unit == "serving"
@@ -312,9 +319,11 @@ def render(ctx, d):
                     prefix = "label_" + scope + str(sku) + "_" + str(st.session_state.get("saves",0))
                     st.link_button(tr("厂商营养表","Ficha del fabricante"),product.url)
                     st.caption(tr("每份","Porción")+f" {product.base} {unit} · {product.portion(product.base)['calories']:g} kcal")
-                    amount = st.number_input(tr("实际用量","Cantidad consumida")+" ("+unit+")",
-                                             min_value=0.1,max_value=20.0 if serving else 3000.0,
-                                             value=float(product.base),step=0.5 if serving else 1.0,key=prefix+"_amount")
+                    fingerprint=pm.catalog_id(product)
+                    prefix+=fingerprint
+                    amount=pm.amount_input(ctx,st,memory,fingerprint,product.unit,
+                        tr("实际用量","Cantidad consumida")+" ("+unit+")",product.base,prefix,step=.5 if serving else 1.)
+                    pm.remember_product(ctx,st,memory,fingerprint,product.unit,amount,prefix,product.title)
                     st.caption(quality.caption(quality.evidence("manufacturer"), tr))
                     values = product.portion(amount)
                     st.write(f"{values['calories']:g} kcal · "+tr("蛋白质","Proteína")+f" {values['protein']:g} g · "+

@@ -122,7 +122,7 @@ def preview(req):
     return result
 
 
-def panel(st,tr,scope):
+def panel(st,tr,scope,ctx=None):
     import hashlib
     mode=st.radio(tr("功能","Modo"),[tr("家常菜记录","Registro"),tr("资料库试算","Consulta"),tr("拉美特色菜","Latinoamérica")],
                 key=scope+"mode",horizontal=True)
@@ -156,14 +156,27 @@ def panel(st,tr,scope):
     st.caption(tr("空白沿用参考克数。填 0 表示未放可选配料。每个蛋暂按去壳 50 克。",
                   "En blanco se usa la referencia. Cero omite un extra. Cada huevo se estima en 50 g sin cáscara."))
     pct=st.number_input(tr("你吃了整盘的百分之几？","¿Qué porcentaje comiste?"),1.,100.,value=None,key=prefix+"pct")
+    import portion_memory as pm
+    memory=pm.enabled(ctx,st) if ctx else {}
+    saved=pm.get_item(memory,pm.token("recipe",key))
+    defaults={}
+    if saved:
+        st.text(pm.recipe_text(saved,foods(key),tr))
+        if st.checkbox(tr("这次沿用常用做法，下面可修改","Usar mi receta esta vez y ajustar abajo"),
+                       key=prefix+"reuse"+memory["revision"]):
+            defaults=saved
+            prefix+=memory["revision"]
+    raw=defaults.get("grams",{})
+    steps=defaults.get("oil_steps")
     overrides={}
     eggs=oil=None
     def amount(label,code,low=0.):
-        return st.number_input(label,low,3000.,value=None,key=prefix+code)
-    net="egg" in BASE[key] and st.checkbox(tr("我知道去壳蛋重","Sé el peso sin cáscara"),key=prefix+"net")
+        value=steps[0 if code=="a" else 1] if steps and code in ("a","b") else raw.get(code)
+        return st.number_input(label,low,3000.,value=value,key=prefix+code)
+    net="egg" in BASE[key] and st.checkbox(tr("我知道去壳蛋重","Sé el peso sin cáscara"),"egg" in raw,key=prefix+"net")
     if "egg" in BASE[key] and not net:
-        eggs=st.number_input(tr("鸡蛋个数（留空按参考克数）","Huevos (en blanco usa gramos de referencia)"),1,30,value=None,key=prefix+"count")
-    if METHOD[key]=="egg" and st.checkbox(tr("分别填写两次用油","Ingresar aceite en dos pasos"),key=prefix+"split"):
+        eggs=st.number_input(tr("鸡蛋个数（留空按参考克数）","Huevos (en blanco usa gramos de referencia)"),1,30,value=defaults.get("eggs"),key=prefix+"count")
+    if METHOD[key]=="egg" and st.checkbox(tr("分别填写两次用油","Ingresar aceite en dos pasos"),steps is not None,key=prefix+"split"):
         a=amount(tr("炒蛋用油 g","Aceite para huevo g"),"a")
         b=amount(tr("炒蔬菜另加油 g","Aceite adicional para verduras g"),"b")
         if a is None or b is None:
@@ -180,6 +193,13 @@ def panel(st,tr,scope):
         if value is not None:
             overrides[code]=value
     req=Dish(dish=MENU[key][0],grams=overrides,eggs=eggs,oil_steps=oil,fraction=pct/100 if pct else None)
+    if memory and (overrides or eggs is not None or oil is not None):
+        row=pm.recipe_entry(key,req)
+        st.caption(tr("只记住下面列出的整盘用量，不保存食用比例和空白项。再次保存会替换这道菜的常用量。",
+                      "Se guardan solo estas cantidades de la receta, sin la fracción ni valores omitidos. Reemplazan las anteriores."))
+        st.text(pm.recipe_text(row,foods(key),tr))
+        if st.button(tr("只保存常用做法","Guardar solo mi receta"),key=prefix+pm.token(row,memory["revision"])):
+            pm.change(ctx,st,memory,"save",row)
     result=preview(req)
     import nutrition_quality as quality
     level=quality.recipe_evidence(result)

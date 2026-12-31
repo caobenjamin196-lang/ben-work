@@ -128,6 +128,7 @@ def render(ctx):
     if st.session_state.pop("avatar_saved",False):
         st.success(tr("头像已更新。","Avatar actualizado."))
     rows1 = [("profile", tr(f"目标与身体数据 · {tr(goal, OPT.get(goal, goal))}", f"Objetivo y datos · {OPT.get(goal, goal)}")),
+             ("portions", tr("常用量与做法", "Cantidades habituales y recetas")),
              ("prefs", tr("口味与忌口", "Gustos y restricciones")),
              ("kids", tr("孩子", "Niños"))]
     rows2 = [("backup", tr("数据备份与恢复", "Copia de seguridad")),
@@ -251,6 +252,8 @@ def s_backup(ctx):
         names = {"entries": tr("饮食记录", "comidas"), "weights": tr("体重", "peso"), "checks": tr("打卡", "controles"),
                  "plans": tr("每周方案", "planes"), "kids": tr("孩子档案", "niños"), "agent_log": tr("Agent 改动", "cambios del Agente"), "personal_foods": tr("我的食品", "mis alimentos")}
         cnt = backup.summary(bdata)
+        if cnt.pop("portion_preferences",0):
+            st.info(tr("常用量仅供导出，恢复时跳过，启用状态不变。","Las preferencias se omiten al restaurar. No cambia tu consentimiento."))
         st.write(tr(f"备份时间：{bdata.get('exported_at', '')[:16].replace('T', ' ')}", f"Fecha: {bdata.get('exported_at', '')[:16].replace('T', ' ')}")
                  + " · " + "、".join(f"{names.get(k, k)} {v}" for k, v in cnt.items()))
         if bdata.get("email") and bdata["email"] != me["email"]:
@@ -314,4 +317,11 @@ def s_leave(ctx):
     leave.page(ctx)
 
 
-SUBS = dict(leave=s_leave, agent=s_agent, profile=s_profile, kids=s_kids, backup=s_backup, lang=s_lang, about=s_about, admin=s_admin, prefs=s_prefs)
+def s_portions(ctx):
+    import portion_memory
+    tr=ctx["tr"]
+    back(tr,tr("常用量与做法","Cantidades habituales y recetas"))
+    portion_memory.manage(ctx,st)
+
+
+SUBS = dict(portions=s_portions, leave=s_leave, agent=s_agent, profile=s_profile, kids=s_kids, backup=s_backup, lang=s_lang, about=s_about, admin=s_admin, prefs=s_prefs)

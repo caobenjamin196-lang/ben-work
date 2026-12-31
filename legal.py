@@ -2,12 +2,13 @@
 anybody pays. Change VERSION with every change of meaning; people agree to a version."""
 import streamlit as st
 
-VERSION = "2026-12-28-draft"
+VERSION = "2026-12-30-draft"
 DRAFT = True
 
 PRIVACY = ("""**我们存什么**
 - 登录邮箱；密码由 Google Firebase 保管，我们看不到。
 - 你填写的性别、年龄、身高、体重、目标、忌口，以及饮食、运动、体重、饮水和（如果填写）生理期、孩子的记录。
+- 仅在单独启用并主动保存时，记录容器容量、产品简称和常用份量、家常菜配料用量。可在「我的 → 常用量」查看、删除或关闭并清空。偏好随备份导出，恢复时不导入。
 - AI 使用次数和用量，用于控制费用。
 
 其中身体数据和饮食记录属于健康相关的敏感信息。你可以不填，但那样就算不出每日预算。
@@ -37,6 +38,7 @@ PRIVACY = ("""**我们存什么**
 """**Qué guardamos**
 - Tu correo. La contraseña la guarda Google Firebase; no la vemos.
 - Sexo, edad, altura, peso, objetivo y restricciones, y tus registros de comidas, ejercicio, peso, agua y, si los cargás, ciclo menstrual y datos de tus hijos.
+- Solo si activás la función y guardás los datos, se conservan capacidades, alias, porciones y cantidades de recetas. Podés verlas, borrarlas o desactivar y eliminar todo en Mi perfil → Cantidades habituales. Se exportan pero no se importan al restaurar.
 - Cuántas consultas de IA hacés, para controlar el costo.
 
 Los datos corporales y de alimentación son datos sensibles relacionados con la salud. Podés no darlos, pero sin ellos no se puede calcular tu meta diaria.

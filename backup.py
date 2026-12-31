@@ -5,7 +5,7 @@ from google.api_core.exceptions import AlreadyExists
 
 VERSION = 1
 # collection -> its sub-collections
-TREE = {"entries": {}, "weights": {}, "checks": {}, "plans": {}, "agent_log": {}, "personal_foods": {},
+TREE = {"entries": {}, "weights": {}, "checks": {}, "plans": {}, "agent_log": {}, "personal_foods": {}, "portion_preferences": {},
         "kids": {"days": {}, "foods": {}, "growth": {}}}
 
 
@@ -93,6 +93,9 @@ def restore(root, data):
         except AlreadyExists:
             pass
     for name, docs in data.get("collections", {}).items():
+        # Export for portability; a backup cannot grant opt-in or revive deleted preferences.
+        if name == "portion_preferences":
+            continue
         if name in TREE:
             _restore_collection(root.collection(name), docs, TREE[name], stats, name)
     return stats

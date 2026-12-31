@@ -33,7 +33,7 @@ else:
     settings = st.secrets
 import nutrition, sys
 # in dependency order
-OUR_MODULES = ("ahead", "warm", "browser", "themes", "nutrition_quality", "core", "budgets", "zones", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "food_benchmark", "label_eval", "food_markets", "usda_catalog",
+OUR_MODULES = ("ahead", "warm", "browser", "themes", "nutrition_quality", "core", "budgets", "zones", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "food_benchmark", "label_eval", "food_markets", "usda_catalog", "portion_memory",
                "cooking", "meal_questions", "portion_query", "recipe_preview", "cn_library", "cn_index",
                "latam_recipes", "rio", "six_cuisines", "chain_menu", "regional_catalog", "home_dish",
                "personal_foods", "barcode_preview", "weekly", "dish_photos", "kids", "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "quick", "home_page", "record_page", "trends_page", "diary_page", "me_page", "plan_page", "ideas_page", "agent_ledger", "agent_inbox", "label_photos", "leave", "legal")
@@ -448,6 +448,9 @@ with st.container(key="topsync" if page!="me" else "mesync"):
     ui.refresh_control(tr)
 import zoneinfo
 hour = business_now.hour
+import portion_memory
+if st.session_state.pop("portion_changed", None) == portion_memory.token(uid):
+    st.success(tr("常用量已更新，饮食记录未变。记账前请重新核对用量。","Preferencias actualizadas. El diario no cambió. Revisá las cantidades antes de registrar."))
 ctx = dict(db=db, root=root, entries=entries, weights=weights, profile=profile, me=me, tr=tr, th_key=th_key, T=TH,
            today=today_date, zone=zone, hour=hour, lang=st.session_state.get("lang","zh"), macros=u_data.get("macros", {"protein": 80, "carbs": 150, "fat": 40}),
            cfg=cfg, ai_left=ai_left, ai_spend=ai_spend, ai_limit=AI_LIMIT, metrics=calculate_metrics, sign_out=sign_out,

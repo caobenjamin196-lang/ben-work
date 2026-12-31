@@ -206,19 +206,29 @@ def choose(ctx,st,scope):
     if not products:
         st.info(tr("还没有收藏，先到「新增」核对一张标签。","Agregá una etiqueta en Nuevo."))
         return
-    q=st.text_input(tr("搜索品名或条码","Buscar por nombre o código"),key="pf_find").casefold().strip()
-    ids=[k for k,p in products.items() if q in p["name"].casefold() or q in p["barcode"]]
+    q=st.text_input(tr("搜索品名、简称或条码","Buscar por nombre, alias o código"),key="pf_find").casefold().strip()
+    import portion_memory as pm
+    memory=pm.enabled(ctx,st) if "me" in ctx else {}
+    def product_id(k,p):
+        return pm.token("personal",k,p["name"],p["unit"],p["base"],p["values"])
+    def alias(k,p):
+        entry=pm.get_item(memory,pm.token("product",product_id(k,p)))
+        return entry["name"] if entry else ""
+    ids=[k for k,p in products.items() if q in p["name"].casefold() or q in p["barcode"] or q in alias(k,p).casefold()]
     if not ids:
         st.info(tr("没有匹配的收藏。","Sin coincidencias."))
         return
-    sku=st.selectbox(tr("我的食品","Mis alimentos"),ids,format_func=lambda k:products[k]["name"]+" "+products[k]["barcode"],key="pf_pick")
+    sku=st.selectbox(tr("我的食品","Mis alimentos"),ids,format_func=lambda k:products[k]["name"]+" "+products[k]["barcode"]+" "+alias(k,products[k]),key="pf_pick")
     p=products[sku]
     prefix=scope+sku+str(st.session_state.get("saves",0))
     st.text(f"{p['base']:g} {p['unit']} · {p['values'][0]:.1f} kcal")
     if not p["values"][0]:
         st.info(tr("零热量，不用记进饮食。","Sin calorías: no hace falta registrarlo."))
         return
-    amount=st.number_input(tr("实际用量","Cantidad consumida")+" ("+p["unit"]+")",min_value=0.01,max_value=3000.,value=float(p["base"]),key=prefix+"amount")
+    fingerprint=product_id(sku,p)
+    prefix+=fingerprint
+    amount=pm.amount_input(ctx,st,memory,fingerprint,p["unit"],tr("实际用量","Cantidad consumida")+" ("+p["unit"]+")",p["base"],prefix)
+    pm.remember_product(ctx,st,memory,fingerprint,p["unit"],amount,prefix,p["name"])
     try:
         item=portion(p,amount)
         import nutrition_quality as quality
