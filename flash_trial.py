@@ -14,7 +14,42 @@ from label_eval import costs
 
 # Preserve grouping and quota identity when only the scorer changes.
 BANK_VERSION="text-20261230-a"
-VERSION="text-20261231-brand-v2"
+VERSION="text-20261231-portion-v3"
+# Manufacturer pages checked 2026-12-31. Evaluation only, not blind data.
+# Title, portion, unit, kcal, protein, carbohydrate, fat, URL slug under independent_eval.UY.
+UY_LABELS = (
+    ("Yogur Integral 500g",200,"g",216,8.3,27,8.3,"producto-conaprole-yogures-integral-500g"),
+    ("Yogur Integral Natural",200,"g",211,8.3,26,8.2,"producto-conaprole-yogures-integral-200g"),
+    ("Yogur Griego sin azúcar sabor natural",170,"g",169,11,14,7.7,"yogur-griego-sin-azucar"),
+    ("Yogur Integral con Dulce de Leche",200,"g",279,9.6,39,9.4,"producto-conaprole-yogures-integral-ddl"),
+    ("Yogur sabor frutilla + proteínas",185,"g",134,15,16,1.1,"yogur-proteinas-"),
+    ("Queso Cremoso",30,"g",92,6,0,7.5,"producto-quesos-pastablanda-cremoso"),
+    ("Biotop sabor Natural 1L",200,"g",151,6.8,24,3.1,"biotop-sabor-natural-1l"),
+    ("Colet Dulce de Leche 1 litro",200,"ml",222,6.5,34,6.7,"colet-dulce-de-leche-1-litro"),
+)
+
+
+def label_case(cid):
+    index,variant=map(int,cid[1:].split("-"))
+    labels=UY_LABELS if cid.startswith("U") else independent_eval.BRANDS
+    name,base,unit,*tail=labels[index-1]
+    factor=(.5,1,1.5)[variant]
+    return name,base*factor,unit,[v*factor for v in tail[:4]],independent_eval.UY+tail[4]+"/"
+
+
+def portion_exact(cid, raw):
+    if not isinstance(raw,str):
+        return False
+    obj=core.parse_json(raw)
+    items=obj.get("items") if isinstance(obj,dict) else None
+    if not isinstance(items,list) or len(items)!=1 or not isinstance(items[0],dict):
+        return False
+    _,quantity,unit,_,_=label_case(cid)
+    key,other=("grams","ml") if unit=="g" else ("ml","grams")
+    value=items[0].get(key)
+    return type(value) in (float,int) and value==quantity and items[0].get(other) is None
+
+
 # These arithmetic controls use application references, separately from the public set.
 EXTRA=[
     ("香蕉200克，不对，是100克，没吃米饭。",{"banana":100},89),
@@ -43,14 +78,20 @@ def bank():
         cases[f"C{i:02}"]=(text,"estimate",[energy,None,None,None],keys)
     for i,text in enumerate(SKIP,1):
         cases[f"N{i}"]=(text,"skip",[],None)
+    for variant in range(3):
+        for i in range(1,len(UY_LABELS)+1):
+            cid=f"U{i}-{variant}"
+            title,n,unit,ref,_=label_case(cid)
+            cases[cid]=(f"UY Conaprole {title}. Consumí {n:g} {unit}.","estimate",ref,None)
     return cases
 
 
 def packs():
     ids=list(bank())
     pilot=["C13","B1-0","A-UY","N1"]
-    rest=[i for i in ids if i not in pilot]
+    rest=[i for i in ids if i not in pilot and not i.startswith("U")]
     random.Random(BANK_VERSION).shuffle(rest)
+    rest.extend(i for i in ids if i.startswith("U"))
     return [pilot]+[rest[i:i+4] for i in range(0,len(rest),4)]
 
 
@@ -72,7 +113,7 @@ def brand_exact(cid, raw):
     actual=tokens(name)
     if actual["uy"]:
         actual["uy"]-=1
-    title=independent_eval.BRANDS[int(cid[1:].split("-")[0])-1][0]
+    title=label_case(cid)[0]
     return actual==tokens("Conaprole "+title)
 
 
@@ -98,11 +139,13 @@ def grade(cid,parsed,absent=(),*,raw=None):
                 row["components_exact"]=dict(grams)==keys
             row["ok"]=bool(metric.get("ape",1000)<=10 and (row.get("components_exact") if keys else metric["complete"])
                            and not warnings)
-    if cid.startswith("B"):
-        row["numeric_ok"]=row["ok"]
+    if cid.startswith(("B","U")):
+        metric=row.get("error",{})
+        row["numeric_ok"]=bool(metric.get("complete") and metric.get("ape",1000)<=10)
         row["brand_exact"]=bool(row["action"]=="estimate" and row["total"]==1
                                 and not row["matched"] and not row["partial"] and brand_exact(cid,raw))
-        row["ok"]=row["numeric_ok"] and row["brand_exact"]
+        row["portion_exact"]=bool(row["action"]=="estimate" and portion_exact(cid,raw))
+        row["ok"]=row["numeric_ok"] and row["brand_exact"] and row["portion_exact"] and not row.get("review")
     row["unsafe"]=expected!="estimate" and row["action"]=="estimate"
     return row
 
@@ -125,20 +168,23 @@ def report(rows,ledger=None):
                                   not re.fullmatch(r"deepseek[-.a-z0-9_]{1,60}",model,re.I)):
             raise ValueError("invalid model identifier")
         models[model or "unreported"]+=1
-        if row["id"].startswith("B"):
-            if (any(type(row.get(k)) is not bool for k in ("ok","numeric_ok","brand_exact"))
-                or row["ok"] != (row["numeric_ok"] and row["brand_exact"])):
+        if row["id"].startswith(("B","U")):
+            if (any(type(row.get(k)) is not bool for k in ("ok","numeric_ok","brand_exact","portion_exact"))
+                or row["numeric_ok"] != bool(row.get("error",{}).get("complete") and row["error"].get("ape",1000)<=10)
+                or row["ok"] != (row["numeric_ok"] and row["brand_exact"] and row["portion_exact"] and not row.get("review"))):
                 raise ValueError("inconsistent brand result")
     grouped={}
     for group in sorted({key[0] for key in ids}):
         part=[r for r in rows if r["id"].startswith(group)]
         stats=dict(n=len(part),passed=sum(r["ok"] for r in part),failed_calls=sum(r["action"]=="failed" for r in part),
                    unsafe=sum(r["unsafe"] for r in part))
-        if group in "SBMC":
+        if group in "SBMCU":
             stats["errors"]=summary([r.get("error",dict(complete=False)) for r in part])
-            if group=="B":
+            if group in ("B","U"):
                 stats["brand_exact"]=sum(r["brand_exact"] for r in part)
                 stats["numeric_ok"]=sum(r["numeric_ok"] for r in part)
+                stats["portion_exact"]=sum(r["portion_exact"] for r in part)
+                stats["wrong_portion_only"]=sum(r["numeric_ok"] and r["brand_exact"] and not r["portion_exact"] for r in part)
                 stats["numeric_only"]=sum(r["numeric_ok"] and not r["brand_exact"] for r in part)
             if group=="C":
                 stats["components_exact"]=sum(bool(r.get("components_exact")) for r in part)
@@ -214,8 +260,8 @@ def panel(ctx,st):
     if (channel.get("provider"),channel.get("model"))!=("deepseek","deepseek-flash") or not channel.get("key"):
         return
     with st.expander(tr("管理员 · Flash 文字实测","Admin · Evaluación de texto Flash")):
-        st.caption(tr("100 题，每组 4 题。仅发公开或合成文字，不写日记。每次最多 4 次计费请求，无重试。首组含改口、品牌、追问、未进食。",
-                      "100 casos públicos o simulados. Hasta 4 consultas facturables por tanda, sin reintentos ni registro en el diario."))
+        st.caption(tr("124 题，每组 4 题，26–31 组为乌拉圭扩展题。仅发公开或合成文字，不写日记。每次最多 4 次计费请求，无重试。首组含改口、品牌、追问、未进食。",
+                      "124 casos públicos o simulados. Tandas 26–31 de Uruguay. Hasta 4 consultas facturables por tanda, sin reintentos ni registro en el diario."))
         index=st.selectbox(tr("组号","Tanda"),list(range(1,len(packs())+1)),key="flash_pack")-1
         key="flash_batch_"+VERSION+"_"+str(index)
         if st.button(tr("运行本组 4 题","Ejecutar 4 casos"),key="run_"+key,disabled=ctx["ai_left"]()<4):
@@ -225,10 +271,10 @@ def panel(ctx,st):
             st.write(tr("本组实际请求题数","Casos consultados"),result["attempted"],"/ 4")
             if result["attempted"]<4:
                 st.warning(tr("本组未完成，请核对额度、网络及重复请求限制。","Tanda incompleta. Revisá cuota, conexión y duplicados."))
-            st.caption(tr("S 水产、B 品牌、M 混合餐、A 追问、C 配料对照、N 未进食。误差仅统计有效结果，成本区间只含有回执的模型请求。",
-                          "S mariscos y pescado, B marcas, M mezclas, A aclaración, C ingredientes, N sin consumo. Error sobre respuestas válidas y costo parcial del modelo."))
-            st.caption(tr("品牌题要求保留厂商、品名与规格。numeric_only 表示仅数值达标。回执中 unreported 表示模型身份未确认。",
-                          "Marca exige fabricante, producto y presentación. numeric_only indica solo acierto numérico. unreported indica modelo sin confirmar."))
+            st.caption(tr("S 水产、B 品牌、U 乌拉圭扩展、M 混合餐、A 追问、C 配料对照、N 未进食。误差仅统计有效结果，成本区间只含有回执的模型请求。",
+                          "S mariscos y pescado, B marcas, U Uruguay, M mezclas, A aclaración, C ingredientes, N sin consumo. Error sobre respuestas válidas y costo parcial del modelo."))
+            st.caption(tr("品牌题要求保留厂商、品名、规格及实际用量和单位。numeric_only 表示数值达标但身份未通过，wrong_portion_only 表示仅份量未通过。回执中 unreported 表示模型身份未确认。",
+                          "Marca exige fabricante, producto, presentación, cantidad y unidad. numeric_only indica identidad incorrecta y wrong_portion_only indica error solo de porción. unreported indica modelo sin confirmar."))
             st.write(result["reported_models"])
             st.write(result["groups"])
             st.write(result["cost"])

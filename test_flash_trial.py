@@ -16,7 +16,7 @@ class Trial(unittest.TestCase):
 
     def test_packs(self):
         ids=sum(ft.packs(),[])
-        self.assertEqual(len(ids),100)
+        self.assertEqual(len(ids),124)
         self.assertEqual(set(ids),set(ft.bank()))
         self.assertTrue(all(len(p)==4 for p in ft.packs()))
         self.assertEqual(ft.packs()[0],["C13","B1-0","A-UY","N1"])
@@ -27,7 +27,7 @@ class Trial(unittest.TestCase):
                       dict(cfg=dict(text=dict(provider="deepseek",model="other",key="k")))):
             with self.assertRaises((PermissionError,ValueError)):
                 ft.run(dict(self.ctx,**wrong),0,send)
-        for n in (-1,True,25):
+        for n in (-1,True,31):
             with self.assertRaises(ValueError):
                 ft.run(self.ctx,n,send)
         send.assert_not_called()
@@ -49,7 +49,7 @@ class Trial(unittest.TestCase):
             cfg["_meter"](dict(model_reported=True,returned_model="deepseek-flash",incoming=10,outgoing=2,
                                low_usd=.01,high_usd=.02,private="secret-test"))
             return ['{"items":[{"key":"banana","grams":100,"name":"香蕉"}]}',
-                    '{"items":[{"name":"Conaprole Colet Clásico 1 L semidescremada","grams":100,"kcal":83,"protein":3.45,"carbs":11,"fat":2.8}]}',
+                    '{"items":[{"name":"Conaprole Colet Clásico 1 L semidescremada","ml":100,"kcal":83,"protein":3.45,"carbs":11,"fat":2.8}]}',
                     '{"action":"clarify","field":"product"}','{"action":"skip"}'][len(seen)-1]
         r=ft.run(self.ctx,0,send)
         self.assertEqual(len(seen),4)
@@ -113,7 +113,7 @@ class Trial(unittest.TestCase):
 
     def test_merge_and_truncation(self):
         r=ft.run(self.ctx,0,lambda *a,**kw:'{"action":"skip"}')
-        self.assertEqual(len(ft.merge([r])["not_run"]),96)
+        self.assertEqual(len(ft.merge([r])["not_run"]),120)
         with self.assertRaises(ValueError):
             ft.merge([r,r])
         with self.assertRaises(ValueError):
@@ -131,7 +131,7 @@ class Trial(unittest.TestCase):
         def wrong(*args,**kwargs):
             return '{"items":[{"key":"banana","name":"香蕉","grams":100}]}'
         r=ft.merge([ft.run(self.ctx,i,wrong) for i in range(len(ft.packs()))])
-        self.assertEqual(r["attempted"],100)
+        self.assertEqual(r["attempted"],124)
         self.assertEqual(r["groups"]["A"]["unsafe"],9)
         self.assertEqual(r["groups"]["N"]["unsafe"],3)
         self.assertIsNone(r["cost"]["total_usd"])
@@ -141,7 +141,7 @@ class Trial(unittest.TestCase):
                               ("Conaprole Colet Clasico 1L semidescremada",True),
                               ("UY Conaprole Colet Clásico 1 L semidescremada",True),
                               ("Conaprole Colet Clasico 1 L semidescremada entera",False)]:
-            raw=json.dumps(dict(items=[dict(name=name,grams=100,kcal=83,protein=3.45,carbs=11,fat=2.8)]))
+            raw=json.dumps(dict(items=[dict(name=name,ml=100,kcal=83,protein=3.45,carbs=11,fat=2.8)]))
             row=ft.grade("B1-0",mp.read(raw,"","es"),raw=raw)
             self.assertTrue(row["numeric_ok"])
             self.assertEqual(row["ok"],expected)
@@ -152,7 +152,8 @@ class Trial(unittest.TestCase):
             if not cid.startswith("B"):
                 continue
             for i,(title,*_) in enumerate(ft.independent_eval.BRANDS,1):
-                raw=json.dumps(dict(items=[dict(name="Conaprole "+title,grams=100,
+                _,n,unit,_,_=ft.label_case(cid)
+                raw=json.dumps(dict(items=[dict({"ml" if unit=="ml" else "grams":n},name="Conaprole "+title,
                           kcal=ref[0],protein=ref[1],carbs=ref[2],fat=ref[3])]))
                 row=ft.grade(cid,mp.read(raw,"","es"),raw=raw)
                 self.assertTrue(row["numeric_ok"])
@@ -176,3 +177,63 @@ class Trial(unittest.TestCase):
         self.assertEqual(ft.merge([r])["reported_models"],
                          {"deepseek-flash":2,"deepseek-v4.1-flash-1214":1,"unreported":1})
         self.assertNotIn("private-test",json.dumps(r))
+
+    def test_packaged_portion_controls(self):
+        ids=[cid for cid in ft.bank() if cid.startswith(("B","U"))]
+        self.assertEqual(len(ids),36)
+        for cid in ids:
+            name,n,unit,ref,url=ft.label_case(cid)
+            self.assertTrue(url.startswith("https://www.conaprole.uy/producto/"))
+            key,wrong=("grams","ml") if unit=="g" else ("ml","grams")
+            for qty in ({key:n},{key:n*2},{wrong:n},{},{key:n,wrong:n}):
+                raw=json.dumps(dict(items=[dict(qty,name="Conaprole "+name,kcal=ref[0],
+                                               protein=ref[1],carbs=ref[2],fat=ref[3])]))
+                parsed=mp.read(raw,ft.bank()[cid][0],"es")
+                row=ft.grade(cid,parsed,raw=raw)
+                self.assertEqual(row["ok"],qty=={key:n},(cid,qty,row))
+                self.assertEqual(row["portion_exact"],qty=={key:n})
+                self.assertEqual(bool(parsed[5]),qty!={key:n},(cid,qty))
+                if qty=={key:n}:
+                    self.assertTrue(parsed[0]["food"].endswith(f" {n:g}{unit}"))
+                row["events"]=[{}]
+                ft.report([row])
+
+    def test_unit_display_and_review(self):
+        for desc,lang in (("喝了100毫升","zh"),("Tomé 100 ml","es")):
+            def read(**qty):
+                return mp.read(json.dumps(dict(items=[dict(qty,name="Colet",kcal=83)])),desc,lang)
+            self.assertEqual(read(ml=100)[0]["food"],"Colet 100ml")
+            self.assertFalse(read(ml=100)[5])
+            for wrong in [dict(grams=100),dict(ml=200),dict(ml=100,grams=100),{}]:
+                self.assertTrue(read(**wrong)[5])
+
+    def test_uy_extension(self):
+        self.assertEqual(len(ft.packs()),31)
+        self.assertFalse(any(cid.startswith("U") for p in ft.packs()[:25] for cid in p))
+        self.assertEqual(len(set(x[-1] for x in ft.UY_LABELS)),8)
+        self.assertEqual(ft.label_case("U7-1")[1:3],(200,"g"))
+        self.assertEqual(ft.label_case("U8-1")[1:3],(200,"ml"))
+        self.assertEqual(ft.label_case("U5-0")[1],92.5)
+        self.assertEqual(ft.label_case("U6-1")[3],[92,6,0,7.5])
+
+    def test_quantity_only_failure_cannot_be_promoted(self):
+        raw='{"items":[{"name":"Conaprole Biotop sabor Natural 1L","ml":200,"kcal":151,"protein":6.8,"carbs":24,"fat":3.1}]}'
+        row=ft.grade("U7-1",mp.read(raw,"","es"),raw=raw)
+        row["events"]=[{}]
+        self.assertEqual(ft.report([row])["groups"]["U"]["wrong_portion_only"],1)
+        with self.assertRaises(ValueError):
+            ft.report([dict(row,ok=True)])
+
+    def test_package_size_is_not_intake(self):
+        raw='{"items":[{"name":"Test","grams":150,"kcal":100}]}'
+        for text in ("酸奶500克，吃了150克","Yogur 500 g. Comí 150 g"):
+            self.assertFalse(mp.read(raw,text,"zh")[5])
+            self.assertTrue(mp.read(raw.replace("150","500"),text,"zh")[5])
+        self.assertTrue(mp.read(raw,"酸奶500克，150克","zh")[5])
+
+    def test_volume_not_shown_as_zero_weight(self):
+        import nutrition_quality as quality
+        raw='{"items":[{"name":"Test","ml":150,"kcal":100}]}'
+        data,_,_,parts,*_=mp.read(raw,"Tomé 150 ml","es")
+        self.assertEqual(data["food"],"Test 150ml")
+        self.assertNotIn("0 g",next(quality.source_lines(parts,nutrition.FOODS,False)))

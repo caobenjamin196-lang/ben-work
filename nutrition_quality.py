@@ -46,7 +46,8 @@ def source_lines(parts, foods, zh):
         label = f.get("zh" if zh else "es") or ("未匹配项" if zh else "Sin coincidencia")
         ref = ("B · USDA SR28 #" + str(f["ndb"]) if f.get("ndb") else
                ("E · 估算，请核对" if zh else "E · Estimación, revisar"))
-        yield f"{label} · {grams:g} g · {kcal:.1f} kcal · {ref}"
+        amount = f"{grams:g} g · " if grams else ""
+        yield f"{label} · {amount}{kcal:.1f} kcal · {ref}"
 
 
 def window_stats(rows, weights, today, span, checks=None):

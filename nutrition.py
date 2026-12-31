@@ -96,7 +96,9 @@ def from_ai(data, lang="zh", *, breakdown=None, skipped=None):
             breakdown.append((key if key in FOODS else None, g or 0, vals["calories"]))
         for k in total:
             total[k] += vals[k]
-        names.append(f"{label} {g:.0f}g" if g else label)
+        # A packaged drink with portion-level nutrition needs no density guess.
+        ml = _num(it.get("ml"), 3000) if not key and it.get("grams") is None else None
+        names.append(f"{label} {g:g}g" if g else f"{label} {ml:g}ml" if ml else label)
     record = {"food": "、".join(names)[:400] if lang == "zh" else ", ".join(names)[:400]}
     record.update({k: round(v, 1) for k, v in total.items()})
     if record["calories"] <= 0:
@@ -433,6 +435,26 @@ def review_foods(data, description, lang="zh"):
             item["key"] = key = ""
         kind = _compound(item.get("name"))
         grams = _num(item.get("grams"), 3000)
+        if item.get("ml") is not None and (item.get("grams") is not None or key in FOODS
+                                           or not _num(item["ml"],3000)):
+            reasons.append("请核对毫升和克，不能直接等量换算" if zh else
+                           "Revisá ml y gramos. No son intercambiables.")
+        elif len(items)==1 and key not in FOODS:
+            measure=r"(?<![\d.,])([0-9]+(?:[.,][0-9]+)?)\s*(毫升|克|ml(?![a-z])|g(?![a-z]))"
+            quantities=re.findall(measure,description_lower)
+            if len(quantities)>1:
+                # A package size is not a second serving. Only use an explicit intake.
+                quantities=re.findall(r"(?:吃了|喝了|食用了|饮用了|\bconsumí|\bcomí|\btomé|\bbebí)\s*"+measure,
+                                      description_lower)
+                if len(quantities)!=1:
+                    reasons.append("有多个份量，请确认实际吃喝量" if zh else
+                                   "Hay varias cantidades. Confirmá cuánto consumiste.")
+            if len(quantities)==1:
+                number,unit=quantities[0]
+                actual=_num(item.get("ml"),3000) if unit in ("ml","毫升") else grams
+                if actual != float(number.replace(",",".")):
+                    reasons.append("估算用量与描述不一致，请核对实际用量和单位" if zh else
+                                   "La cantidad estimada difiere del texto. Revisá cantidad y unidad.")
         cookie = _cookie_review(item, description_lower, len(items) == 1, zh)
         if cookie:
             reasons.append(cookie)
