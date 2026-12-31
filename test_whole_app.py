@@ -266,6 +266,36 @@ class Whole(unittest.TestCase):
                 self.assertEqual(list(root.collection("entries").stream()),[])
                 self.assertIn(say(*meal_parse.Decision(action,field).message()),[w.value for w in at.info])
 
+    def test_plate_form_and_metadata(self):
+        from PIL import Image
+        import record_page
+        buf=io.BytesIO()
+        meta=Image.Exif()
+        meta[270]="synthetic-only-private-marker"
+        Image.new("RGB",(30,20)).save(buf,"JPEG",exif=meta)
+        self.assertIn(b"synthetic-only-private-marker",buf.getvalue())
+        clean=record_page.compress(buf.getvalue())
+        self.assertNotIn(b"synthetic-only-private-marker",clean)
+        self.assertFalse(Image.open(io.BytesIO(clean)).getexif())
+        for lang in ("zh","es"):
+            at=AppTest.from_string("""
+import streamlit as st
+import plate_trial, record_page
+lang=st.session_state.lang
+ctx=dict(me=dict(role="admin"), tr=lambda a,b:a if lang=="zh" else b,
+         cfg=dict(vision=dict(provider="deepseek",model="deepseek-flash",key="offline-only")),
+         ai_left=lambda:2)
+plate_trial.panel(ctx,st,record_page.compress)
+""")
+            at.session_state.lang=lang
+            self.ok(at.run())
+            self.assertEqual(len(at.number_input),6)
+            self.assertEqual(len(at.button),1)
+            self.assertFalse(at.button[0].disabled)
+            self.ok(at.button[0].click().run())
+            self.assertTrue(at.warning)
+            self.assertEqual(at.session_state["plate_trials_v1"],{})
+
     def test_from_login_to_goodbye(self):
         for at, root, day, say, lang in self.sessions():
             row = dict(food="炸鸡", calories=165, protein=30, carbs=0, fat=4, kind="lunch", date=day, created=day + "T12:00:00+00:00", origin="agent", agent_id="claw", agent_request="f")

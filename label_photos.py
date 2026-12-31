@@ -131,4 +131,7 @@ def panel(ctx, st):
             if failed:
                 st.text(tr("没有读成：", "Sin resultado: ") + ", ".join(failed))
             st.caption(tr("以下仅为已知模型费用估计，未计价调用和其他费用未算入。","Solo IA con datos de precio. No incluye consultas sin precio ni otros gastos."))
+            if cost["attempts"]==cost["unpriced"]:
+                st.caption(tr("没有可计价的模型回执，费用未知。","Costo desconocido, sin recibos con precio."))
+                return
             st.text("USD %.5f – %.5f (%d/%d)" % (*cost["model_usd"], cost["attempts"] - cost["unpriced"], cost["attempts"]))

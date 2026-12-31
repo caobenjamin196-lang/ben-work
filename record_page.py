@@ -478,6 +478,8 @@ def render(ctx, d):
         label_check(ctx)
         import label_photos
         label_photos.panel(ctx,st)
+        import plate_trial
+        plate_trial.panel(ctx,st,compress)
     if ex:
         recent = {}
         for r in sorted(ctx["rows_all"].values(), key=lambda r: (r["date"], r.get("created", "")), reverse=True):
