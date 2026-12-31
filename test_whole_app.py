@@ -76,6 +76,15 @@ class Whole(unittest.TestCase):
                 else:
                     st.session_state["lang"] = before
 
+    def test_public_version_does_not_open_database(self):
+        at = AppTest.from_file(str(Path(__file__).parent / "app.py"), default_timeout=30)
+        at.query_params["qa_version"] = "1"
+        at.secrets.update(FIREBASE_WEB_API_KEY="test", FIREBASE_JSON="{}")
+        with patch.object(boot, "database", side_effect=AssertionError("version opened database")):
+            self.ok(at.run())
+        self.assertRegex(at.code[0].value, r"^nutrition-[0-9a-f]{16}$")
+        self.assertFalse(at.text_input)
+
     def test_verified_label_round_trip(self):
         import meal_parse, personal_foods
         for at, root, day, say, lang in self.sessions():
