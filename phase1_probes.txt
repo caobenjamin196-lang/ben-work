@@ -1,0 +1,180 @@
+CN|生大白菜|cabbage chinese raw|8-25
+CN|干香菇|mushrooms shiitake dried|240-360
+CN|熟鹰嘴豆|chickpeas cooked|120-210
+CN|生西蓝花|broccoli raw|23-45
+CN|生茄子|eggplant raw|15-33
+CN|生栗子|chestnuts raw|135-255
+CN|鲜荔枝|litchis raw|45-85
+CN|生梨|pears raw|40-73
+CN|无糖绿茶|tea green brewed|0-4
+CN|花生油|oil peanut|800-930
+CN|熟莲藕|lotus root cooked|45-90
+CN|生山药|yam raw|85-145
+CN|生韭菜|chives raw|20-40
+CN|生姜片|ginger root raw|55-105
+CN|熟毛豆|soybeans green cooked|95-175
+CN|生鸭蛋|egg duck raw|140-225
+CN|纯黑芝麻油|oil sesame|800-930
+CN|海天金标生抽|无
+CN|农夫山泉茶π柚子绿茶|无
+CN|鱼香茄子煲|无
+UY|remolacha hervida|beets cooked|30-60
+UY|acelga hervida|chard swiss cooked|12-28
+UY|cebolla morada cruda|onions raw|27-54
+UY|nueces peladas|nuts walnuts|570-750
+UY|ciruela fresca|plums raw|30-60
+UY|pomelo rosado|grapefruit pink raw|26-55
+UY|pera fresca|pears raw|36-75
+UY|hígado vacuno crudo|beef liver raw|100-175
+UY|leche en polvo descremada|milk dry nonfat|300-425
+UY|queso parmesano rallado|cheese parmesan grated|310-490
+UY|cebada perlada cocida|barley pearled cooked|90-155
+UY|aceite de girasol|oil sunflower|800-930
+UY|espárragos hervidos|asparagus cooked|15-30
+UY|arvejas verdes cocidas|peas green cooked|60-110
+UY|café espresso solo|coffee espresso|0-12
+UY|pan de centeno|bread rye|185-325
+UY|pescado atún en agua|tuna canned water|75-155
+UY|Portezuelo alfajor triple|无
+UY|Conaprole yogur vital vainilla|无
+UY|milanesa al pan completa|无
+AR|chauchas al vapor|beans snap cooked|22-46
+AR|zapallito italiano hervido|squash zucchini cooked|10-26
+AR|huevo de codorniz crudo|egg quail raw|115-200
+AR|morrones rojos crudos|peppers sweet red raw|18-42
+AR|ricota entera|cheese ricotta whole|130-225
+AR|manteca sin sal añadida|butter without salt|570-840
+AR|naranja de ombligo|oranges navels raw|35-65
+AR|damasco fresco|apricots raw|33-66
+AR|semillas de girasol tostadas|sunflower seed roasted|430-735
+AR|garbanzos hervidos|chickpeas cooked|115-210
+AR|fideos integrales cocidos|pasta whole wheat cooked|95-190
+AR|avena arrollada seca|oats dry|300-460
+AR|pechuga de pavo asada|turkey breast roasted|100-200
+AR|espinaca hervida|spinach cooked|14-32
+AR|jugo de pomelo fresco|grapefruit juice raw|27-56
+AR|almendras tostadas|almonds roasted|440-740
+AR|aceite de maíz|oil corn|800-930
+AR|La Serenísima yogur firme|无
+AR|alfajor Havanna 70% cacao|无
+AR|locro con chorizo colorado|无
+MX|frijoles pintos cocidos|beans pinto cooked|100-185
+MX|calabacita italiana cruda|squash zucchini raw|10-24
+MX|chayote hervido|chayote cooked|14-35
+MX|jícama cruda|yambean raw|25-52
+MX|nopales crudos|nopales raw|10-23
+MX|guayaba fresca|guavas raw|45-90
+MX|papaya picada|papayas raw|29-57
+MX|limón verde crudo|limes raw|20-41
+MX|chile jalapeño fresco|peppers jalapeno raw|18-40
+MX|pechuga de pollo sin piel cruda|chicken breast meat only raw|85-160
+MX|queso cotija|cheese cotija|245-450
+MX|tortilla de harina de trigo|tortillas flour|230-380
+MX|cacahuates tostados|peanuts roasted|430-740
+MX|semillas de chía secas|seeds chia dried|365-610
+MX|aceite de canola|oil canola|800-930
+MX|jugo de zanahoria enlatado|carrot juice canned|25-55
+MX|arroz integral hervido|rice brown cooked|80-160
+MX|Bimbo pan blanco sin orillas|无
+MX|leche Lala 100 sin lactosa|无
+MX|enchiladas verdes con crema|无
+BR|abobrinha crua|squash zucchini raw|10-24
+BR|berinjela cozida|eggplant cooked|22-50
+BR|couve-flor cozida|cauliflower cooked|14-33
+BR|ervilha verde crua|peas green raw|56-107
+BR|grão de bico cozido|chickpeas cooked|115-210
+BR|mandioca crua descascada|cassava raw|110-205
+BR|castanha-do-pará|nuts brazilnuts|500-790
+BR|mamão papaia cru|papayas raw|30-60
+BR|melancia fresca|watermelon raw|20-42
+BR|abacaxi fresco|pineapple raw|34-66
+BR|suco de laranja natural|orange juice raw|30-61
+BR|leite em pó integral|milk dry whole|375-615
+BR|óleo de soja|oil soybean|800-930
+BR|salmão do atlântico cru|salmon atlantic raw|105-265
+BR|ovo de galinha cozido|egg hard|115-205
+BR|coco ralado seco sem açúcar|coconut dried not sweetened|490-820
+BR|arroz integral cru|rice brown raw|270-450
+BR|iogurte Danone morango|无
+BR|biscoito recheado Trakinas|无
+BR|moqueca baiana com dendê|无
+CO|ahuyama hervida|pumpkin cooked|11-33
+CO|habichuelas cocidas|beans snap cooked|22-46
+CO|fríjoles negros hervidos|beans black cooked|90-175
+CO|arveja verde fresca|peas green raw|55-110
+CO|zanahoria rallada cruda|carrots raw|27-54
+CO|repollo morado crudo|cabbage red raw|20-43
+CO|pepino cohombro con cáscara|cucumber peel raw|9-23
+CO|mora fresca|blackberries raw|29-59
+CO|piña picada|pineapple raw|35-66
+CO|maracuyá fresco|passion fruit raw|65-130
+CO|banano maduro crudo|bananas raw|60-115
+CO|leche condensada azucarada|milk condensed sweetened|230-410
+CO|aceite de palma|oil palm|800-930
+CO|café negro filtrado|coffee brewed|0-5
+CO|hígado de pollo cocido|chicken liver cooked|115-230
+CO|arroz blanco de grano largo cocido|rice white long cooked|90-165
+CO|sardina en salsa de tomate|sardine tomato sauce|125-250
+CO|Alpina Bon Yurt Zucaritas|无
+CO|chocolatina Jet de leche|无
+CO|bandeja paisa con chicharrón|无
+PE|camote crudo|sweet potato raw|60-115
+PE|choclo amarillo hervido|corn yellow cooked|65-130
+PE|quinua sin cocinar|quinoa uncooked|270-460
+PE|pallares cocidos|lima beans cooked|75-160
+PE|habas frescas crudas|broadbeans raw immature|50-120
+PE|betarraga sancochada|beets cooked|30-60
+PE|espárrago fresco crudo|asparagus raw|13-28
+PE|aceitunas negras en lata|olives ripe canned|79-160
+PE|mandarina sin cáscara|tangerines raw|34-72
+PE|granada fresca|pomegranates raw|57-110
+PE|higo fresco|figs raw|50-100
+PE|leche evaporada entera|milk evaporated canned|120-160
+PE|aceite de oliva extra virgen|oil olive|800-930
+PE|trucha arcoíris cruda|trout rainbow raw|80-195
+PE|atún fresco crudo|tuna raw|75-190
+PE|clara de huevo cruda|egg white raw|34-70
+PE|jugo de manzana sin azúcar|apple juice unsweetened|29-63
+PE|Gloria leche evaporada etiqueta azul|无
+PE|galletas Field Doña Pepa|无
+PE|ají de gallina con arroz|无
+CL|porotos blancos cocidos|beans white cooked|95-185
+CL|zapallo italiano al vapor|squash zucchini cooked|10-26
+CL|champiñón blanco crudo|mushrooms white raw|14-32
+CL|brócoli al vapor|broccoli cooked|22-50
+CL|cebollín crudo|onions spring raw|20-44
+CL|apio crudo|celery raw|8-24
+CL|frambuesas frescas|raspberries raw|33-71
+CL|arándanos frescos|blueberries raw|37-75
+CL|damascos secos|apricots dried|175-315
+CL|manzana verde con cáscara|apples skin raw|34-72
+CL|queso mozzarella de leche entera|cheese mozzarella whole|210-380
+CL|yogur natural entero|yogurt plain whole|39-85
+CL|aceite de maravilla|oil sunflower|800-930
+CL|salmón del atlántico al horno|salmon atlantic cooked dry|125-275
+CL|camarón cocido|shrimp cooked|65-145
+CL|harina de trigo integral|wheat flour whole|240-440
+CL|té negro sin azúcar|tea black brewed|0-5
+CL|Soprole leche protein chocolate|无
+CL|galletas Costa Frac vainilla|无
+CL|pastel de choclo con pino|无
+VE|caraotas rojas cocidas|beans kidney red cooked|88-169
+VE|plátano verde hervido|plantains green boiled|75-160
+VE|batata hervida sin piel|sweet potato boiled|50-110
+VE|ajo crudo pelado|garlic raw|100-195
+VE|repollo blanco crudo|cabbage raw|15-36
+VE|berenjena sancochada|eggplant cooked|22-50
+VE|pimentón verde crudo|peppers sweet green raw|12-30
+VE|lechosa madura|papayas raw|28-60
+VE|cambur sin concha|bananas raw|60-115
+VE|guayaba cruda|guavas raw|45-90
+VE|melón cantalupo|melons cantaloupe raw|22-48
+VE|avena en hojuelas seca|oats dry|290-480
+VE|harina de maíz amarilla|corn flour yellow|250-480
+VE|queso crema regular|cheese cream|210-460
+VE|muslo de pollo asado|chicken thigh roasted|105-305
+VE|aceite de coco|oil coconut|800-930
+VE|jugo de piña sin azúcar|pineapple juice unsweetened|32-74
+VE|leche en polvo La Campiña|无
+VE|chocolate Savoy Cri Cri|无
+VE|cachapa con queso guayanés|无

@@ -120,7 +120,7 @@ r172232 | 罗勒 | albahaca | manjericão | Basil, fresh
 r169994 r170005 | 韭菜, 细香葱 | cebollino, cebollines | cebolinha francesa, nirá | Chives, raw
 r171688 p171689 | 苹果, 红富士, 青苹果, 红苹果 | manzana, manzanas, manzana roja, manzana verde | maçã, maçãs, maçã fuji | Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)
 r173944 | 香蕉, 芭蕉 | banana, bananas, banano, plátano, guineo, cambur, plátano tabasco, banano maduro, plátano de seda, banana ecuador | banana, bananas, banana prata, banana nanica | Bananas, raw
-r169097 | 橙子, 橙, 脐橙, 甜橙 | naranja, naranjas, naranja de ombligo | laranja, laranjas, laranja pera, laranja lima | Oranges, raw, all commercial varieties
+r169097 | 橙子, 橙, 甜橙 | naranja, naranjas | laranja, laranjas, laranja pera, laranja lima | Oranges, raw, all commercial varieties
 r169105 | 橘子, 柑橘, 砂糖橘, 桔子, 蜜桔 | mandarina, mandarinas, tangerina | tangerina, mexerica, bergamota, tangerinas, ponkan | Tangerines, (mandarin oranges), raw
 r174673 | 西柚, 葡萄柚 | pomelo, toronja | toranja, grapefruit | Grapefruit, raw, pink and red, all areas
 r167754 | 柚子, 文旦 | pampelmusa | toranja gigante | Pummelo, raw
@@ -542,3 +542,38 @@ n174536 | 鸡汤, 清鸡汤 | caldo de pollo | caldo de galinha | Soup, chicken 
 n171538 | 牛肉清汤 | caldo de carne, caldo de res | caldo de carne | Soup, beef broth or bouillon canned, ready-to-serve
 b173736 r175189 | 花豆, 花芸豆, 博罗特豆 | porotos granados, porotos burros, porotos frutilla, fríjol cargamanto, frijol cargamanto, porotos cranberry | feijão rajado, feijão borlotti | Beans, cranberry (roman), mature seeds, cooked, boiled, without salt
 b173752 r173751 | 黄芸豆 | frejol canario, frijol canario, frijol peruano, frijol mayocoba, frijol azufrado, frejoles canario | feijão canário, feijão jalo | Beans, yellow, mature seeds, cooked, boiled, without salt
+# Regional ingredient names, USDA SR Legacy. Do not infer a brand or a cooked tortilla.
+b169283 | 熟毛豆, 煮毛豆 | soja verde hervida | soja verde cozida | Soybeans, green, cooked, boiled, drained, without salt
+n171016 | 黑芝麻油, 纯黑芝麻油 | aceite de sésamo negro | óleo de gergelim preto | Oil, sesame, salad or cooking
+r174673 | 红心西柚 | pomelo rosado, toronja rosada | toranja rosa | Grapefruit, raw, pink and red, all areas
+n171891 | 意式浓缩咖啡 | café espresso solo, espresso solo | café expresso puro | Beverages, coffee, brewed, espresso, restaurant-prepared
+r169291 b169292 | 绿皮西葫芦 | zapallito italiano, calabacita italiana | abobrinha italiana | Squash, summer, zucchini, includes skin, raw
+r170108 | 红甜椒 | morrón rojo, morrones rojos, pimentón rojo | pimentão vermelho | Peppers, sweet, red, raw
+n170851 | 全脂里科塔 | ricota entera, ricotta de leche entera | ricota integral | Cheese, ricotta, whole milk
+n173430 | 无盐黄油 | manteca sin sal añadida, mantequilla sin sal añadida | manteiga sem adição de sal | Butter, without salt
+r169917 | 脐橙 | naranja de ombligo, naranja navel | laranja de umbigo | Oranges, raw, navels (Includes foods for USDA's Food Distribution Program)
+d173904 | 干燕麦片 | avena arrollada seca, avena en hojuelas seca | aveia em flocos seca | Cereals, oats, regular and quick, not fortified, dry
+o170158 | 干烤杏仁 | almendras tostadas, almendras tostadas sin sal | amêndoas torradas sem sal | Nuts, almonds, dry roasted, without salt added
+r170419 | 生青豌豆 | arveja verde cruda | ervilha verde crua | Peas, green, raw
+r173686 r175167 o171998 o175168 | 大西洋鲑鱼 | salmón del atlántico | salmão do atlântico | Fish, salmon, Atlantic, wild, raw
+d170170 | 无糖干椰蓉 | coco rallado seco sin azúcar | coco ralado seco sem açúcar | Nuts, coconut meat, dried (desiccated), not sweetened
+r168409 | 带皮黄瓜 | pepino cohombro, pepino con cáscara | pepino com casca | Cucumber, with peel, raw
+c171275 | 甜炼乳 | leche condensada azucarada | leite condensado adoçado | Milk, canned, condensed, sweetened
+n171890 | 过滤黑咖啡 | café negro filtrado | café preto filtrado | Beverages, coffee, brewed, prepared with tap water
+b168878 r168877 | 长粒白米饭 | arroz blanco de grano largo | arroz branco de grão longo | Rice, white, long-grain, regular, enriched, cooked
+c175140 | 茄汁沙丁鱼罐头 | sardina en salsa de tomate, sardinas en tomate | sardinha ao molho de tomate | Fish, sardine, Pacific, canned in tomato sauce, drained solids with bone
+b169999 | 煮黄甜玉米 | choclo amarillo hervido, maíz amarillo cocido | milho amarelo cozido | Corn, sweet, yellow, cooked, boiled, drained, without salt
+r168874 | 生藜麦 | quinua sin cocinar, quinoa sin cocinar | quinoa não cozida | Quinoa, uncooked
+r170377 | 鲜蚕豆 | habas frescas, haba verde | fava verde | Broadbeans, immature seeds, raw
+c171276 | 全脂淡奶 | leche evaporada entera | leite evaporado integral | Milk, canned, evaporated, with added vitamin D and without added vitamin A
+n173933 | 无糖苹果汁 | jugo de manzana sin azúcar | suco de maçã sem açúcar | Apple juice, canned or bottled, unsweetened, without added ascorbic acid
+r169251 | 白蘑菇 | champiñón blanco, champiñones blancos | cogumelo branco | Mushrooms, white, raw
+n170845 | 全脂马苏里拉 | queso mozzarella de leche entera | muçarela de leite integral | Cheese, mozzarella, whole milk
+n171284 | 全脂原味酸奶 | yogur natural entero | iogurte natural integral | Yogurt, plain, whole milk
+d168893 | 全麦小麦粉 | harina de trigo integral | farinha de trigo integral | Wheat flour, whole-grain (Includes foods for USDA's Food Distribution Program)
+n173227 | 无糖红茶 | té negro sin azúcar | chá preto sem açúcar | Beverages, tea, black, brewed, prepared with tap water
+b175194 | 煮红腰豆 | caraotas rojas cocidas, frijoles rojos hervidos | feijão vermelho cozido | Beans, kidney, red, mature seeds, cooked, boiled, without salt
+r173944 | 去皮香蕉 | cambur sin concha, banano sin cáscara | banana sem casca | Bananas, raw
+d170290 | 全粒黄玉米粉 | harina de maíz amarilla integral | farinha de milho amarela integral | Corn flour, whole-grain, yellow
+n173418 | 原味奶油奶酪 | queso crema regular | cream cheese tradicional | Cheese, cream
+n169947 | 无糖菠萝汁 | jugo de piña sin azúcar | suco de abacaxi sem açúcar | Pineapple juice, canned or bottled, unsweetened, without added ascorbic acid

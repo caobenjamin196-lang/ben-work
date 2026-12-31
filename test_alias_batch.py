@@ -10,7 +10,13 @@ import usda_catalog as u
 class Multilingual(unittest.TestCase):
     def test_roundtrip(self):
         rows=json.loads((batch.ROOT/"alias_candidates.json").read_text(encoding="utf8"))
-        self.assertEqual(len(rows),1137)
+        # Three former candidates now have explicit multilingual USDA mappings.
+        promoted={"169283":"熟毛豆","173686":"salmão do atlântico cru",
+                  "171998":"salmón del atlántico al horno"}
+        self.assertTrue(set(promoted).isdisjoint(rows))
+        self.assertEqual(len(rows)+len(promoted),1137)
+        for code,name in promoted.items():
+            self.assertIn(code,u.by_name(name))
         for code,(english,*labels) in rows.items():
             self.assertEqual(len(labels),3)
             for label in labels:

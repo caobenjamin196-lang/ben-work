@@ -197,6 +197,18 @@ def by_name(text,market=None):
     return _resolve_names(text,market)[0]
 
 
+def product_question(text):
+    """Do not substitute a raw mix for a ready-to-eat product."""
+    return {
+        "tortilla de harina de trigo": ("confirm_tortilla_state",
+            "小麦饼是待加热的生饼还是即食熟饼？请按包装标签核对。",
+            "¿La tortilla está cruda para cocinar o lista para comer? Revisá la etiqueta."),
+        "harina de maiz amarilla": ("confirm_corn_flour_type",
+            "黄玉米粉是全粒、脱胚还是预煮的？请核对标签，全粒可搜 harina de maíz amarilla integral。",
+            "¿Es integral, desgerminada o precocida? Revisá la etiqueta. Si es integral, buscá harina de maíz amarilla integral."),
+    }.get(key(text))
+
+
 def preparation_conflict(text, market=None):
     return bool(preparation_reason(text,market))
 

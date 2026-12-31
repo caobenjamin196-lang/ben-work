@@ -264,6 +264,8 @@ def render(ctx, d):
                             st.info(tr("请一次查一种食材，核对重量和生熟状态。","Buscá un alimento por vez y revisá el peso y la cocción."))
                     elif not options and any(s in query for s in ("+","·")):
                         st.info(tr("候选库没有符合所有条件的条目。","Ningún candidato cumple todos los filtros."))
+                    elif not options and (question:=usda.product_question(lookup)):
+                        st.info(tr(*question[1:]))
                     elif not options and usda.preparation_conflict(lookup,market):
                         st.info(tr("没有符合该做法的食材条目。请确认称重时是生鲜、熟制、干腌还是罐装，并按对应状态重新搜索。",
                                    "No hay una coincidencia para esa preparación. Confirmá si se pesó crudo, cocido, salado o en conserva."))

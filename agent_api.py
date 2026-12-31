@@ -110,9 +110,13 @@ def lookup_label(store, uid, request):
             return dict(status="clarify",candidates=[],**parsed)
         if request.unit!="g" or request.amount!=parsed["edible_g"]:
             return dict(status="clarify",reason="weight_conflict",candidates=[],**parsed)
+        if question:=usda.product_question(parsed["food"]):
+            return dict(status="clarify",candidates=[],reason=question[0],**parsed)
         return dict(status="clarify",candidates=usda.search(parsed["food"],market=request.market),
                     **parsed)
     if not candidates and not code:
+        if question:=usda.product_question(name):
+            return dict(status="clarify",candidates=[],reason=question[0])
         candidates=usda.search(name,market=request.market)
         if not candidates and (reason:=usda.preparation_reason(name,request.market)):
             return dict(status="clarify", candidates=[], reason=reason)
