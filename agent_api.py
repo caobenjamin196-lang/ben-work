@@ -34,7 +34,7 @@ class LabelQuery(Strict):
     unit: Literal["g", "ml", "serving"]
     personal: bool = False
     external: bool = False
-    market: Literal["CN","UY","AR","MX","BR","CO","PE","CL"] | None = None
+    market: Literal["CN","UY","AR","MX","BR","CO","PE","CL","VE"] | None = None
 
 
 def lookup_label(store, uid, request):
@@ -114,8 +114,8 @@ def lookup_label(store, uid, request):
                     **parsed)
     if not candidates and not code:
         candidates=usda.search(name,market=request.market)
-        if not candidates and usda.preparation_conflict(name,request.market):
-            return dict(status="clarify", candidates=[], reason="confirm_seafood_preparation")
+        if not candidates and (reason:=usda.preparation_reason(name,request.market)):
+            return dict(status="clarify", candidates=[], reason=reason)
         if not candidates and usda.cut_candidates(name)==[]:
             return dict(status="clarify", candidates=[], reason="check_cut_preparation_or_fat")
     return dict(status="clarify" if candidates else "not_found", candidates=candidates)

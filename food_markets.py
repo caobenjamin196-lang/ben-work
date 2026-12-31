@@ -8,6 +8,7 @@ MARKETS={
     "CO":("哥伦比亚","Colombia","en:colombia","aguacate · yuca cruda · plátano verde"),
     "PE":("秘鲁","Perú","en:peru","quinua cocida · camote · palta"),
     "CL":("智利","Chile","en:chile","palta · choclo · porotos negros cocidos"),
+    "VE":("委内瑞拉","Venezuela","en:venezuela","yuca cruda · aguacate · plátano verde"),
 }
 
 

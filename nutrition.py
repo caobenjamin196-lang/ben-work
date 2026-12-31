@@ -91,7 +91,7 @@ def from_ai(data, lang="zh", *, breakdown=None, skipped=None):
                 left_out.append(str(it.get("name") or "?")[:40])
                 continue
             vals = dict(calories=est["kcal"], protein=est["protein"] or 0, carbs=est["carbs"] or 0, fat=est["fat"] or 0)
-            label = str(it.get("name") or "?")[:40]
+            label = str(it.get("name") or "?")[:100]  # Preserve product variants; full record remains capped at 400.
         if breakdown is not None:
             breakdown.append((key if key in FOODS else None, g or 0, vals["calories"]))
         for k in total:

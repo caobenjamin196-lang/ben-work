@@ -17,6 +17,7 @@ ROWS = {
     "CO": """aguacate hass=avocados raw|mazorca cocida=corn cooked|fríjol rojo cocido=beans red cooked|plátano verde crudo=plantains raw|banano=bananas raw|yuca fresca=cassava raw|papa hervida=potatoes boiled|ahuyama cocida=pumpkin cooked|arroz cocinado=rice cooked|carne molida de res=beef ground|piña=pineapple raw|mango maduro=mangos raw|leche baja en grasa=milk lowfat|huevos duros=egg hard|tomate rojo=tomatoes red|lenteja cocida=lentils cooked|Festival chocolate Noel|Alpina yogur fresa|bandeja paisa con extra chicharrón|arepa rellena de la casa""",
     "PE": """quinua hervida=quinoa cooked|camote sancochado=sweet potato boiled|palta fuerte=avocados raw|choclo sancochado=corn boiled|papa sancochada=potatoes boiled|yuca cruda pelada=cassava raw|frejol negro=beans black|zapallo hervido=squash boiled|pollo al horno=chicken roasted|leche evaporada=milk evaporated|maní crudo=peanuts raw|papaya=papayas raw|fresa=strawberries raw|huevo sancochado=egg hard|arroz blanco hervido=rice white cooked|atún en aceite=tuna oil|Inca Kola menos calorías|Gloria leche evaporada azul|lomo saltado con papas y arroz|ceviche mixto de la casa""",
     "CL": """palta hass madura=avocados raw|porotos negros hervidos=beans black boiled|choclo dulce=corn sweet|zapallo italiano crudo=squash zucchini raw|papas cocidas=potatoes cooked|maní salado=peanuts salt|frutilla=strawberries raw|damasco=apricots raw|durazno fresco=peaches raw|pan de molde blanco=bread white|leche sin grasa=milk nonfat|huevo a la copa=egg cooked|salmón al horno=salmon cooked|carne molida=beef ground|arvejas cocidas=peas cooked|betarraga cruda=beets raw|Tritón chocolate 126 g|Soprole leche entera|completo italiano con mayo casera|pastel de choclo familiar""",
+    "VE": """caraotas negras cocidas=beans black|cambur maduro=bananas raw|lechosa fresca=papayas raw|patilla fresca=watermelon raw|aguacate crudo=avocados raw|yuca sancochada=cassava cooked|plátano maduro frito=plantains fried|auyama cocida=pumpkin cooked|arroz blanco sancochado=rice white cooked|maíz amarillo cocido=corn cooked|huevo duro de gallina=egg hard|carne de res molida=beef ground|pollo pechuga asada=chicken breast roasted|queso blanco fresco=cheese fresco|mango crudo=mangos raw|sardinas en aceite=sardines oil|Harina P.A.N. blanca precocida|chocolate Savoy de leche|arepa reina pepiada casera|pabellón criollo con tajadas""",
 }
 
 
@@ -35,7 +36,7 @@ class Coverage(unittest.TestCase):
             self.assertEqual(len(rows), 20)
             self.assertEqual(sum(bool(c) for _, c in rows), 16)
             queries.extend(norm(q) for q, _ in rows)
-        self.assertEqual(len(set(queries)), 160)
+        self.assertEqual(len(set(queries)), 180)
 
     def test_sales(self):
         for market in ROWS:

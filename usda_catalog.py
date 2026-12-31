@@ -198,7 +198,11 @@ def by_name(text,market=None):
 
 
 def preparation_conflict(text, market=None):
-    return _resolve_names(text,market)[1]
+    return bool(preparation_reason(text,market))
+
+
+def preparation_reason(text,market=None):
+    return _resolve_names(text,market)[1] or None
 
 
 def _resolve_names(text,market=None):
@@ -238,13 +242,16 @@ def _resolve_names(text,market=None):
             continue        # nor a fresh peach for a dried one; dry beans are listed as raw
         near={"o":"ob","b":"bo","f":"f","c":"c","d":"dr","r":"rp"}.get(state,"")
         for tag, code in sorted(food,key=lambda e:near.index(e[0]) if e[0] in near else 9):
+            if state in ("b","o","c") and code=="169985":  # SR Legacy has raw cassava only.
+                conflict="confirm_preparation"
+                continue
             # Never fill a missing cooked fish with its raw, canned, dried or fried form.
             if (state in ("b","o","r","c") and tag not in near and code in index()
                     and index()[code][2].startswith(("fish ","mollusks ","crustaceans "))):
-                conflict=True
+                conflict="confirm_seafood_preparation"
                 continue
             hits.append(code)
-    return list(dict.fromkeys(hits)), conflict and not hits
+    return list(dict.fromkeys(hits)), conflict if not hits else False
 
 
 SHOWN={"zh":dict(r="生",b="煮熟",o="烤/煎",f="油炸",c="罐头",d="干",p="去皮生"),

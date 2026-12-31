@@ -65,7 +65,7 @@ class Calibration(unittest.TestCase):
         from food_markets import MARKETS
         samples=ev.Path(ev.__file__).with_name("eval_dishes.txt").read_text(encoding="utf8").splitlines()
         self.assertEqual({s[:2] for s in samples},set(MARKETS))
-        self.assertEqual(len(samples),8)
+        self.assertEqual(len(samples),9)
         for s in samples:
             names=s[3:].split("|")
             self.assertEqual(len(set(names)),60)

@@ -76,7 +76,7 @@ def preview_drink(drink:Drink)->dict:
 
 @mcp.tool()
 def lookup_food_label(request:LabelQuery)->dict:
-    """For ingredients search by words, confirm exact candidate and raw/cooked state, then pass its FDC:ID as query in grams. Set market to the user stated sales country CN/UY/AR/MX/BR/CO/PE/CL, never infer from barcode. For packaged food, look up full brand + product or GTIN, amount and g, ml or serving (standard menu portion). Use personal only with consent and labels:read. External barcode preview sends GTIN to Open Food Facts ONLY with specific consent and barcode:external scope. Credit Open Food Facts (ODbL), link source, verify preview against packaging, never auto-save. Clarify other results with the user. A null quality.grade needs verification. Never writes."""
+    """For ingredients search by words, confirm exact candidate and raw/cooked state, then pass its FDC:ID as query in grams. Set market to the user stated sales country CN/UY/AR/MX/BR/CO/PE/CL/VE, never infer from barcode. For packaged food, look up full brand + product or GTIN, amount and g, ml or serving (standard menu portion). Use personal only with consent and labels:read. External barcode preview sends GTIN to Open Food Facts ONLY with specific consent and barcode:external scope. Credit Open Food Facts (ODbL), link source, verify preview against packaging, never auto-save. Clarify other results with the user. A null quality.grade needs verification. Never writes."""
     return call("/v1/labels/lookup",request)
 
 @mcp.tool()

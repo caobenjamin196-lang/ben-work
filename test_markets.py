@@ -9,6 +9,7 @@ import barcode_preview as off
 import usda_catalog
 
 SAMPLES=[
+  ["VE","7591002000011","https://shelfpedia.com/es-ve/producto/7591002000011-harina-pan/"],
   [
     "AR",
     "7790040143234",
@@ -65,6 +66,24 @@ class Markets(unittest.TestCase):
                        ("palta","avocados"),("aguacate","avocados"),("choclo","corn"),
                        ("elote","corn"),("leite integral","milk"),("yuca cruda","cassava")]:
             self.assertIn(word,usda_catalog.search(q,1)[0]["name"].lower())
+
+    def test_venezuela_requires_sales_evidence(self):
+        from agent_api import LabelQuery
+        q=LabelQuery(market="VE",query="7591002000011",amount=40,unit="g")
+        item=dict(code=q.query,status="preview",values=[1,2,3,4])
+        for tags,ok in [([],False),(["en:colombia"],False),(["en:venezuela"],True)]:
+            result=restrict(dict(item,_sales=tags),q.market)
+            self.assertEqual("values" in result,ok)
+            self.assertNotIn("_sales",result)
+
+    def test_cooked_cassava_does_not_use_raw(self):
+        from agent_api import lookup_label,LabelQuery
+        for q in ("yuca sancochada","mandioca cozida","熟木薯"):
+            self.assertEqual(usda_catalog.search(q),[])
+            self.assertTrue(usda_catalog.preparation_conflict(q))
+            reply=lookup_label(None,"demo",LabelQuery(market="VE",query=q,unit="g",amount=100))
+            self.assertEqual(reply.get("reason"),"confirm_preparation")
+        self.assertEqual(usda_catalog.search("yuca cruda",1)[0]["query"],"FDC:169985")
 
     def test_filter(self):
         original=dict(status="preview",code="123",values=[100,1,1,1],_sales=["en:chile"])

@@ -20,6 +20,14 @@ class NutritionTest(unittest.TestCase):
                                                {"key": "milk_whole", "grams": 200}]})
         self.assertEqual((matched, n), (1, 2)); self.assertAlmostEqual(rec["calories"], 200 + 2 * N.FOODS["milk_whole"]["kcal"], delta=0.2)
 
+    def test_long_brand_variant_retained_and_bounded(self):
+        name="Conaprole Colet Clásico 1 L semidescremada"
+        rec,_,_=N.from_ai({"items":[dict(name=name,grams=100,kcal=83)]},"es")
+        self.assertEqual(rec["food"],name+" 100g")
+        long,_,_=N.from_ai({"items":[dict(name="x"*500,grams=1,kcal=1)]*6})
+        self.assertLessEqual(len(long["food"]),400)
+        self.assertNotIn("x"*101,long["food"])
+
     def test_rejects_bad_input(self):
         for bad in [{}, {"items": []}, {"items": [{"key": "egg"}]}, {"items": [{"key": "egg", "grams": -5}]},
                     {"items": [{"key": "x", "grams": 10, "kcal": float("nan"), "protein": 0, "carbs": 0, "fat": 0}]},

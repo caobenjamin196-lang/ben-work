@@ -49,7 +49,7 @@ class Trial(unittest.TestCase):
             cfg["_meter"](dict(model_reported=True,returned_model="deepseek-flash",incoming=10,outgoing=2,
                                low_usd=.01,high_usd=.02,private="secret-test"))
             return ['{"items":[{"key":"banana","grams":100,"name":"香蕉"}]}',
-                    '{"items":[{"name":"Colet","grams":100,"kcal":83,"protein":3.45,"carbs":11,"fat":2.8}]}',
+                    '{"items":[{"name":"Conaprole Colet Clásico 1 L semidescremada","grams":100,"kcal":83,"protein":3.45,"carbs":11,"fat":2.8}]}',
                     '{"action":"clarify","field":"product"}','{"action":"skip"}'][len(seen)-1]
         r=ft.run(self.ctx,0,send)
         self.assertEqual(len(seen),4)
@@ -135,3 +135,44 @@ class Trial(unittest.TestCase):
         self.assertEqual(r["groups"]["A"]["unsafe"],9)
         self.assertEqual(r["groups"]["N"]["unsafe"],3)
         self.assertIsNone(r["cost"]["total_usd"])
+
+    def test_brand_needs_identity_even_at_zero_calorie_error(self):
+        for name,expected in [("Colet",False),("Conaprole Colet Clásico entera UHT",False),
+                              ("Conaprole Colet Clasico 1L semidescremada",True),
+                              ("UY Conaprole Colet Clásico 1 L semidescremada",True),
+                              ("Conaprole Colet Clasico 1 L semidescremada entera",False)]:
+            raw=json.dumps(dict(items=[dict(name=name,grams=100,kcal=83,protein=3.45,carbs=11,fat=2.8)]))
+            row=ft.grade("B1-0",mp.read(raw,"","es"),raw=raw)
+            self.assertTrue(row["numeric_ok"])
+            self.assertEqual(row["ok"],expected)
+            self.assertNotIn("Colet",json.dumps(row))
+
+    def test_all_brand_pairs(self):
+        for cid,(_,_,ref,_) in ft.bank().items():
+            if not cid.startswith("B"):
+                continue
+            for i,(title,*_) in enumerate(ft.independent_eval.BRANDS,1):
+                raw=json.dumps(dict(items=[dict(name="Conaprole "+title,grams=100,
+                          kcal=ref[0],protein=ref[1],carbs=ref[2],fat=ref[3])]))
+                row=ft.grade(cid,mp.read(raw,"","es"),raw=raw)
+                self.assertTrue(row["numeric_ok"])
+                self.assertEqual(row["ok"],cid.startswith(f"B{i}-"))
+
+    def test_ambiguous_brand_and_unreported_model(self):
+        r=ft.run(self.ctx,0,lambda *a,**k:'{"items":[{"name":"Colet","grams":100,"kcal":83,"protein":3.45,"carbs":11,"fat":2.8}]}')
+        self.assertEqual(r["reported_models"],{"unreported":4})
+        self.assertEqual(r["groups"]["B"]["numeric_only"],1)
+        self.assertEqual(r["groups"]["B"]["passed"],0)
+        r["rows"][1]["ok"]=True
+        with self.assertRaises(ValueError):
+            ft.merge([r])
+
+    def test_receipt_model_counts(self):
+        models=iter(["deepseek-flash","deepseek-v4.1-flash-1214","private-test","deepseek-flash"])
+        def send(cfg,*args,**kwargs):
+            cfg["_meter"](dict(model_reported=True,returned_model=next(models)))
+            return '{"action":"skip"}'
+        r=ft.run(self.ctx,0,send)
+        self.assertEqual(ft.merge([r])["reported_models"],
+                         {"deepseek-flash":2,"deepseek-v4.1-flash-1214":1,"unreported":1})
+        self.assertNotIn("private-test",json.dumps(r))

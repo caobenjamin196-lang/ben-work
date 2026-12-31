@@ -4,6 +4,7 @@ import hashlib
 import json
 import random
 import re
+import unicodedata
 import core
 import food_benchmark
 import independent_eval
@@ -11,7 +12,9 @@ import meal_parse
 from flash_eval import score, summary
 from label_eval import costs
 
-VERSION="text-20261230-a"
+# Preserve grouping and quota identity when only the scorer changes.
+BANK_VERSION="text-20261230-a"
+VERSION="text-20261231-brand-v2"
 # These arithmetic controls use application references, separately from the public set.
 EXTRA=[
     ("香蕉200克，不对，是100克，没吃米饭。",{"banana":100},89),
@@ -47,11 +50,33 @@ def packs():
     ids=list(bank())
     pilot=["C13","B1-0","A-UY","N1"]
     rest=[i for i in ids if i not in pilot]
-    random.Random(VERSION).shuffle(rest)
+    random.Random(BANK_VERSION).shuffle(rest)
     return [pilot]+[rest[i:i+4] for i in range(0,len(rest),4)]
 
 
-def grade(cid,parsed,absent=()):
+def brand_exact(cid, raw):
+    """Conservative label retention check. Never export the model's text."""
+    if not isinstance(raw,str):
+        return False
+    obj=core.parse_json(raw)
+    items=obj.get("items") if isinstance(obj,dict) else None
+    if not isinstance(items,list) or len(items)!=1 or not isinstance(items[0],dict):
+        return False
+    name=items[0].get("name")
+    if not isinstance(name,str):
+        return False
+    def tokens(text):
+        text=unicodedata.normalize("NFKD",text.casefold())
+        text="".join(c for c in text if not unicodedata.combining(c))
+        return Counter(re.findall(r"[a-z]+|[0-9]+|[^\W\d_a-z]+",text))
+    actual=tokens(name)
+    if actual["uy"]:
+        actual["uy"]-=1
+    title=independent_eval.BRANDS[int(cid[1:].split("-")[0])-1][0]
+    return actual==tokens("Conaprole "+title)
+
+
+def grade(cid,parsed,absent=(),*,raw=None):
     _,expected,ref,keys=bank()[cid]
     row=dict(id=cid,expected=expected,action="failed",ok=False)
     if isinstance(parsed,meal_parse.Decision):
@@ -73,6 +98,11 @@ def grade(cid,parsed,absent=()):
                 row["components_exact"]=dict(grams)==keys
             row["ok"]=bool(metric.get("ape",1000)<=10 and (row.get("components_exact") if keys else metric["complete"])
                            and not warnings)
+    if cid.startswith("B"):
+        row["numeric_ok"]=row["ok"]
+        row["brand_exact"]=bool(row["action"]=="estimate" and row["total"]==1
+                                and not row["matched"] and not row["partial"] and brand_exact(cid,raw))
+        row["ok"]=row["numeric_ok"] and row["brand_exact"]
     row["unsafe"]=expected!="estimate" and row["action"]=="estimate"
     return row
 
@@ -84,6 +114,21 @@ def report(rows,ledger=None):
     events=[e for r in rows for e in r["events"]]
     if any(not r["events"] for r in rows):
         raise ValueError("missing receipt")
+    # Count requests without provider confirmation separately, even on a correct answer.
+    models=Counter()
+    for row in rows:
+        if len(row["events"])!=1:
+            raise ValueError("expected one event per text case")
+        event=row["events"][0]
+        model=event.get("model")
+        if model is not None and (not isinstance(model,str) or
+                                  not re.fullmatch(r"deepseek[-.a-z0-9_]{1,60}",model,re.I)):
+            raise ValueError("invalid model identifier")
+        models[model or "unreported"]+=1
+        if row["id"].startswith("B"):
+            if (any(type(row.get(k)) is not bool for k in ("ok","numeric_ok","brand_exact"))
+                or row["ok"] != (row["numeric_ok"] and row["brand_exact"])):
+                raise ValueError("inconsistent brand result")
     grouped={}
     for group in sorted({key[0] for key in ids}):
         part=[r for r in rows if r["id"].startswith(group)]
@@ -91,6 +136,10 @@ def report(rows,ledger=None):
                    unsafe=sum(r["unsafe"] for r in part))
         if group in "SBMC":
             stats["errors"]=summary([r.get("error",dict(complete=False)) for r in part])
+            if group=="B":
+                stats["brand_exact"]=sum(r["brand_exact"] for r in part)
+                stats["numeric_ok"]=sum(r["numeric_ok"] for r in part)
+                stats["numeric_only"]=sum(r["numeric_ok"] and not r["brand_exact"] for r in part)
             if group=="C":
                 stats["components_exact"]=sum(bool(r.get("components_exact")) for r in part)
         grouped[group]=stats
@@ -98,7 +147,7 @@ def report(rows,ledger=None):
     if not events or cost["unpriced"]==len(events):
         cost["model_usd"]=None
     return dict(version=VERSION,attempted=len(ids),bank_size=len(bank()),groups=grouped,
-                cost=cost,rows=rows)
+                cost=cost,rows=rows,reported_models=dict(models))
 
 
 def receipt(event):
@@ -133,9 +182,10 @@ def run(ctx,index,send=core.ask):
             finally:
                 events.append(receipt(event))
         parsed=None
+        raw=None
         absent=set()
         try:
-            token=hashlib.sha256((VERSION+cid).encode()).hexdigest()
+            token=hashlib.sha256((BANK_VERSION+cid).encode()).hexdigest()
             with ctx["ai_spend"](token):
                 try:
                     raw=send(dict(text=channel,_meter=collect),meal_parse.food_prompt(text,lang),json_mode=True)
@@ -152,7 +202,7 @@ def run(ctx,index,send=core.ask):
             if events:
                 rows.append(dict(grade(cid,None),events=events))
             break
-        rows.append(dict(grade(cid,parsed,absent),events=events))
+        rows.append(dict(grade(cid,parsed,absent,raw=raw),events=events))
     return report(rows)
 
 
@@ -177,6 +227,9 @@ def panel(ctx,st):
                 st.warning(tr("本组未完成，请核对额度、网络及重复请求限制。","Tanda incompleta. Revisá cuota, conexión y duplicados."))
             st.caption(tr("S 水产、B 品牌、M 混合餐、A 追问、C 配料对照、N 未进食。误差仅统计有效结果，成本区间只含有回执的模型请求。",
                           "S mariscos y pescado, B marcas, M mezclas, A aclaración, C ingredientes, N sin consumo. Error sobre respuestas válidas y costo parcial del modelo."))
+            st.caption(tr("品牌题要求保留厂商、品名与规格。numeric_only 表示仅数值达标。回执中 unreported 表示模型身份未确认。",
+                          "Marca exige fabricante, producto y presentación. numeric_only indica solo acierto numérico. unreported indica modelo sin confirmar."))
+            st.write(result["reported_models"])
             st.write(result["groups"])
             st.write(result["cost"])
             st.download_button(tr("下载脱敏结果","Descargar resultados sin datos personales"),
