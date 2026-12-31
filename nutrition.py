@@ -363,6 +363,47 @@ def zero_drink(name):
     return bool(re.fullmatch(_WATER, name) or re.search(_DIET, name) and re.search(_DRINK, name) and not re.search(r"奶|leche|leite", name))
 
 
+# Only specific variants have a comparable SR Legacy reference. A count alone
+# does not imply a weight and a flavour does not identify a brand or recipe.
+_CHOC_COOKIE = re.compile(
+    r"巧克力(?:奶油夹心|豆|碎|味|夹心|威化|涂层|脆皮|软)*(?:饼干|曲奇|威化)|"
+    r"(?:galletitas?|galletas?|biscoitos?|bolachas?|obleas?)\s+(?:de |con |com |rellenas? de |rechead[oa]s? de |con chips de )?chocolate\b|"
+    r"\bchocolate[ -](?:(?:chip|sandwich|cream|coated|wafer)\s+)*(?:cookies?|biscuits?|wafers?)\b", re.I)
+
+
+def cookie_needs_details(item):
+    return bool(isinstance(item, dict) and _CHOC_COOKIE.search(str(item.get("name") or ""))
+                and (not _num(item.get("grams"), 3000) or not _num(item.get("kcal"), 5000)))
+
+
+def _cookie_review(item, description, single, zh):
+    name = str(item.get("name") or "").strip()
+    if not _CHOC_COOKIE.search(name):
+        if not single or item.get("key") != "cookies" or not _CHOC_COOKIE.search(description) or re.search(r"不是巧克力|不要巧克力|sin chocolate", description):
+            return None
+        name = _CHOC_COOKIE.search(description).group()
+    generic = item.get("key") in FOODS
+    item.update(key="", name=name)
+    grams = _num(item.get("grams"), 3000)
+    # A complete serving estimate with no generic key is retained, including
+    # when it was supplied alongside a package label.
+    if grams and (generic or not _num(item.get("kcal"), 5000)):
+        import usda_catalog
+        code = None
+        if re.fullmatch(r"巧克力威化(?:饼干)?|chocolate wafers?|obleas? de chocolate", name, re.I):
+            code = "172714"
+        elif re.fullmatch(r"巧克力奶油夹心饼干|chocolate sandwich cookies? with creme filling", name, re.I):
+            code = "172718"
+        elif re.fullmatch(r"软巧克力豆曲奇|soft chocolate chip cookies?", name, re.I):
+            code = "172717"
+        if code and (ref := usda_catalog.product(code)):
+            for field, value in zip(("kcal", "protein", "carbs", "fat"), ref["values"]):
+                item[field] = round(value * grams / 100, 2)
+            return f"USDA FDC {code} · " + ("同类估算，请核对品种和总克重" if zh else "Estimación similar, revisá la variedad y los gramos totales")
+    return ("巧克力饼干按整份估算，请核对包装营养表和总克重，只有块数时请补充每块重量"
+            if zh else "Galletas de chocolate: verificá la etiqueta y el peso total o por unidad")
+
+
 def review_foods(data, description, lang="zh"):
     """Return a copy and review prompts. Never infer which cheese belongs to which dish.
 
@@ -392,7 +433,10 @@ def review_foods(data, description, lang="zh"):
             item["key"] = key = ""
         kind = _compound(item.get("name"))
         grams = _num(item.get("grams"), 3000)
-        if kind == "cake" and grams and key in FOODS and _compound(FOODS[key]["zh"]) != kind:
+        cookie = _cookie_review(item, description_lower, len(items) == 1, zh)
+        if cookie:
+            reasons.append(cookie)
+        elif kind == "cake" and grams and key in FOODS and _compound(FOODS[key]["zh"]) != kind:
             # USDA SR Legacy 18147, commercially prepared cheesecake, per 100 g.
             item.update(key="", name="芝士蛋糕（普通款估算）" if zh else "Cheesecake (estimado)")
             for field, value in zip(("kcal", "protein", "carbs", "fat"), (321, 5.5, 25.5, 22.5)):

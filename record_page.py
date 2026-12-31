@@ -171,8 +171,8 @@ def render(ctx, d):
         with st.container(key="recmode"), st.container(key="rm_"+"_".join(modes)):
             mode = st.segmented_control(tr("记录方式", "Cómo registrar"), list(modes), format_func=modes.get, key="rec_mode",
                                         label_visibility="collapsed") or next(iter(modes))
-        # an estimate waiting for confirmation always stays in view
-        if mode in ("again", "manual") and st.session_state.get("draft", ("",))[0] == scope:
+        # A deliberate manual selection must remain usable with a pending estimate.
+        if mode == "again" and st.session_state.get("draft", ("",))[0] == scope:
             mode = "text" if "text" in modes else "photo" if "photo" in modes else mode
     if mode == "again":
         # habits first; picking an older meal, changing portions and saved menus are one step further down
@@ -381,6 +381,13 @@ def render(ctx, d):
                 st.caption(tr("今日 AI 次数已用完，可直接手填。", "Alcanzaste el límite de IA. Podés registrar a mano."))
             note = st.session_state.get("std_note")
             draft_key, draft = st.session_state.get("draft", ("", {}))
+            if mode == "manual" and draft_key == scope:
+                show_draft = st.checkbox(
+                    tr("查看未保存的估算", "Ver estimación pendiente"),
+                    key="pending_" + scope + str(st.session_state.get("version", 0)))
+                if not show_draft:
+                    st.caption(tr("手填保存后将清除此餐的未保存估算。", "Al guardar a mano se descarta la estimación pendiente."))
+                    draft_key = ""
             if draft_key==scope and ex:
                 with result_slot:
                     preview_credit(ctx, d, draft["burned"], ai=True)
@@ -427,7 +434,10 @@ def render(ctx, d):
                                 if event.get("unsynced"):
                                     st.warning(tr("调用量未同步", "No se guardó el consumo"))
             else:
-                editor(ctx, editor_key, {"food": info}, kind)
+                if mode == "manual":
+                    st.caption(tr("请填写食物及份量和整份热量。未填的营养素按 0 记录。",
+                                  "Indicá alimento, porción y kcal totales. Los macros sin completar se registran como 0."))
+                editor(ctx, "manual_" + editor_key if mode == "manual" else editor_key, {"food": info}, kind)
 
     if not ex and ctx["me"]["role"]=="admin" and cfg.get("text"):
         model_check(ctx)
@@ -480,7 +490,7 @@ def food_prompt(info, lang):
     return ("辨认中国或乌拉圭常见饮食，拆成配料并估算每样可食部分克数。未给出生熟状态时标明假设。"
                           "只返回 JSON：{\"items\":[{\"key\":\"配料清单里的 key，没有合适的就留空\",\"name\":\"配料名\",\"grams\":数字,"
                           "\"kcal\":数字,\"protein\":数字,\"carbs\":数字,\"fat\":数字}]}。"
-                          "仅名称与配料完全相符才填 key。芝士蛋糕、六黑粉等清单外成品保留原名，key 留空，营养值填整份，不得重复拆算。三明治、咖喱饭拆出主食和配料，饮品分别计入奶、粉和酒精。炒菜记得把食用油单独列出（清单里注明已含油或黄油的不用再列）。"
+                          "仅名称与配料完全相符才填 key。巧克力饼干不能使用通用 cookies，保留具体品种、品牌和包装信息。芝士蛋糕、六黑粉等清单外成品保留原名，key 留空，营养值填整份，不得重复拆算。三明治、咖喱饭拆出主食和配料，饮品分别计入奶、粉和酒精。炒菜记得把食用油单独列出（清单里注明已含油或黄油的不用再列）。"
                           "照片和用户描述都要看：描述里另外写到的食物也要算进去，描述给出的克数以描述为准。看不准时给出最可能的估计，完全没有食物才返回 {}。"
                           "按用户说明区分生熟重。只计可食部分，去掉骨重；已去骨不重复扣除。不得把生重直接套用熟食数据，无法匹配则留空 key。配料清单（key=名称）：" + nutrition.catalog(lang) + "。用户描述：" + info)
 
@@ -587,6 +597,10 @@ def ask_twice(cfg, prompt, images, read):
                 raise
 
 
+class CookieDetailsNeeded(Exception):
+    """Ask for a serving instead of silently dropping an incomplete item."""
+
+
 def estimate(ctx, info, photos, ex, scope):
     tr, cfg, profile, th_key = ctx["tr"], ctx["cfg"], ctx["profile"], ctx["th_key"]
     try:
@@ -617,6 +631,9 @@ def estimate(ctx, info, photos, ex, scope):
                 def read(raw):
                     data, parts, skipped = parse_json(raw), [], []
                     data, review = nutrition.review_foods(data, info, lang)
+                    if isinstance(data, dict) and isinstance(data.get("items"), list) and any(
+                            nutrition.cookie_needs_details(i) for i in data["items"]):
+                        raise CookieDetailsNeeded()
                     try:
                         found = nutrition.from_ai(data, lang, breakdown=parts, skipped=skipped)
                     except ValueError:
@@ -645,7 +662,10 @@ def estimate(ctx, info, photos, ex, scope):
         stage.idle()
         from urllib.error import HTTPError
         print(f"AI estimate failed: {type(e).__name__}{': ' + str(e) if isinstance(e, BadReply) else ''}", file=sys.stderr, flush=True)
-        if isinstance(e,reliability.Repeated):
+        if isinstance(e, CookieDetailsNeeded):
+            msg = tr("巧克力饼干每块多重？请补充总克重和包装营养表，或在手填页填写整份热量。",
+                     "¿Cuánto pesa cada galleta de chocolate? Indicá el peso total y la etiqueta o registrá las kcal a mano.")
+        elif isinstance(e,reliability.Repeated):
             msg = tr("刚已提交相同请求，75 秒内不会重复扣次。","Solicitud repetida. No se descontó otro uso en 75 segundos.")
         elif isinstance(e,reliability.Limit):
             msg = tr("今日 AI 次数已用完，仍可手填。","Límite diario alcanzado. Podés registrar a mano.")
@@ -706,7 +726,11 @@ def editor(ctx, key, r, kind, doc=None, fold=False, require_review=False):
             try:
                 item = validate(values, exercise)
             except (KeyError, ValueError):
-                st.warning(tr("请填写内容和有效的热量数值。", "Completa la descripción y un valor de energía válido."))
+                if not values["food"].strip():
+                    st.warning(tr("请填写运动及时长。" if exercise else "请填写食物及份量。",
+                                  "Indicá ejercicio y duración." if exercise else "Indicá alimento y porción."))
+                else:
+                    st.warning(tr("请填写大于 0 的热量（kcal），重量请写在名称栏。", "Ingresá más de 0 kcal. Escribí el peso junto al nombre."))
                 return
             if doc:
                 previous = ctx["rows_all"].get(doc,{})
@@ -719,7 +743,7 @@ def editor(ctx, key, r, kind, doc=None, fold=False, require_review=False):
                 st.session_state.edit_open = None
             else:
                 meta_scope, meta = st.session_state.get("draft_meta", ("", {}))
-                extra = meta if meta_scope == ctx["day"] + kind and st.session_state.get("draft", ("",))[0] == meta_scope else {}
+                extra = meta if not key.startswith("manual_") and meta_scope == ctx["day"] + kind and st.session_state.get("draft", ("",))[0] == meta_scope else {}
                 extra = dict(extra)
                 if extra.pop("original_food",None)!=item["food"]:
                     extra={"origin":"manual"}
@@ -728,11 +752,12 @@ def editor(ctx, key, r, kind, doc=None, fold=False, require_review=False):
                 reliability.save_entry(ctx,dict(item, **extra, date=ctx["day"], kind=kind, created=now_iso()))
                 if exercise:
                     st.session_state.rec_kind = default_kind(ctx["hour"])
-                st.session_state.pop("draft", None)
-                st.session_state.pop("draft_meta", None)
+                if st.session_state.get("draft", ("",))[0] == ctx["day"] + kind:
+                    st.session_state.pop("draft", None)
+                    st.session_state.pop("draft_meta", None)
                 st.session_state.version = st.session_state.get("version", 0) + 1
                 st.session_state.saves = st.session_state.get("saves", 0) + 1
-                for k in [k for k in st.session_state if str(k).startswith("shots_")]:
+                for k in [k for k in st.session_state if str(k).startswith("shots_" + ctx["day"] + kind)]:
                     del st.session_state[k]
             st.rerun()
 

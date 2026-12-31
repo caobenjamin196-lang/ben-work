@@ -154,6 +154,9 @@ def check_day(day):
 def preview(meal):
     data, warnings = nutrition.review_foods(meal.model_dump(),meal.description,meal.lang)
     for i in data["items"]:
+        if nutrition.cookie_needs_details(i):
+            raise HTTPException(422, "请提供巧克力饼干的总克重和整份营养值，或注明具体品种。" if meal.lang=="zh" else
+                                "Indicá gramos totales y nutrientes de la porción o la variedad de galleta de chocolate.")
         if i["key"] not in nutrition.FOODS:
             if any(i.get(k) is None for k in ("kcal","protein","carbs","fat")):      # 0 is a value: diet drinks
                 raise HTTPException(422,"Provide serving kcal and macros for unmatched foods")
