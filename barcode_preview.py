@@ -38,8 +38,11 @@ def parse(data, code):
     # OFF uses the _100g suffix even for liquids. Never infer a density.
     unit={"g":"g","kg":"g","ml":"ml","l":"ml"}.get(str(p.get("product_quantity_unit")).lower())
     basis=p.get("nutrition_data_per")
-    if not unit or basis not in ("100g","100ml") or (basis=="100ml" and unit!="ml"):
+    if not unit or basis not in ("100g","100ml"):
         return result
+    # The package quantity does not establish the nutrition table's basis.
+    if basis != "100"+unit:
+        return dict(result,reason="verify_nutrition_basis")
     values=[]
     for key in ("energy-kcal","proteins","carbohydrates","fat"):
         v=n.get(key+"_100g")
@@ -123,6 +126,9 @@ def panel(st,tr,market=None):
         messages={"check_market":tr("未确认该销售市场，请核对当地包装。","Mercado sin confirmar. Verificá el envase local."),"rate_limit":tr("查询过快，请稍后再试。","Esperá antes de reintentar."),
                   "unavailable":tr("查询服务暂不可用。","Servicio no disponible."),
                   "not_found":tr("未找到条码，可以拍下包装上的营养标签。","Sin resultados. Podés fotografiar la etiqueta.")}
+        if item.get("reason")=="verify_nutrition_basis":
+            messages["check_package"]=tr("包装容量与营养表单位不一致。请拍标签，核对每 100 克还是每 100 毫升。",
+                                         "Las unidades del envase y de la tabla difieren. Verificá la etiqueta por 100 g o 100 ml.")
         st.info(messages.get(item["status"],tr("资料不完整或有冲突，请核对实物标签。","Datos incompletos o inconsistentes. Revisá el envase.")))
         if item["status"]!="rate_limit":
             st.button(tr("改为拍营养标签","Fotografiar la etiqueta"),key="off_to_label",type="primary",on_click=to_label,args=(st,barcode(raw)))

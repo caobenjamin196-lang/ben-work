@@ -78,6 +78,8 @@ def lookup_label(store, uid, request):
         if item["status"]=="preview":
             if item["unit"]!=request.unit:
                 item["status"]="unit_mismatch"
+                for k in ("base","values","portion"):
+                    item.pop(k,None)
             else:
                 item["portion"]=off.portion(item,request.amount,request.unit)
                 item["amount"]=request.amount

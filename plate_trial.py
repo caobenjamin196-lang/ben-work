@@ -105,14 +105,22 @@ def summarize(results,ledger=None):
         relative=[r["ape"] for r in rows if "ape" in r]
         counts["kcal_mape_pct"]=statistics.mean(relative) if relative else None
         counts["within_10"]=sum(r.get("ape",math.inf)<=10 for r in rows)
+        counts["grams_missing"]=counts["estimate"]-counts["grams_n"]
+        counts["within_10_without_weight"]=sum(r.get("ape",math.inf)<=10 and
+                                                 "grams" not in r.get("errors",{}) for r in rows)
         groups[arm]=counts
     paired=[r["arms"] for r in results if all("ape" in r["arms"].get(k,{}) for k in ARMS)]
     changes=[p["photo"]["ape"]-p["weighed"]["ape"] for p in paired]
+    weight_pairs=[p for p in paired if all("grams" in p[k]["errors"] for k in ARMS)]
+    weight_change=[abs(p["photo"]["errors"]["grams"])-abs(p["weighed"]["errors"]["grams"])
+                   for p in weight_pairs]
     cost=costs(events,ledger or {})
     if cost["unpriced"]==len(events):
         cost["model_usd"]=None
         cost["total_usd"]=None
     return dict(plates=len(results),arms=groups,paired=len(paired),
+                weight_pairs=len(weight_pairs),
+                weight_mae_reduction_g=statistics.mean(weight_change) if weight_change else None,
                 improvement_pp=statistics.mean(changes) if changes else None,
                 improved=sum(v>0 for v in changes),worse=sum(v<0 for v in changes),cost=cost)
 
@@ -160,6 +168,8 @@ def panel(ctx,st,compress):
             stats=summarize(list(rows.values()))
             st.caption(tr("进步值仅对两次都有热量的样本计算，正值表示补重量后误差下降。缺失成本不按零计。结果只在本次会话保留。",
                           "Mejora solo en pares con ambas estimaciones. Un valor positivo indica menor error. Costos faltantes desconocidos. Resultados solo en esta sesión."))
+            st.caption(tr("克重改善只统计两次都给出克重的配对。仅给毫升时不推算克数。",
+                          "La mejora de peso requiere gramos en ambas pruebas. No se convierten ml a gramos."))
             st.write(stats)
             st.download_button(tr("下载餐盘评测结果","Descargar resultados de platos"),
                 json.dumps(dict(version=VERSION,rows=rows,stats=stats),allow_nan=False,indent=2),

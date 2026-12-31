@@ -88,7 +88,7 @@ class Calibration(unittest.TestCase):
         image=MagicMock()
         image.name="china_01.jpg"
         st.file_uploader.return_value=[image]
-        ctx=dict(tr=lambda zh,es:zh,ai_left=lambda:1,ai_spend=lambda k:nullcontext(),
+        ctx=dict(me={"role":"admin"},tr=lambda zh,es:zh,ai_left=lambda:1,ai_spend=lambda k:nullcontext(),
                  cfg=dict(vision=CHANNEL))
         with patch("personal_foods.jpeg",return_value=b"dummy"),patch("core.ask",side_effect=TimeoutError):
             photos.panel(ctx,st)
