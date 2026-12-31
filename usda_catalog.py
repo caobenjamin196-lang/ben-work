@@ -194,6 +194,14 @@ def names():
 
 
 def by_name(text,market=None):
+    return _resolve_names(text,market)[0]
+
+
+def preparation_conflict(text, market=None):
+    return _resolve_names(text,market)[1]
+
+
+def _resolve_names(text,market=None):
     """FDC numbers for an everyday name, the asked state of cooking first. Nothing when a word is left over: a brand,
     a dish or a word we do not know must not end as a plain ingredient."""
     order=("zh","pt","es") if market=="BR" else ("zh","es","pt")
@@ -219,7 +227,8 @@ def by_name(text,market=None):
         if found:
             break
     else:
-        return []
+        return [], False
+    conflict=False
     hits=[]
     for food in found:
         have={s for s,_ in food}
@@ -228,8 +237,14 @@ def by_name(text,market=None):
         if state=="d" and "d" not in have and not any(i in index() and index()[i][1][0]>300 for _,i in food):
             continue        # nor a fresh peach for a dried one; dry beans are listed as raw
         near={"o":"ob","b":"bo","f":"f","c":"c","d":"dr","r":"rp"}.get(state,"")
-        hits+=[i for _,i in sorted(food,key=lambda e:near.index(e[0]) if e[0] in near else 9)]
-    return list(dict.fromkeys(hits))
+        for tag, code in sorted(food,key=lambda e:near.index(e[0]) if e[0] in near else 9):
+            # Never fill a missing cooked fish with its raw, canned, dried or fried form.
+            if (state in ("b","o","r","c") and tag not in near and code in index()
+                    and index()[code][2].startswith(("fish ","mollusks ","crustaceans "))):
+                conflict=True
+                continue
+            hits.append(code)
+    return list(dict.fromkeys(hits)), conflict and not hits
 
 
 SHOWN={"zh":dict(r="生",b="煮熟",o="烤/煎",f="油炸",c="罐头",d="干",p="去皮生"),
@@ -379,7 +394,10 @@ def search(text,limit=15,market=None):
     if strict is not None:
         return [dict(name=index()[i][0], query="FDC:"+i, unit="g", source="USDA SR Legacy")
                 for i in strict if i in index()][:limit]
-    first=[i for i in by_name(text,market) if i in index()]
+    named, conflict = _resolve_names(text,market)
+    if conflict:
+        return []
+    first=[i for i in named if i in index()]
     others=[r for r in _words(text,limit) if r["query"][4:] not in first]
     return ([dict(name=index()[i][0],query="FDC:"+i,unit="g",source="USDA SR Legacy") for i in first]+others)[:limit]
 
