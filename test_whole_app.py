@@ -307,26 +307,34 @@ plate_trial.panel(ctx,st,record_page.compress)
             self.ok(at.run())
             before = deepcopy(self.db.docs)
             self.click(at,key="trial_open")
-            alias = say("奶酱","dulce")
-            for i,g in enumerate((20,40,20,40)):
+            if lang == "es":
+                self.ok(at.toggle("trial_reverse").set_value(True).run())
+                self.ok(at.toggle("trial_swap").set_value(True).run())
+            for i in range(8):
                 self.click(at,key=f"trial_start{i}")
                 key = f"trial_{i}_"
-                if i in (0,3):
-                    at.text_input(key+"food").set_value(alias+str(g)+"g")
-                    for field,value in zip(m.FIELDS,m.REFERENCE[g]):
+                task = at.session_state[m.KEY]["active"]
+                sample = m.SAMPLES[task["product"]]
+                alias = say(*sample.aliases)
+                amount = task["amount"]
+                text = alias+str(amount)+sample.unit
+                if task["mode"] == "A":
+                    at.text_input(key+"food").set_value(text)
+                    for field,value in zip(m.FIELDS,sample.labels[amount]):
                         at.number_input(key+field).set_value(float(value))
                     self.click(at,label=say("确认试记","Confirmar prueba"))
                 else:
                     self.ok(at.text_input(key+"query").set_value(alias).run())
                     self.click(at,key=key+"check")
-                    if g == 20:
-                        continue
-                    self.ok(at.text_input(key+"query").set_value(alias+"40g").run())
-                    self.click(at,key=key+"check")
+                    if task["changed"]:
+                        self.ok(at.text_input(key+"query").set_value(text).run())
+                        self.click(at,key=key+"check")
             result=m.report(at.session_state[m.KEY])
-            self.assertEqual(result["A"]["first_pass"],2)
-            self.assertEqual(result["B"]["old_portions"],1)
-            self.assertEqual(result["B"]["completed"],2)
+            self.assertEqual(result["protocol"],"mobile-v2")
+            self.assertEqual(result["A"]["first_pass"],4)
+            self.assertEqual(result["B"]["old_portions"],2)
+            self.assertEqual(result["B"]["completed"],4)
+            self.assertEqual(result["paired"]["changed"]["pairs"],2)
             self.click(at,key="trial_exit")
             self.assertNotIn(m.KEY,at.session_state)
             self.assertEqual(before,self.db.docs)
