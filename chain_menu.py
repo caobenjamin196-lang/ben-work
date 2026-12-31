@@ -10,6 +10,8 @@ ITEMS={
  "UY":{
  "big-mac":("McDonald's · Big Mac",216,(532,26,48,27),None,UY+"sandwiches-de-carne/big-mac"),
  "hamburguesa":("McDonald's · Hamburguesa",82,(239,11.6,25.7,10),None,UY+"sandwiches-de-carne/hamburguesa"),
+ "mcnifica":("McDonald's · McNífica",266,(517,27,37,30),None,UY+"sandwiches-de-carne/mcnifica"),
+ "criollo-lomito":("McDonald's · Criollo con Lomito Queso y Huevo",None,(455,20,55,17),None,UY+"mccafe/criollo-con-lomito-queso-y-huevo"),
  "papas-m":("McDonald's · Papas medianas",100,(292,4,33,16),None,UY+"para-acompanar/papas-medianas"),
  "papas-g":("McDonald's · Papas grandes",116,(339,5,38,19),None,UY+"para-acompanar/papas-grandes"),
  "pan-grasa":("Pagnifique · Pan con grasa 1845",40,(198,2.7,17,13),None,"https://www.pagnifique.com.uy/_data/products_attachment/1845_uy.pdf")},
@@ -24,6 +26,11 @@ ITEMS.update({
  "PE":{"big-mac-blt":("McDonald's · Big Mac BLT",272,(586.34,28.89,50.43,30.61),None,"https://www.mcdonalds.com.pe/menu/hamburguesas/big-mac-blt")},
  "BR":{"big-mac":("McDonald's · Big Mac",None,(524,26,43,27),None,"https://www.mcdonalds.com.br/cardapio/sanduiches-de-carne-bovina/big-mac")}})
 STAMP="2026-12-30"
+CHECKED={("UY","mcnifica"):"2026-12-31",("UY","criollo-lomito"):"2026-12-31"}
+
+
+def checked_on(market,item):
+    return CHECKED.get((market,item),STAMP)
 
 
 class Serving(BaseModel):
@@ -46,7 +53,7 @@ def preview(q):
     if not row:
         return {"status":"unknown"}
     name,g,values,per100,url=row
-    result=dict(status="clarify",market=q.market,name=name,unit_g=g,source=url,checked_on=STAMP,
+    result=dict(status="clarify",market=q.market,name=name,unit_g=g,source=url,checked_on=checked_on(q.market,q.item),
                 per_unit=dict(zip(FIELDS,values)),per_100g=None if not per100 else dict(zip(FIELDS,per100)))
     if not q.confirmed or q.grams is None and q.units is None:
         return result
@@ -71,7 +78,7 @@ def export(db):
     for m,rows in ITEMS.items():
         for code,(n,g,v,per100,url) in rows.items():
             db.execute("INSERT INTO local_menu VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                       (m,code,n,g,*v,*(per100 or [None]*4),url,STAMP))
+                       (m,code,n,g,*v,*(per100 or [None]*4),url,checked_on(m,code)))
 
 
 def panel(st,tr,market,scope):

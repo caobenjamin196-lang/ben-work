@@ -40,11 +40,19 @@ def usage_event(channel, response, vision, elapsed):
     return event
 
 
+def _official(source, zh):
+    grade, cn, es = {"personal":("C","我的食品标签","Etiqueta de Mis alimentos"), "manufacturer":("A","厂商标签","Ficha del fabricante"),
+                     "stated":("C","你写的数值","Valores que escribiste")}.get(source.get("kind"), ("A","官网整份","Web oficial"))
+    return " · ".join(x for x in (grade, cn if zh else es, source.get("checked_on")) if x)
+
+
 def source_lines(parts, foods, zh):
-    for key, grams, kcal in parts:
+    for part in parts:
+        key, grams, kcal = part
         f = foods.get(key, {})
-        label = f.get("zh" if zh else "es") or ("未匹配项" if zh else "Sin coincidencia")
-        ref = ("B · USDA SR28 #" + str(f["ndb"]) if f.get("ndb") else
+        label = f.get("zh" if zh else "es") or getattr(part, "label", "") or ("未匹配项" if zh else "Sin coincidencia")
+        official = getattr(part, "official", None)
+        ref = (_official(official, zh) if official else "B · USDA SR28 #" + str(f["ndb"]) if f.get("ndb") else
                ("E · 估算，请核对" if zh else "E · Estimación, revisar"))
         amount = f"{grams:g} g · " if grams else ""
         yield f"{label} · {amount}{kcal:.1f} kcal · {ref}"

@@ -76,6 +76,34 @@ class Whole(unittest.TestCase):
                 else:
                     st.session_state["lang"] = before
 
+    def test_verified_label_round_trip(self):
+        import meal_parse, personal_foods
+        for at, root, day, say, lang in self.sessions():
+            scope = day + "snacks"
+            draft = dict(food="Sample Crisp 50g", calories=220, protein=5, carbs=32, fat=8)
+            at.session_state["nav_next"] = "rec"
+            at.session_state["rec_kind"] = "snacks"
+            at.session_state["rec_mode"] = "manual"
+            at.session_state["draft"] = (scope, draft)
+            at.session_state["draft_meta"] = (scope, dict(original_food=draft["food"], origin="ai"))
+            self.ok(at.run())
+            self.ok(next(w for w in at.checkbox if (w.key or "").startswith("pending_")).check().run())
+            save_label = next(w for w in at.checkbox if (w.key or "").endswith("label"))
+            self.assertFalse(save_label.value)
+            save_label.check()
+            for field, value in dict(calories=205., protein=4., carbs=27., fat=9.).items():
+                next(w for w in at.number_input if (w.key or "").endswith(field)).set_value(value)
+            self.click(at, say("确认记下", "Guardar"))
+            rows = [r.to_dict() for r in root.collection("entries").stream()]
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["ai_gap"], dict(calories=15, protein=1, carbs=5, fat=-1))
+            labels = personal_foods.library({"root": root})
+            self.assertEqual(len(labels), 1)
+            reply = json.dumps(dict(items=[dict(name="Sample Crisp", grams=50, key="", kcal=220,
+                                                protein=5, carbs=32, fat=8)]))
+            food = meal_parse.read(reply, draft["food"], lang, foods=labels)[0]
+            self.assertEqual([food[k] for k in ("calories", "protein", "carbs", "fat")], [205, 4, 27, 9])
+
     def test_manual_round_trip(self):
         for at, root, day, say, lang in self.sessions():
             scope = day + "snacks"

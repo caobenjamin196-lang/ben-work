@@ -50,6 +50,17 @@ def _num(v, hi):
     return x if math.isfinite(x) and 0 <= x <= hi else None
 
 
+class Part(tuple):
+    """(key, grams, kcal) of one ingredient, plus the name the user saw and the official page behind it."""
+    label = ""
+    official = None
+
+    def __new__(cls, key, grams, kcal, label="", official=None):
+        part = super().__new__(cls, (key, grams, kcal))
+        part.label, part.official = label, official
+        return part
+
+
 def from_ai(data, lang="zh", *, breakdown=None, skipped=None):
     """Turn the AI's ingredient list into a record. Known ingredients use USDA values; others keep the AI's own numbers.
 
@@ -93,7 +104,7 @@ def from_ai(data, lang="zh", *, breakdown=None, skipped=None):
             vals = dict(calories=est["kcal"], protein=est["protein"] or 0, carbs=est["carbs"] or 0, fat=est["fat"] or 0)
             label = str(it.get("name") or "?")[:100]  # Preserve product variants; full record remains capped at 400.
         if breakdown is not None:
-            breakdown.append((key if key in FOODS else None, g or 0, vals["calories"]))
+            breakdown.append(Part(key if key in FOODS else None, g or 0, vals["calories"], label, it.get("_official")))
         for k in total:
             total[k] += vals[k]
         # A packaged drink with portion-level nutrition needs no density guess.

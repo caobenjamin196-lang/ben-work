@@ -23,6 +23,7 @@ class RecipeReload(unittest.TestCase):
             for consumer, dependency in (("cn_index", "cn_library"), ("recipe_preview", "portion_query"),
                                          ("regional_catalog", "six_cuisines"), ("regional_catalog", "rio"),
                                          ("regional_catalog", "latam_recipes"), ("regional_catalog", "chain_menu"),
+                                         ("lessons", "chain_menu"), ("meal_parse", "lessons"), ("chain_menu", "cooking"),
                                          ("home_dish", "cn_library"), ("record_page", "home_dish")):
                 self.assertLess(order.index(dependency), order.index(consumer))
             modules = {name: Mock() for name in order}

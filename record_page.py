@@ -157,6 +157,12 @@ def render(ctx, d):
             tr(f"今天还能吃 {d['remaining']:,.0f} kcal", f"Hoy te quedan {d['remaining']:,.0f} kcal") if d["remaining"] >= 0 else tr("下一餐正常吃就好", "Seguí normal en la próxima comida"))
         ui.saved_card(saved, companions.pose(who, ctx["me"]["role"] == "admin", "train" if saved["kind"] == "exercise" else "eat"), tr, rest)
 
+    kept = st.session_state.pop("pf_result", None)
+    if kept:
+        st.caption({"saved": tr("标签已存入「我的食品」，下次写同样的名称会直接用。", "Etiqueta guardada en Mis alimentos. Se usará con el mismo nombre."),
+                    "exists": tr("「我的食品」里已有同名产品，没有覆盖。", "Ya había un producto con ese nombre. No se reemplazó.")}.get(
+                    kept, tr("这餐已记下，但标签没有存成，请到「标签 → 新增」核对。", "La comida se guardó, pero la etiqueta no. Revisala en Etiquetas → Nuevo.")))
+
     if st.session_state.pop("look_up", False):
         ui.show_top()
     mode = "text"
@@ -451,7 +457,7 @@ def render(ctx, d):
                         if notes_scope == scope and notes:
                             st.caption(" · ".join(notes))
                         info_level = quality.meal_evidence(
-                            sum(k in nutrition.FOODS for k,_,_ in parts), len(parts), ai=True,
+                            sum(p[0] in nutrition.FOODS or bool(getattr(p,"official",None)) for p in parts), len(parts), ai=True,
                             missing=missing[0] == scope and bool(missing[1]),
                             review=review_scope == scope and bool(reasons))
                         st.caption(quality.caption(info_level, tr))
@@ -528,6 +534,9 @@ AGAIN = ("\n注意：上一次的回答无法使用。这次务必返回完整�
 def label_check(ctx):
     import label_eval as le
     tr=ctx["tr"]
+    with st.expander(tr("管理员 · 估算经验库","Admin · Lecciones de estimación")):
+        import lessons
+        lessons.panel(st,tr,ctx["rows_all"].values())
     with st.expander(tr("管理员 · 品牌与读图对照","Admin · Marcas y lectura visual")):
         st.caption(tr("每组 4 次，使用同款产品。文字组不提供营养表，读图组提供模拟表格，均不写入日记。","4 consultas por grupo. Texto sin etiqueta o tabla simulada en imagen. No se guarda comida."))
         group=st.selectbox(tr("对照组","Grupo de referencia"),[0,1],key="label_group",
@@ -659,9 +668,11 @@ def estimate(ctx, info, photos, ex, scope):
                 st.session_state.std_note = None
             else:
                 prompt = food_prompt(info,lang)
+                import personal_foods
+                mine=personal_foods.library(ctx)
                 observation=run_cost.begin(st.session_state,ctx,images)
                 try:
-                    parsed=ask_twice(cfg,prompt,images,lambda raw:meal_parse.read(raw,info,lang),observation=observation)
+                    parsed=ask_twice(cfg,prompt,images,lambda raw:meal_parse.read(raw,info,lang,zone=ctx.get("zone",""),foods=mine),observation=observation)
                 except CookieDetailsNeeded:
                     if observation is not None:
                         observation["status"]="clarify"
@@ -761,6 +772,9 @@ def editor(ctx, key, r, kind, doc=None, fold=False, require_review=False):
     exercise = kind == "exercise"
     with st.form(key):
         values, confirm = input_fields(tr, key, r, exercise, fold)
+        import personal_foods
+        from_label = bool(fold and not exercise and personal_foods.from_entry(r.get("food"), {**dict.fromkeys(FIELDS, 0), "calories": 1})) and confirm.checkbox(
+            tr("数值已按包装标签改好，存入「我的食品」，下次直接用", "Copié los valores de la etiqueta. Guardar en Mis alimentos para la próxima"), key=key+"label")
         reviewed = True
         if require_review:
             reviewed = (confirm or st).checkbox(tr("已核对食物及营养值", "Revisé alimentos y nutrientes"), key=key+"review")
@@ -795,7 +809,13 @@ def editor(ctx, key, r, kind, doc=None, fold=False, require_review=False):
                     extra={"origin":"manual"}
                 elif any(item.get(k)!=st.session_state.draft[1].get(k) for k in (("burned",) if exercise else FIELDS)):
                     extra["origin"]="manual"
+                product = personal_foods.from_entry(item["food"], item) if from_label is True else None
+                if product and st.session_state.get("draft"):
+                    import lessons
+                    extra["ai_gap"]=lessons.gap(st.session_state.draft[1],item)
                 reliability.save_entry(ctx,dict(item, **extra, date=ctx["day"], kind=kind, created=now_iso()))
+                if from_label is True:
+                    st.session_state.pf_result = personal_foods.keep(ctx["root"], product)
                 if exercise:
                     st.session_state.rec_kind = default_kind(ctx["hour"])
                 if st.session_state.get("draft", ("",))[0] == ctx["day"] + kind:
