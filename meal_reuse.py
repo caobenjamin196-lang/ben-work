@@ -65,7 +65,7 @@ def undo(ctx, saved):
     batch.commit()
 
 
-def render(ctx,kind,label,inline=False):
+def render(ctx,kind,label,inline=False,preset=None):
     day,tr,ss=ctx["day"],ctx["tr"],st.session_state
     meals=history(ctx["rows_all"].values(),day,kind)
     current=meals.pop(day,[])
@@ -110,7 +110,7 @@ def render(ctx,kind,label,inline=False):
         return
     heading = tr("和昨天一样 · 历史与套餐","Igual que ayer · Historial y menús") if yesterday in meals else tr("历史餐次与常用套餐","Historial y menús guardados")
     with (st.container(border=True,key="card_reuse") if inline else st.expander(heading)):
-        selected=st.selectbox(tr("选择来源","Origen"),list(choices),format_func=labels.get,key="src"+prefix)
+        selected=preset or st.selectbox(tr("选择来源","Origen"),list(choices),format_func=labels.get,key="src"+prefix)
         items=choices[selected]
         if selected=="single":
             food=st.selectbox(tr("最近单品","Alimentos recientes"),list(singles),key="single"+prefix)
@@ -118,7 +118,7 @@ def render(ctx,kind,label,inline=False):
         if len(items)>40:
             st.info(tr("单次最多 40 项，请分餐记录。","Máximo 40 elementos."))
             return
-        if selected in templates:
+        if not preset and selected in templates:
             with st.popover(tr("移除此套餐","Quitar este menú")):
                 if st.button(tr("确认移除，保留历史记录","Confirmar, sin borrar el historial"),key="confirm"+selected):
                     ctx["root"].update({FieldPath("meal_templates",selected).to_api_repr():fs.DELETE_FIELD})
@@ -161,6 +161,8 @@ def render(ctx,kind,label,inline=False):
             except Exception:
                 st.warning(tr("保存结果不确定，请先刷新核对。","Actualizá antes de volver a guardar."))
                 return
+            if preset:
+                ss.saves=ss.get("saves",0)+1
             ss.last_copy=(prefix,saved)
             ss.just_saved=dict(food=" + ".join(x["food"] for x in output),kind=kind,date=day,calories=kcal)
             st.rerun()

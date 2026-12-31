@@ -159,6 +159,90 @@ class Whole(unittest.TestCase):
             unchanged, = root.collection("entries").stream()
             self.assertEqual(unchanged.to_dict(), entry.to_dict())
 
+    def test_local_alias_count(self):
+        import portion_memory as pm
+        for at, root, day, say, lang in self.sessions():
+            product=dict(name="Test cookies",unit="g",base=100,values=[400,6,60,15],barcode="")
+            root.collection("personal_foods").document("cookie").set(product)
+            target=pm.token("personal","cookie",product["name"],"g",100,product["values"])
+            state=pm.transition({},None,"enable")
+            pref=dict(type="product",name=say("饼干","galletas"),amount=25.,unit="g",product=target)
+            doc=root.collection("portion_preferences").document("current")
+            doc.set(pm.transition(state,state["revision"],"save",pref))
+            at.session_state["nav_next"]="rec"
+            at.session_state["rec_kind"]="snacks"
+            at.session_state["rec_mode"]="again"
+            self.ok(at.run())
+            query=next(w for w in at.text_input if (w.key or "").startswith("usual_"))
+            self.ok(query.set_value(say("还是那个牌子的饼干，今天吃了九块","9 unidades de galletas")).run())
+            self.assertFalse(any(b.key and b.key.startswith("habit_") for b in at.button))
+            grams=next(w for w in at.number_input if (w.key or "").endswith("each"))
+            self.assertIsNone(grams.value)
+            self.ok(grams.set_value(8.).run())
+            self.assertEqual(list(root.collection("entries").stream()),[])
+            self.click(at,say("确认记下本次用量","Confirmar esta cantidad"))
+            entry,=root.collection("entries").stream()
+            self.assertEqual(entry.to_dict()["food"],"Test cookies 72 g")
+            self.assertEqual(entry.to_dict()["calories"],288.)
+            self.assertEqual(entry.to_dict()["kind"],"snacks")
+            self.assertEqual(next(iter(doc.get().to_dict()["items"].values())),pref)
+
+    def test_half_oil_yesterday(self):
+        import datetime as dt
+        import home_dish as h
+        for at, root, day, say, lang in self.sessions():
+            yesterday=(dt.date.fromisoformat(day)-dt.timedelta(days=1)).isoformat()
+            entries=root.collection("entries")
+            base=dict(h.BASE[h.TOMATO],oil=12.)
+            row=dict(food="西红柿炒鸡蛋"+say("（估算）"," (estimación)")+" 10%",calories=35.,
+                     protein=1.,carbs=1.,fat=2.,date=yesterday,kind="lunch",origin="home_dish_estimate",
+                     recipe_grams=base,recipe_basis={"oil":"input"},recipe_fraction=.1)
+            entries.document("dish").set(row)
+            at.session_state["nav_next"]="rec"
+            at.session_state["rec_kind"]="lunch"
+            at.session_state["rec_mode"]="again"
+            self.ok(at.run())
+            query=next(w for w in at.text_input if (w.key or "").startswith("usual_"))
+            self.ok(query.set_value(say("跟昨天一样，但是少放了一半油","igual que ayer con la mitad de aceite")).run())
+            oil=next(w for w in at.number_input if (w.key or "").endswith("oil"))
+            self.assertEqual(oil.value,6.)
+            pct=next(w for w in at.number_input if (w.key or "").endswith("pct"))
+            self.assertIsNone(pct.value)
+            self.ok(pct.set_value(50.).run())
+            self.click(at,say("确认记下本次用量","Confirmar esta cantidad"))
+            today,=[s.to_dict() for s in entries.stream() if s.id!="dish"]
+            self.assertEqual(today["recipe_fraction"],.5)
+            self.assertEqual(today["recipe_grams"],dict(base,oil=6.))
+            self.assertEqual(entries.document("dish").get().to_dict(),row)
+
+    def test_explicit_menu(self):
+        from types import SimpleNamespace
+        for at, root, day, say, lang in self.sessions():
+            meal=dict(food="Test breakfast",calories=300.,protein=20.,carbs=28.,fat=12.)
+            root.update(dict(meal_templates={"m1":dict(name="Menu A",items=[meal]),
+                                             "m2":dict(name="Menu B",items=[dict(meal,food="Other")])}))
+            at.session_state["nav_next"]="rec"
+            at.session_state["rec_kind"]="breakfast"
+            at.session_state["rec_mode"]="again"
+            self.ok(at.run())
+            query=next(w for w in at.text_input if (w.key or "").startswith("usual_"))
+            self.ok(query.set_value(say("早上还是老样子","desayuno lo de siempre")).run())
+            pick=next(w for w in at.selectbox if (w.key or "").startswith("habit_"))
+            self.assertIsNone(pick.value)
+            self.ok(pick.select_index(0).run())
+            self.assertEqual(list(root.collection("entries").stream()),[])
+            # Emulate the batch-create surface used by the existing meal copy path.
+            tx=self.db.transaction()
+            def commit():
+                writes=list(tx.writes)
+                tx._commit()
+                return [SimpleNamespace(update_time=self.db.versions[path]) for _,path,_ in writes]
+            with patch.object(self.db,"batch",create=True,return_value=SimpleNamespace(create=tx.create,commit=commit)):
+                self.click(at,say("确认加到早餐","Agregar a Desayuno"))
+            logged,=root.collection("entries").stream()
+            self.assertEqual(logged.to_dict()["food"],"Test breakfast")
+            self.assertEqual(logged.to_dict()["kind"],"breakfast")
+
     def test_from_login_to_goodbye(self):
         for at, root, day, say, lang in self.sessions():
             row = dict(food="炸鸡", calories=165, protein=30, carbs=0, fat=4, kind="lunch", date=day, created=day + "T12:00:00+00:00", origin="agent", agent_id="claw", agent_request="f")

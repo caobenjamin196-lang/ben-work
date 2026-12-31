@@ -177,6 +177,15 @@ def render(ctx, d):
         if mode == "again" and st.session_state.get("draft", ("",))[0] == scope:
             mode = "text" if "text" in modes else "photo" if "photo" in modes else mode
     if mode == "again":
+        import habit_input
+        if st.session_state.get("draft", ("",))[0] != scope:
+            query=st.text_input(tr("常用套餐或产品简称","Menú o alias habitual"),max_chars=120,
+                                placeholder=tr("老样子、牛奶 250ml、饼干九块","Lo de siempre, leche 250 ml, 9 unidades de galletas"),
+                                key="usual_"+scope+str(st.session_state.get("saves",0)))
+            if query.strip():
+                if habit_input.panel(st,ctx,kind,query,scope,kinds[kind]):
+                    return
+                st.caption(tr("未匹配已保存的简称，请从下方选择。","Sin coincidencia. Elegí una opción abajo."))
         # habits first; picking an older meal, changing portions and saved menus are one step further down
         options = quick.usual(list(ctx["rows_all"].values()), kind, day, profile.get("meal_templates"), k=5)
         quick.undo_row(ctx)
@@ -364,6 +373,10 @@ def render(ctx, d):
                         waste = st.number_input(tr("已称骨头等不可食部分 g","Parte no comestible g"),0,3000,0,key="waste_"+scope)
                         if gross>waste:
                             st.caption(tr(f"可食部分 {gross-waste} g · 用于本次 AI 估算",f"Porción comestible {gross-waste} g · Para estimar con IA"))
+                if not ex and mode=="text" and info.strip() and not gross and not waste and state=="unknown" and st.session_state.get("draft",("",))[0]!=scope:
+                    import habit_input
+                    if habit_input.panel(st,ctx,kind,info,scope,kinds[kind],ai_option=True):
+                        return
                 channel = "vision" if photos else "text"
                 vendor = cfg.get(channel, {}).get("provider", tr("未配置", "sin configurar"))
                 st.caption(tr(f"估算时描述和照片将发送给 {vendor} · 今日剩余 {left}/{limit} 次",
