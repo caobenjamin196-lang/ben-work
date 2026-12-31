@@ -298,6 +298,39 @@ plate_trial.panel(ctx,st,record_page.compress)
             self.assertTrue(at.warning)
             self.assertEqual(at.session_state["plate_trials_v1"],{})
 
+    def test_mobile_trial(self):
+        from copy import deepcopy
+        import mobile_trial as m
+        for at,root,day,say,lang in self.sessions(admin=True):
+            at.session_state["nav_next"]="me"
+            at.session_state["me_sub"]="admin"
+            self.ok(at.run())
+            before = deepcopy(self.db.docs)
+            self.click(at,key="trial_open")
+            alias = say("奶酱","dulce")
+            for i,g in enumerate((20,40,20,40)):
+                self.click(at,key=f"trial_start{i}")
+                key = f"trial_{i}_"
+                if i in (0,3):
+                    at.text_input(key+"food").set_value(alias+str(g)+"g")
+                    for field,value in zip(m.FIELDS,m.REFERENCE[g]):
+                        at.number_input(key+field).set_value(float(value))
+                    self.click(at,label=say("确认试记","Confirmar prueba"))
+                else:
+                    self.ok(at.text_input(key+"query").set_value(alias).run())
+                    self.click(at,key=key+"check")
+                    if g == 20:
+                        continue
+                    self.ok(at.text_input(key+"query").set_value(alias+"40g").run())
+                    self.click(at,key=key+"check")
+            result=m.report(at.session_state[m.KEY])
+            self.assertEqual(result["A"]["first_pass"],2)
+            self.assertEqual(result["B"]["old_portions"],1)
+            self.assertEqual(result["B"]["completed"],2)
+            self.click(at,key="trial_exit")
+            self.assertNotIn(m.KEY,at.session_state)
+            self.assertEqual(before,self.db.docs)
+
     def test_meal_cost_roundtrip(self):
         import record_page, run_cost
         for at,root,day,say,lang in self.sessions(admin=True):

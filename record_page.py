@@ -741,19 +741,24 @@ def one_entry(ctx, doc, r):
         st.rerun()
 
 
+def input_fields(tr, key, r, exercise=False, fold=False):
+    values = {"food": st.text_input((tr("运动及时长","Ejercicio y duración") if exercise else tr("食物及份量","Alimento y porción")), value=r.get("food", ""), max_chars=400, key=key + "food")}
+    labels = {"burned": tr("消耗 kcal", "Gasto kcal")} if exercise else dict(zip(FIELDS, [tr("热量 kcal", "Energía kcal"), tr("蛋白质 g", "Proteína g"),
+                                                                                          tr("碳水 g", "Carbohidratos g"), tr("脂肪 g", "Grasas g")]))
+    confirm = st.container() if fold else None
+    with st.expander(tr("数值不对？在这里改", "¿No coincide? Corregilo acá")) if fold else st.container():
+        cols = st.columns(len(labels))
+    for col, (f, label) in zip(cols, labels.items()):
+        values[f] = col.number_input(label, 0., 50000., float(r.get(f, 0)), key=key + f)
+    return values, confirm
+
+
 def editor(ctx, key, r, kind, doc=None, fold=False, require_review=False):
     """fold: an AI estimate. The confirm button comes first and the numbers sit in a closed panel under it."""
     tr, entries = ctx["tr"], ctx["entries"]
     exercise = kind == "exercise"
     with st.form(key):
-        values = {"food": st.text_input((tr("运动及时长","Ejercicio y duración") if exercise else tr("食物及份量","Alimento y porción")), value=r.get("food", ""), max_chars=400, key=key + "food")}
-        labels = {"burned": tr("消耗 kcal", "Gasto kcal")} if exercise else dict(zip(FIELDS, [tr("热量 kcal", "Energía kcal"), tr("蛋白质 g", "Proteína g"),
-                                                                                              tr("碳水 g", "Carbohidratos g"), tr("脂肪 g", "Grasas g")]))
-        confirm = st.container() if fold else None
-        with st.expander(tr("数值不对？在这里改", "¿No coincide? Corregilo acá")) if fold else st.container():
-            cols = st.columns(len(labels))
-        for col, (f, label) in zip(cols, labels.items()):
-            values[f] = col.number_input(label, 0., 50000., float(r.get(f, 0)), key=key + f)
+        values, confirm = input_fields(tr, key, r, exercise, fold)
         reviewed = True
         if require_review:
             reviewed = (confirm or st).checkbox(tr("已核对食物及营养值", "Revisé alimentos y nutrientes"), key=key+"review")
