@@ -233,6 +233,9 @@ def s_backup(ctx):
     import backup
     tr, root, me = ctx["tr"], ctx["root"], ctx["me"]
     back(tr, tr("数据备份与恢复", "Copia de seguridad"))
+    import sample_audit
+    if sample_audit.show(st, ctx):
+        return
     st.caption(tr("把你的资料、饮食和体重记录、孩子的记录、每周方案下载成一个文件，换手机或出问题时可以恢复。",
                   "Descarga tu perfil y todos tus registros en un archivo para restaurarlos si cambias de teléfono o algo falla."))
     if st.button(tr("准备备份文件", "Preparar copia"), key="prep_backup", width="stretch"):
