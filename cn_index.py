@@ -55,8 +55,22 @@ def reference(title, url, kcal, protein, carbs, fat):
     return dict(values.model_dump(), usda=title, source_url=url, basis_g=100)
 
 
+def japan(item, name, kcal, protein, carbs, fat):
+    # Total carbohydrate, not the available-carbohydrate or monosaccharide columns.
+    url = "https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=" + item + "_7"
+    return reference("日本食品標準成分表 2023 · "+item.split("_")[1]+" "+name,
+                     url, kcal, protein, carbs, fat)
+
+
 TOFU = reference("广州市儿童青少年膳食健康手册 · 附录1 豆腐干（代表值）", GZ, 197, 14.9, 9.6, 11.3)
 LOCAL = {
+    "荠菜": japan("06_06200", "なずな 葉 生", 35, 4.3, 7, .1),
+    "杏鲍菇": japan("08_08025", "エリンギ 生", 31, 2.8, 6, .4),
+    "木耳菜": japan("6_06165", "つるむらさき 茎葉 生", 11, .7, 2.6, .2),
+    "蒜苔": japan("6_06224", "茎にんにく 花茎 生", 44, 1.9, 10.6, .3),
+    "蟹味菇": japan("8_08016", "ぶなしめじ 生", 26, 2.7, 4.8, .5),
+    "菜心": reference("香港食物安全中心 · 水果和蔬菜的營養素含量 · 菜心",
+                    "https://www.cfs.gov.hk/sc_chi/nutrient/files/RA_FruitVeg_c.pdf", 18, 2.1, 1.6, .3),
     "豆干": TOFU, "豆腐干": TOFU,
     "虾皮": reference("广州市儿童青少年膳食健康手册 · 附录1 虾皮", GZ, 153, 30.7, 2.5, 2.2),
     "黑米": reference("深圳市市场监督管理局 · 认识黑米 · 中国食物成分表第6版", SZ, 341, 9.4, 72.2, 2.5),
@@ -101,6 +115,12 @@ class Query(BaseModel):
 TOFU_STATE = ("仅普通豆腐干，填食用前净重。调味、油炸或其他制品请使用对应标签。",
               "Solo tofu prensado simple, peso neto. Para otras variantes usá su etiqueta.")
 SPECIAL={
+    "荠菜": ("填鲜荠菜叶的生净重，焯水挤干后不能直接套用。","Pesá las hojas crudas de bolsa de pastor antes de blanquearlas."),
+    "杏鲍菇": ("填鲜杏鲍菇生净重，干制品另核标签。","Pesá la seta de cardo fresca y cruda. Para la seca usá etiqueta."),
+    "木耳菜": ("填鲜木耳菜嫩茎叶生净重，不是木耳。","Pesá tallos y hojas crudos de espinaca de Malabar, no hongos."),
+    "蒜苔": ("填蒜薹花茎生净重，不是蒜苗或蒜瓣。","Pesá los tallos florales crudos del ajo, no hojas ni dientes."),
+    "蟹味菇": ("填鲜蟹味菇生净重。","Pesá los hongos shimeji frescos y crudos."),
+    "菜心": ("填鲜菜心生净重，不是白菜的菜芯。","Pesá el choy sum crudo, no el centro del repollo."),
     "豆干": TOFU_STATE, "豆腐干": TOFU_STATE,
     "虾皮": ("填未泡发虾皮净重，不是鲜虾或虾米。含水量有差异，优先用包装标签。",
              "Pesá el camarón diminuto seco antes de hidratarlo. Priorizá la etiqueta."),
@@ -199,6 +219,15 @@ def export_index(db):
                 db.execute("INSERT INTO component VALUES(?,?,?,?,?)",(i,x,g,p.get("usda"),p.get("kcal")))
 
 
+def serving_ratio(batch_g, eaten_g, uniform):
+    """Use cooked edible weights on both sides. Never infer water loss."""
+    if uniform is not True or batch_g is None or eaten_g is None:
+        return None
+    if any(type(x) not in (int, float) for x in (batch_g,eaten_g)) or not 0 < eaten_g <= batch_g <= 100000:
+        raise ValueError("invalid cooked weights")
+    return eaten_g / batch_g
+
+
 def panel(st,tr,scope):
     dish=st.selectbox(tr("查中文菜名","Plato en chino"),sorted(INDEX),index=None,key=scope+"name")
     if not dish:
@@ -260,8 +289,26 @@ def panel(st,tr,scope):
             return
     oil=st.number_input(tr("整份用油 g（无油填 0）","Aceite total g (0 si no hay)"),0.,300.,value=None,key=prefix+"oil")
     sugar=st.number_input(tr("整份加糖 g（无糖填 0）","Azúcar extra g (0 si no hay)"),0.,300.,value=None,key=prefix+"sugar")
-    pct=st.number_input(tr("吃了百分之几？","¿Qué porcentaje comiste?"),0.1,100.,value=None,key=prefix+"pct")
-    q=Query(dish=dish,variant=ident,grams=amounts,labels=labels,method=method,net_oil_confirmed=net,extra_starch_g=starch,oil_g=oil,sugar_g=sugar,fraction=pct/100 if pct else None)
+    if st.toggle(tr("按成品称重分餐","Calcular por peso cocido"),key=prefix+"weighed") is True:
+        st.caption(tr("两项都去掉餐具、骨头等。不要填生料总重。汤和固体比例不同请拆开计算。",
+                      "Excluí vajilla y huesos. No uses peso crudo. Si cambia la proporción de caldo y sólidos, calculalos por separado."))
+        batch=st.number_input(tr("整份成品净重 g","Peso cocido total g"),0.1,100000.,value=None,key=prefix+"batch_g")
+        eaten=st.number_input(tr("实际吃下净重 g","Peso consumido g"),0.1,100000.,value=None,key=prefix+"eaten_g")
+        uniform=st.checkbox(tr("我这份配料比例与整盘接近","Mi porción tiene proporciones similares al total"),
+                            key=prefix+f"uniform-{batch}-{eaten}")
+        try:
+            fraction=serving_ratio(batch,eaten,uniform)
+        except ValueError:
+            st.warning(tr("吃下的重量不能超过整份。","El peso consumido supera el total."))
+            return
+        if fraction is None:
+            st.info(tr("请填两项净重并核对配料比例。","Completá ambos pesos y confirmá las proporciones."))
+            return
+        st.caption(tr("实际分餐比例 ","Porción consumida ")+f"{fraction:.2%}")
+    else:
+        pct=st.number_input(tr("吃了百分之几？","¿Qué porcentaje comiste?"),0.1,100.,value=None,key=prefix+"pct")
+        fraction=pct/100 if pct else None
+    q=Query(dish=dish,variant=ident,grams=amounts,labels=labels,method=method,net_oil_confirmed=net,extra_starch_g=starch,oil_g=oil,sugar_g=sugar,fraction=fraction)
     checkkey=prefix+hashlib.sha256(q.model_dump_json().encode()).hexdigest()
     q.checked=st.checkbox(tr("确认配料、部位和干湿重量与上述对应项一致","Confirmo ingredientes, cortes y pesos"),key=checkkey)
     result=lookup(q)
