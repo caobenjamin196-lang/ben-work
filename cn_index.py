@@ -201,6 +201,7 @@ def panel(st,tr,scope):
     for x,g in row["grams"].items():
         use=x not in FOOD or st.checkbox(tr(x+" 使用包装标签",x+" usar etiqueta"),key=prefix+x+"use")
         if use:
+            st.info(tr(*mq.state_hint(x)))
             st.caption(x+tr(" 按同状态每100克标签填写，并填实际重量"," Etiqueta por 100 g y peso real en el mismo estado"))
             try:
                 lab=label_panel(st,tr,prefix+x+"lab")

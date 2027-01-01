@@ -64,6 +64,24 @@ def home(result, foods, cooked, main, requires_oil):
     return max(ranked,key=lambda v:v[:3])[-1] if ranked else None
 
 
+# Preparation state only. These hints never supply a weight or a nutrient value.
+STATE_HINTS = {
+    "虾皮": ("区分干虾皮和泡发后的重量，别按鲜虾算。","Distinguí camarón seco de rehidratado, no uses datos de camarón fresco."),
+    "黑米": ("区分生黑米和熟饭，不用熟饭克数套生米标签。","Distinguí arroz negro crudo de cocido. No uses peso cocido con etiqueta en crudo."),
+    "蒜苗": ("核对蒜苗还是蒜瓣。","Confirmá si son brotes o dientes de ajo."),
+    "豆腐皮": ("区分鲜豆皮、干豆皮和泡发后的重量。","Distinguí láminas de tofu frescas, secas y rehidratadas."),
+    "豆腐丝": ("核对干湿状态和是否已拌油。","Revisá si las tiras de tofu están secas, hidratadas o ya tienen aceite."),
+    "香干": ("核对原味或调味香干，调味油不要重复算。","Verificá el tofu prensado y si ya incluye aceite."),
+    "粉条": ("区分干粉条和泡发后的重量。","Distinguí fideos de almidón secos de hidratados."),
+    "杏鲍菇": ("区分鲜菇和干制品。","Confirmá si el hongo de cardo es fresco o seco."),
+}
+
+
+def state_hint(x):
+    return STATE_HINTS.get(x, ("克数和标签必须对应同一加工状态。",
+                               "El peso y la etiqueta deben corresponder al mismo estado."))
+
+
 def chinese(q, result, special, missing):
     status=result["status"]
     if status=="estimate":
@@ -74,9 +92,10 @@ def chinese(q, result, special, missing):
         return ask("variant","哪一条参考配方最接近你的做法？","¿Qué receta se parece más a la tuya?")
     if missing:
         x=missing[0]
+        zh,es=state_hint(x)
         if x not in q.grams:
-            return ask("grams",x+"的实际可食重量是多少克？",f"¿Cuántos gramos comestibles de {x} usaste?",ingredient=x)
-        return ask("labels",x+"同状态的每 100 克营养表是什么？",f"¿Qué indica la etiqueta de {x} por 100 g en ese estado?",ingredient=x)
+            return ask("grams",zh+x+"的实际可食重量是多少克？",es+" "+f"¿Cuántos gramos comestibles de {x} usaste?",ingredient=x)
+        return ask("labels",zh+x+"同状态的每 100 克营养表是什么？",es+" "+f"¿Qué indica la etiqueta de {x} por 100 g en ese estado?",ingredient=x)
     if q.fraction is None:
         return fraction()
     if (result["method"] in FRIED or q.dish.startswith(tuple(FRIED))) and not q.net_oil_confirmed:
