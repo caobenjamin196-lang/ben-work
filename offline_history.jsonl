@@ -1,0 +1,1 @@
+{"stage":"offline-handoff","revision":"3da4b60246e1c2fb67d5b339dfd449008b2a2138","round":1,"verdict":"PASS","evidence":"handoff_review verified nine blobs and 41 tests. Concurrent exercise replay returned 200/409, single row. Separate user and fresh ID preserved. Synthetic only.","next_stage":"offline-revocation","reviewer":"nutrition_reviewer"}
