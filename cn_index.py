@@ -44,7 +44,27 @@ def mapping():
     return result
 
 
+# Test branch reference data, per 100 g edible portion. "usda" is the legacy
+# display key, not a provenance claim. Keep the publisher and source URL.
+GZ = "https://jyj.gz.gov.cn/attachment/7/7151/7151444/8532594.pdf"
+SZ = "https://amr.sz.gov.cn/xxgk/qt/ztlm/spaq/kpxt/content/post_7831129.html"
+
+
+def reference(title, url, kcal, protein, carbs, fat):
+    values = Label100(kcal=kcal, protein=protein, carbs=carbs, fat=fat)
+    return dict(values.model_dump(), usda=title, source_url=url, basis_g=100)
+
+
+TOFU = reference("广州市儿童青少年膳食健康手册 · 附录1 豆腐干（代表值）", GZ, 197, 14.9, 9.6, 11.3)
+LOCAL = {
+    "豆干": TOFU, "豆腐干": TOFU,
+    "虾皮": reference("广州市儿童青少年膳食健康手册 · 附录1 虾皮", GZ, 153, 30.7, 2.5, 2.2),
+    "黑米": reference("深圳市市场监督管理局 · 认识黑米 · 中国食物成分表第6版", SZ, 341, 9.4, 72.2, 2.5),
+}
 FOOD=mapping()
+if LOCAL.keys() & FOOD.keys():
+    raise ValueError("duplicate ingredient reference")
+FOOD.update(LOCAL)
 STARCH=dict(zip(("kcal","protein","carbs","fat"),product("169698")["values"]))
 
 
@@ -56,7 +76,10 @@ def load():
             grams={x:int(g) for x,g in (pair.split(":") for pair in items.split())}
             if ident in result[dish] or s not in ("A","B","AB") or not grams:
                 raise ValueError(dish)
-            result[dish][ident]=dict(id=ident,sources=list(s),grams=grams,missing=sorted(grams.keys()-FOOD.keys()))
+            missing = grams.keys() - FOOD.keys()
+            if "香干" in dish:
+                missing.update(grams.keys() & {"豆干", "豆腐干"})
+            result[dish][ident]=dict(id=ident,sources=list(s),grams=grams,missing=sorted(missing))
     return dict(result)
 
 
@@ -75,7 +98,14 @@ class Query(BaseModel):
     extra_starch_g:float|None=Field(default=None,ge=0,le=300)
 
 
+TOFU_STATE = ("仅普通豆腐干，填食用前净重。调味、油炸或其他制品请使用对应标签。",
+              "Solo tofu prensado simple, peso neto. Para otras variantes usá su etiqueta.")
 SPECIAL={
+    "豆干": TOFU_STATE, "豆腐干": TOFU_STATE,
+    "虾皮": ("填未泡发虾皮净重，不是鲜虾或虾米。含水量有差异，优先用包装标签。",
+             "Pesá el camarón diminuto seco antes de hidratarlo. Priorizá la etiqueta."),
+    "黑米": ("填浸泡前的生黑米克数，不能填熟饭重量。",
+             "Ingresá gramos de arroz negro crudo antes del remojo, no cocido."),
     "海带":("只接受鲜海带克数，不可填干重。","Solo alga kelp fresca."),
     "紫菜":("只接受鲜紫菜克数，干品请用标签。","Solo alga fresca, para seca usá etiqueta."),
     "面条":("只接受干小麦面克数，参照干素面。","Solo fideos secos de trigo."),
@@ -113,6 +143,10 @@ def _lookup(q):
     foods={**FOOD,**{x:dict(v.model_dump(),usda="user label / 100g") for x,v in q.labels.items()}}
     grams={**row["grams"],**q.grams}
     out.update(method=method,process_tip=RULES.get(method),grams=grams,proxies={x:foods[x]["usda"] for x in grams},overrides=sorted(q.grams))
+    out["ingredient_sources"] = {
+        x:dict(url=LOCAL[x]["source_url"], basis_g=100, state=SPECIAL[x])
+        for x in grams if x in LOCAL and x not in q.labels
+    }
     ask=[]
     for x in grams:
         if x in SPECIAL and x not in q.grams:
@@ -161,7 +195,7 @@ def export_index(db):
         for i,r in rows.items():
             db.execute("INSERT INTO reference VALUES(?,?,?,?)",(i,dish,"".join(r["sources"]),",".join(r["missing"])))
             for x,g in r["grams"].items():
-                p=FOOD.get(x,{})
+                p={} if x in r["missing"] else FOOD.get(x,{})
                 db.execute("INSERT INTO component VALUES(?,?,?,?,?)",(i,x,g,p.get("usda"),p.get("kcal")))
 
 
@@ -199,7 +233,7 @@ def panel(st,tr,scope):
                   "Solo estimación. Peso neto crudo sin huesos, cereales secos. Revisá equivalencias. No incluye salsas ni pérdidas."))
     amounts={}
     for x,g in row["grams"].items():
-        use=x not in FOOD or st.checkbox(tr(x+" 使用包装标签",x+" usar etiqueta"),key=prefix+x+"use")
+        use=x in row["missing"] or st.checkbox(tr(x+" 使用包装标签",x+" usar etiqueta"),key=prefix+x+"use")
         if use:
             st.info(tr(*mq.state_hint(x)))
             st.caption(x+tr(" 按同状态每100克标签填写，并填实际重量"," Etiqueta por 100 g y peso real en el mismo estado"))
@@ -212,7 +246,10 @@ def panel(st,tr,scope):
                 return
             labels[x]=lab
         else:
-            st.caption(x+" · "+FOOD[x]["usda"])
+            if x in LOCAL:
+                st.caption(f"{x} · [{LOCAL[x]['usda']}]({LOCAL[x]['source_url']}) · 100 g")
+            else:
+                st.caption(x+" · "+FOOD[x]["usda"])
         if x in SPECIAL and not use:
             st.info(tr(SPECIAL[x][0],SPECIAL[x][1]))
         value=st.number_input(f"{x} · {g} g",0.1,3000.,value=None,key=prefix+x)
