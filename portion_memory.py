@@ -208,7 +208,10 @@ def manage(ctx,st):
 
 
 def recipe_entry(key,req):
-    return dict(type="recipe",dish=key,grams=dict(req.grams),eggs=req.eggs,
+    grams=dict(req.grams)
+    if req.oil_balance is not None:
+        grams["oil"]=req.oil_balance.net
+    return dict(type="recipe",dish=key,grams=grams,eggs=req.eggs,
                 oil_steps=list(req.oil_steps) if req.oil_steps is not None else None)
 
 

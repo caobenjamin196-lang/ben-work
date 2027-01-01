@@ -22,7 +22,7 @@ BUTTON_ICONS = dict(sync_data="refresh", back_today="undo", quick_weight="scale"
                     me_back="back", kid_back="back", kid_add="plus", dish_back="back", me_profile="target", me_prefs="utensils", me_kids="child",
                     me_backup="shield", me_agent="pen", me_leave="trash", me_lang="globe", me_about="info", me_admin="sliders", me_logout="logout")
 POPOVER_ICONS = dict(daypop="calendar", me_edit="pen")
-REC_MODES = dict(photo="camera", text="text", again="repeat", manual="pen")
+REC_MODES = dict(photo="camera", text="text", again="repeat", label="book", home_dish="bowl", manual="pen")
 
 NIGHT = dict(bg="#0E0D24", card="#17163A", ink="#F1F5F9", muted="#A5A9C9", line="#2A2860", field="#1C1B3D")
 DAY = dict(bg="#F6F7F9", card="#FFFFFF", ink="#0F172A", muted="#64748B", line="#E2E8F0", field="#FFFFFF")
@@ -121,8 +121,9 @@ def button_icons():
     rules += [f'[class*="st-key-{k}"] [data-testid="stPopover"] button p::before{{{base}{_mask(n)}}}' for k, n in POPOVER_ICONS.items()]
     rules += [f'[class*="st-key-activity_"] button:nth-of-type({i}) p::before{{{base}{_mask(n)}}}'
               for i, n in enumerate(("walk", "run", "bike", "dumbbell", "sparkle"), 1)]
-    for combo in (("photo", "text", "again", "manual"), ("text", "again", "manual"), ("photo", "again", "manual"), ("again", "manual")):
-        rules += [f'.st-key-rm_{"_".join(combo)} [role="radiogroup"] button:nth-of-type({i})::before{{{_mask(REC_MODES[m])}}}' for i, m in enumerate(combo, 1)]
+    for optional in (("photo", "text"), ("text",), ("photo",), ()):
+        combo = (*optional, "again", "label", "home_dish", "manual")
+        rules += [f'.st-key-rm_{"_".join(combo)} [role="radiogroup"] button:nth-of-type({i})::before{{background-color:currentColor;{_mask(REC_MODES[m])}}}' for i, m in enumerate(combo, 1)]
     return "".join(rules)
 
 
@@ -387,7 +388,7 @@ def css(th_key):
     .st-key-kind [role="radiogroup"] button[aria-checked="true"] p {{ color: {T['dark']} !important; font-weight: 650 !important; }}
     @media (max-width: 380px) {{ .st-key-kind [role="radiogroup"] button p {{ font-size: .84rem !important; }} }}
     .st-key-recmode [role="radiogroup"] button {{ flex-direction: column !important; gap: 5px; min-height: 74px !important; border-radius: 18px !important; background: var(--card) !important; }}
-    .st-key-recmode [role="radiogroup"] button::before {{ content: ""; width: 24px; height: 24px; background: currentColor; }}
+    .st-key-recmode [role="radiogroup"] button::before {{ content: ""; width: 24px; height: 24px; }}
     .st-key-recmode [role="radiogroup"] button[aria-checked="true"] {{ background: {T['soft']} !important; }}
     /* plan */
     .st-key-weekjump {{ gap: 4px !important; margin: -6px 0 -4px; }}

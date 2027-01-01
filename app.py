@@ -7,6 +7,20 @@ import boot
 import imports
 # ================= 页面配置 =================
 st.set_page_config(page_title="饮食日记 · Diario de comidas", page_icon="static/art/balance_face.svg", layout="wide", initial_sidebar_state="collapsed")
+# Public test-site diagnostic. Stop before configuration, login and database access.
+if st.query_params.get("qa_version") == "1":
+    import hashlib
+    from pathlib import Path
+    source = Path(__file__).resolve().parent
+    digest = hashlib.sha256()
+    for name in ("app.py", "ui.py", "home_page.py", "record_page.py", "meal_parse.py",
+                 "lessons.py", "personal_foods.py", "chain_menu.py", "nutrition.py"):
+        digest.update(name.encode("ascii"))
+        digest.update(hashlib.sha256((source / name).read_bytes()).digest())
+    st.caption("测试版 · Versión de prueba")
+    st.code("nutrition-" + digest.hexdigest()[:16], language=None)
+    st.stop()
+
 from core import local_day,month,legacy_days,summary,validate,ask,MEALS,FIELDS
 import io
 from streamlit.errors import StreamlitSecretNotFoundError

@@ -289,7 +289,26 @@ class Guard:
             return {"type":"http.request","body":body,"more_body":False}
         await self.app(scope,replay,send)
 
-def make_app(store, grants, per_minute=60, max_body=100_000):
+def check_revocation(path, digest):
+    if path is None:
+        return
+    try:
+        with open(path, "rb") as source:
+            raw = source.read(65537)
+        if len(raw) > 65536:
+            raise ValueError
+        denied = json.loads(raw.decode("ascii"))
+        if not isinstance(denied, list) or any(
+                not isinstance(item, str) or not re.fullmatch("[0-9a-f]{64}", item)
+                for item in denied):
+            raise ValueError
+    except (OSError, ValueError, RecursionError):
+        raise HTTPException(503, "Authorization unavailable") from None
+    if digest in denied:
+        raise HTTPException(401, "Invalid credential")
+
+
+def make_app(store, grants, per_minute=60, max_body=100_000, *, revoked_file=None):
     app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
     app.add_middleware(Guard,grants=grants,per_minute=per_minute,max_body=max_body)
     @app.exception_handler(RequestValidationError)
@@ -304,6 +323,7 @@ def make_app(store, grants, per_minute=60, max_body=100_000):
         grant=grants.get(digest)
         if not header or not header.startswith("Bearer ") or len(token)<32 or not grant:
             raise HTTPException(401,"Invalid credential")
+        check_revocation(revoked_file, digest)
         if dt.datetime.now(dt.timezone.utc)>=dt.datetime.fromisoformat(grant["expires"]):
             raise HTTPException(401,"Expired")
         if scope not in grant["scopes"]:
@@ -321,7 +341,9 @@ def make_app(store, grants, per_minute=60, max_body=100_000):
         fingerprint=hashlib.sha256(entry.model_dump_json(exclude={"reviewed"}).encode()).hexdigest()
         row.update(date=entry.day.isoformat(),created=ledger.stamp(),origin="agent",agent_id=g["agent"],agent_request=fingerprint)
         key=key_of(g,entry.request_id)
-        return dict(store.atomic(g["uid"],ledger.submit,key,row,reasons),id=key)
+        # Keep the agent-specific edit key, but reserve the operation across assistants.
+        operation=hashlib.sha256(str(entry.request_id).encode()).hexdigest()
+        return dict(store.atomic(g["uid"],ledger.submit_once,operation,key,row,reasons),id=key)
     @app.post("/v1/labels/lookup")
     def lookup(request:LabelQuery, authorization:str=Header(default="")):
         if request.external:
@@ -448,4 +470,5 @@ def configured():
     rate=int(os.environ.get("AGENT_PER_MINUTE","60"))
     if not 1<=rate<=600:
         raise ValueError("Invalid rate")
-    return make_app(Firestore() if mode=="firestore" else Demo(os.environ["AGENT_DEMO_DB"]),grants,per_minute=rate)
+    return make_app(Firestore() if mode=="firestore" else Demo(os.environ["AGENT_DEMO_DB"]),grants,per_minute=rate,
+                    revoked_file=os.environ.get("AGENT_REVOKED_FILE"))

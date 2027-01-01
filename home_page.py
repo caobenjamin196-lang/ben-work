@@ -118,6 +118,19 @@ def m_protein(ctx, d):
     training_toggle(ctx)
 
 
+def meal_detail(items, tr):
+    """A row may itself describe several foods. Never count rows as foods."""
+    names = [ui.plain(r["food"]) for r in items]
+    style = 'style="font-size:.8rem;color:var(--muted);white-space:normal;overflow-wrap:anywhere"'
+    if len(names) == 1 and len(names[0]) <= 18:
+        return f'<div {style}>{escape(names[0])}</div>'
+    preview = escape(names[0][:18]) + ("…" if len(names[0]) > 18 else "")
+    count = tr(f"共 {len(names)} 条记录", f"{len(names)} registros") if len(names) > 1 else ""
+    full = "<br>".join(escape(name) for name in names)
+    return (f'<details {style}><summary style="cursor:pointer">{preview} {count} · '
+            f'{tr("查看明细", "Ver detalle")}</summary><div>{full}</div></details>')
+
+
 def m_sets(ctx, d):
     """Meals as training sets: what was eaten and how much protein each one brought."""
     tr = ctx["tr"]
@@ -129,8 +142,8 @@ def m_sets(ctx, d):
             continue
         n += 1
         got = sum(r.get("protein", 0) for r in items)
-        what = " + ".join(ui.escape(ui.plain(r["food"])[:18]) for r in items) if items else tr(f"建议约 {goal * ratio:.0f} g", f"Sugerido: {goal * ratio:.0f} g")
-        rows += (f'<div class="set{" done" if items else ""}"><b class="fig">{n}</b><div><b>{tr(*MEAL_NAME[m])}</b><span>{what}</span></div>'
+        what = meal_detail(items, tr) if items else tr(f"建议约 {goal * ratio:.0f} g", f"Sugerido: {goal * ratio:.0f} g")
+        rows += (f'<div class="set{" done" if items else ""}"><b class="fig">{n}</b><div><b>{tr(*MEAL_NAME[m])}</b>{what}</div>'
                  f'<b class="fig">{f"{got:.0f} g" if items else "—"}</b><i>{ui.icon("check") if items else ""}</i></div>')
     for r in d["by_meal"]["exercise"]:
         rows += (f'<div class="set done"><b class="fig">{ui.icon("run")}</b><div><b>{tr("运动", "Ejercicio")}</b><span>{ui.escape(ui.plain(r["food"])[:24])}</span></div>'
@@ -312,11 +325,11 @@ def m_meals(ctx, d):
         lead = (f'<img class="thumb" src="{photo}" alt="">' if photo else
                 f'<div style="width:44px;height:44px;flex:none;border-radius:13px;background:{T["soft"]};color:{T["dark"]};'
                 f'display:flex;align-items:center;justify-content:center;font-size:1.2rem">{ui.icon(MEAL_ICON[m])}</div>')
-        desc = " · ".join(ui.escape(ui.plain(r["food"])[:18]) for r in items) if items else tr("还没记", "Sin registrar")
+        desc = meal_detail(items, tr) if items else tr("还没记", "Sin registrar")
         rows += (f'<div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)">'
                  f'{lead}'
                  f'<div style="flex:1;min-width:0"><div style="font-weight:600">{tr(*names[m])}</div>'
-                 f'<div style="font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{desc}</div></div>'
+                 f'<div style="font-size:.8rem;color:var(--muted);overflow-wrap:anywhere">{desc}</div></div>'
                  f'<b class="num">{("−" if m == "exercise" else "") + format(kcal, ",.0f") if items else ""}</b></div>')
     empty = [tr(*names[m]) for m in MEALS if not d["by_meal"][m]]
     if empty:

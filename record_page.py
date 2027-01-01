@@ -694,6 +694,8 @@ def estimate(ctx, info, photos, ex, scope):
                 st.session_state.std_note = (scope, matched, total_items, parts) if total_items else None
         meta["origin"] = "ai_db" if meta.get("keys") else "ai"
         meta["original_food"] = result["food"]
+        if not ex and info.strip():
+            result = dict(result, _portion_input=info.strip())
         st.session_state.draft = (scope, result)
         st.session_state.draft_meta = (scope, meta)
         if not ex:
@@ -766,12 +768,28 @@ def input_fields(tr, key, r, exercise=False, fold=False):
     return values, confirm
 
 
+def portion_note(food, description, tr):
+    """Keep user quantities separate from the ingredient totals used for nutrition."""
+    original = " ".join(description.split())
+    if not original or original in food:
+        return ""
+    return food + tr("｜原描述：", " | Descripción original: ") + original
+
+
 def editor(ctx, key, r, kind, doc=None, fold=False, require_review=False):
     """fold: an AI estimate. The confirm button comes first and the numbers sit in a closed panel under it."""
     tr, entries = ctx["tr"], ctx["entries"]
     exercise = kind == "exercise"
     with st.form(key):
+        original = r.get("_portion_input", "") if fold and not exercise else ""
+        if original:
+            st.text(tr("本次估算依据：", "Descripción usada: ") + original)
+            st.caption(tr("下方克数是各食材的合计估重。请核对件数和杯量，改文字不会自动重算热量。",
+                          "Los gramos son totales estimados por ingrediente. Revisá unidades y volumen. Editar el texto no recalcula las calorías."))
         values, confirm = input_fields(tr, key, r, exercise, fold)
+        keep_portions = bool(original) and confirm.checkbox(
+            tr("在记录中附上原描述，保留份数", "Guardar también la descripción original con las cantidades"),
+            key=key+"portions")
         import personal_foods
         from_label = bool(fold and not exercise and personal_foods.from_entry(r.get("food"), {**dict.fromkeys(FIELDS, 0), "calories": 1})) and confirm.checkbox(
             tr("数值已按包装标签改好，存入「我的食品」，下次直接用", "Copié los valores de la etiqueta. Guardar en Mis alimentos para la próxima"), key=key+"label")
@@ -813,6 +831,13 @@ def editor(ctx, key, r, kind, doc=None, fold=False, require_review=False):
                 if product and st.session_state.get("draft"):
                     import lessons
                     extra["ai_gap"]=lessons.gap(st.session_state.draft[1],item)
+                if keep_portions:
+                    combined = portion_note(item["food"], original, tr)
+                    if len(combined) > 400:
+                        st.warning(tr("合计超过400字，请缩短食物说明或取消附上原描述。", "Supera los 400 caracteres. Acortá el texto o desmarcá la opción."))
+                        return
+                    if combined:
+                        item["food"] = combined
                 reliability.save_entry(ctx,dict(item, **extra, date=ctx["day"], kind=kind, created=now_iso()))
                 if from_label is True:
                     st.session_state.pf_result = personal_foods.keep(ctx["root"], product)

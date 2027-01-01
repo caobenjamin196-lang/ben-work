@@ -33,6 +33,18 @@ def _version(row):
 
 
 # ---------------------------------------------------------------- the Agent
+def submit_once(tx, operation, key, row, reasons=()):
+    """A per-diary reservation survives rejection, removal and manual edits."""
+    claim = tx.get("agent_requests", operation)
+    if claim is not None:
+        if claim.get("owner") != key or (tx.get(ENTRIES, key) is None and tx.get(WAITING, key) is None):
+            raise Refused(409, "Request ID unavailable")
+    result = submit(tx, key, row, reasons)
+    if claim is None:
+        tx.put("agent_requests", operation, {"owner": key})
+    return result
+
+
 def submit(tx, key, row, reasons=()):
     """A new entry. The same request again changes nothing, whatever became of the first one."""
     old, wait = tx.get(ENTRIES, key), tx.get(WAITING, key)

@@ -16,7 +16,7 @@ import zipfile
 REPO = "caobenjamin196-lang/ben-work"
 BRANCH = "nutrition-phase1-test"
 RAW = f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/qa-trial/"
-PIN = "12b85f9e371f754db68a6e08dd54ef4f72ec46879d9c2ac46ba51e89446aaea3"
+PIN = "6c7b0f63f7e075420f4bc1184ec561330a55ffc105abb42345f0f89a17ffecfc"
 CHECKS = ["smoke", "core", "test_agent_inbox", "test_agent_ledger", "test_leave",
           "test_trends", "test_ui_v3", "test_whole_app"]
 
@@ -64,7 +64,7 @@ def validate(rows, code, rev):
     check(code == expected, "inconsistent exit status")
     for r in rows[1:]:
         if r["status"] == "passed":
-            check(type(r["tests"]) is int and r["tests"] >= {"core": 301, "test_whole_app": 10}.get(r["check"], 1),
+            check(type(r["tests"]) is int and r["tests"] >= {"core": 342, "test_whole_app": 13}.get(r["check"], 1),
                   "incomplete tests")
     return dict(revision=rev, automated=dict(zip(CHECKS, statuses)))
 

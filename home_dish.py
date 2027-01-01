@@ -1,6 +1,7 @@
 """Home cooking scenarios. Estimates only, never write through the Agent."""
 import re
 import meal_questions as mq
+from cooking import OilBalance, oil_panel
 from typing import Annotated
 from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -52,6 +53,7 @@ class Dish(BaseModel):
     dish:str=Field(min_length=1,max_length=60)
     grams:dict[str,GRAM]=Field(default_factory=dict)
     eggs:int|None=Field(default=None,strict=True,ge=1,le=30)
+    oil_balance:OilBalance|None=None
     oil_steps:tuple[GRAM,GRAM]|None=None
     fraction:float|None=Field(default=None,strict=True,gt=0,le=1)
 
@@ -62,6 +64,8 @@ class Dish(BaseModel):
             raise ValueError("unsupported dish or ingredient")
         if self.eggs is not None and ("egg" not in BASE[k] or "egg" in self.grams):
             raise ValueError("use egg count OR net egg weight")
+        if self.oil_balance is not None and ("oil" in self.grams or self.oil_steps is not None):
+            raise ValueError("specify only one oil input")
         if self.oil_steps is not None and (METHOD[k]!="egg" or "oil" in self.grams):
             raise ValueError("use either total oil or two frying steps")
         if any(self.grams.get(x,1)==0 for x in MAIN[k]):
@@ -79,6 +83,9 @@ def preview(req):
     if req.oil_steps is not None:
         amounts["oil"]=sum(req.oil_steps)
         why["oil"]="sum_of_two_steps"
+    if req.oil_balance is not None:
+        amounts["oil"]=req.oil_balance.net
+        why["oil"]="input"
     fields=("kcal","protein","carbs","fat")
     raw={f:sum(Decimal(str(foods(k)[key][f]))*Decimal(str(g))/100
                for key,g in amounts.items()) for f in fields}
@@ -118,6 +125,9 @@ def preview(req):
                 oil_unconfirmed=why["oil"]=="template",
                 note="指南仅供对照。做法、默认油量和肉类部位为假设。按整盘均匀分配，计入所填全部油量。未计额外酱料、锅底残油或烹饪损耗。")
 
+    if req.oil_balance is not None:
+        result["oil_balance"]=req.oil_balance.summary()
+        result["note"]="按新加油减去单独量出的未食用油估算，整盘均匀分配。原料参考量及肉类部位为假设，未计额外酱料和其他损耗。"
     result["next_question"]=mq.home(result,foods(k),cooked(k),MAIN[k],k not in LEGACY)
     return result
 
@@ -176,7 +186,12 @@ def panel(st,tr,scope,ctx=None):
     net="egg" in BASE[key] and st.checkbox(tr("我知道去壳蛋重","Sé el peso sin cáscara"),"egg" in raw,key=prefix+"net")
     if "egg" in BASE[key] and not net:
         eggs=st.number_input(tr("鸡蛋个数（留空按参考克数）","Huevos (en blanco usa gramos de referencia)"),1,30,value=defaults.get("eggs"),key=prefix+"count")
-    if METHOD[key]=="egg" and st.checkbox(tr("分别填写两次用油","Ingresar aceite en dos pasos"),steps is not None,key=prefix+"split"):
+    balance=None
+    if st.toggle(tr("按步骤计算加油和剩油","Calcular aceite agregado y recuperado"),key=prefix+"balance") is True:
+        balance=oil_panel(st,tr,prefix+"balance_")
+        if balance is None:
+            return
+    elif METHOD[key]=="egg" and st.checkbox(tr("分别填写两次用油","Ingresar aceite en dos pasos"),steps is not None,key=prefix+"split"):
         a=amount(tr("炒蛋用油 g","Aceite para huevo g"),"a")
         b=amount(tr("炒蔬菜另加油 g","Aceite adicional para verduras g"),"b")
         if a is None or b is None:
@@ -184,7 +199,7 @@ def panel(st,tr,scope,ctx=None):
             return
         oil=(a,b)
     for code,g in BASE[key].items():
-        if code=="egg" and not net or code=="oil" and oil is not None:
+        if code=="egg" and not net or code=="oil" and (oil is not None or balance is not None):
             continue
         label=tr(foods(key)[code]["zh"],foods(key)[code]["es"])
         if code in cooked(key):
@@ -192,9 +207,11 @@ def panel(st,tr,scope,ctx=None):
         value=amount(label+tr(f" 参考 {g} g",f" referencia {g} g"),code,1. if code in MAIN[key] else 0.)
         if value is not None:
             overrides[code]=value
-    req=Dish(dish=MENU[key][0],grams=overrides,eggs=eggs,oil_steps=oil,fraction=pct/100 if pct else None)
-    if memory and (overrides or eggs is not None or oil is not None):
+    req=Dish(dish=MENU[key][0],grams=overrides,eggs=eggs,oil_steps=oil,oil_balance=balance,fraction=pct/100 if pct else None)
+    if memory and (overrides or eggs is not None or oil is not None or balance is not None):
         row=pm.recipe_entry(key,req)
+        if balance is not None:
+            st.caption(tr("常用做法只保留净留油，复用时不要再扣剩油。","Se guarda el aceite neto. No vuelvas a restar el sobrante."))
         st.caption(tr("只记住下面列出的整盘用量，不保存食用比例和空白项。再次保存会替换这道菜的常用量。",
                       "Se guardan solo estas cantidades de la receta, sin la fracción ni valores omitidos. Reemplazan las anteriores."))
         st.text(pm.recipe_text(row,foods(key),tr))
@@ -212,8 +229,8 @@ def panel(st,tr,scope,ctx=None):
         st.caption(tr("只改变整盘用油时，你这份的热量对比","Tu porción si solo cambia el aceite de la receta"))
         st.text(" / ".join(f"{s['batch_oil_g']:g} g → {s['portion_kcal']:g} kcal" for s in scenarios))
     st.write(tr("估计整盘","Receta estimada"),result["batch"]["kcal"],"kcal")
-    st.caption(tr("总油量每差 5 克，整盘相差约 44 千卡。按均匀分配估算，未扣除锅底残油。",
-                  "5 g de aceite cambian el total en unas 44 kcal. Se supone mezcla uniforme y todo el aceite consumido."))
+    st.caption(tr("净留油每差 5 克，整盘相差约 44 千卡。按均匀分配估算。",
+                  "5 g de aceite cambian el total en unas 44 kcal. Se supone mezcla uniforme."))
     mq.show(st,tr,result["next_question"])
     if result["oil_scenarios"]:
         st.caption(tr("不同用油量下的整盘试算（仅作对比）","Total con distintas cantidades de aceite (ejemplos)"))

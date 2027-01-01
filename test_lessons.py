@@ -86,6 +86,25 @@ class Menu(unittest.TestCase):
         food, *_ = read([guess("McNífica", 680, 35, 47, 38, grams=262)], "麦当劳 McNífica 1个", "Asia/Shanghai")
         self.assertEqual(food["calories"], 680)
 
+    def test_model_omits_modifiers(self):
+        for text in ("双层 McNífica", "McNífica 加培根", "McNífica 套餐", "McNífica 去芝士", "McNífica 去酱",
+                     "家里自制 McNífica", "在家自己做的汉堡", "McNífica + 培根", "McNífica，去芝士"):
+            with self.subTest(text=text):
+                food, _, review, _ = read([MCNIFICA], text)
+                self.assertEqual(food["calories"], 680)
+                self.assertIn("未套用标准单品", review)
+
+    def test_model_omits_spanish_modifiers(self):
+        for text in ("McNífica doble", "combo McNífica", "McNífica, sin queso", "McNífica sin salsa",
+                     "McNífica casera", "McNífica con panceta"):
+            with self.subTest(text=text):
+                food, _, review, _ = read([MCNIFICA], text, lang="es")
+                self.assertEqual(food["calories"], 680)
+                self.assertIn("No se usó", review)
+
+    def test_explicit_half_beats_default_whole_weight(self):
+        self.assertEqual(read([MCNIFICA], "半个 McNífica")[0]["calories"], 258.5)
+
     def test_portions(self):
         half = read([guess("McNífica", 340, 18, 24, 19, grams=131, units=.5)], "McNífica 半个")
         self.assertEqual((half[0]["calories"], half[2]), (258.5, ""))
@@ -201,6 +220,77 @@ class Labels(unittest.TestCase):
         for food in ("米饭 100g、鸡蛋 50g", "奥利奥一个", ""):
             self.assertIsNone(personal_foods.from_entry(food, item), food)
         self.assertIsNone(personal_foods.from_entry("x 81g", dict(item, fat=90)))
+
+
+class MixedOrders(unittest.TestCase):
+    big = guess("Big Mac", 620, 30, 42, 32, units=1)
+
+    def test_modifier_targets_one_product_in_any_order(self):
+        for text in ("双层 McNífica，Big Mac", "Big Mac，McNífica + 培根",
+                     "McNífica con panceta y Big Mac", "Big Mac 和双层 McNífica",
+                     "McNífica，去芝士；Big Mac", "Big Mac, McNífica, sin queso"):
+            for items in ([self.big, MCNIFICA], [MCNIFICA, self.big]):
+                with self.subTest(text=text, first=items[0]["name"]):
+                    food, _, review, _ = read(items, text)
+                    self.assertEqual(food["calories"], 680 + 532)
+                    self.assertIn("McNífica", review)
+                    self.assertNotIn("Big Mac", review)
+
+    def test_same_product_with_two_recipes_needs_review(self):
+        food, _, review, _ = read([MCNIFICA, MCNIFICA], "一个 McNífica，双层 McNífica")
+        self.assertIn("未套用标准单品", review)
+        self.assertEqual(food["calories"], 1360)
+
+    def test_half_with_other_items(self):
+        for text in ("半个 McNífica，Big Mac", "McNífica，吃了一半，Big Mac",
+                     "Big Mac, McNífica, comí la mitad", "Big Mac，McNífica只吃了一半"):
+            with self.subTest(text=text):
+                food, _, review, _ = read([self.big, MCNIFICA], text)
+                self.assertEqual((food["calories"], review), (532 + 258.5, ""))
+
+    def test_half_does_not_cross_another_food(self):
+        food = read([MCNIFICA, *COFFEE], "McNífica，咖啡，喝了一半")[0]
+        self.assertEqual(food["calories"], 517 + 33.5)
+
+    def test_repeated_portions_split_or_combined(self):
+        for text, expected in (("McNífica 1个，半个 McNífica", 775.5),
+                               ("半个 McNífica，半个 McNífica", 517),
+                               ("McNífica 1个，McNífica 1个", 1034)):
+            for count in (1, 2):
+                with self.subTest(text=text, rows=count):
+                    food, _, review, _ = read([MCNIFICA] * count, text)
+                    self.assertEqual((food["calories"], review), (expected, ""))
+
+    def test_duplicate_without_second_mention_is_flagged(self):
+        self.assertIn("是否重复", read([MCNIFICA, MCNIFICA], "一个 McNífica")[2])
+
+    def test_ambiguous_repetition(self):
+        self.assertIn("总份量", read([MCNIFICA], "McNífica，McNífica")[2])
+
+    def test_half_stops_at_a_new_sentence(self):
+        for text in ("McNífica。吃了一半", "McNífica；吃了一半"):
+            self.assertIn("未套用标准单品", read([MCNIFICA], text)[2])
+
+    def test_spanish_decimal(self):
+        self.assertEqual(read([MCNIFICA], "McNífica 1,5 unidades")[0]["calories"], 775.5)
+
+    def test_saved_label_reused_next_to_custom_item(self):
+        from unittest.mock import MagicMock
+        root = MagicMock()
+        collection = root.collection.return_value
+        truth = dict(calories=244, protein=4.6, carbs=36, fat=8.5)
+        product = personal_foods.from_entry(OREO["name"] + " 81g", truth)
+        self.assertEqual(personal_foods.keep(root, product), "saved")
+        saved = collection.document.return_value.create.call_args.args[0]
+        doc = MagicMock()
+        doc.to_dict.return_value = saved
+        collection.stream.return_value = [doc]
+        labels = personal_foods.library({"root": root})
+        food, _, review, _ = read([MCNIFICA, oreo()], "双层 McNífica，Oreo Sandwich Helado 81g", foods=labels)
+        self.assertIn("未套用标准单品", review)
+        for key, value in dict(calories=924, protein=39.6, carbs=83, fat=46.5).items():
+            self.assertAlmostEqual(food[key], value)
+        self.assertEqual(read([oreo()], "Oreo Sandwich Helado", foods=[])[0]["calories"], 245)
 
 
 if __name__ == "__main__":

@@ -112,8 +112,65 @@ def _segments(info):
         head = re.match(r"[^：:；;，,、]*[：:]", sentence)
         scope = bool(head and re.search(_BRAND, _fold(head.group())))
         body = sentence[head.end():] if scope else sentence
-        out += [(part, scope) for part in re.split(r"[；;，,、+＋]", body) if part.strip()]
+        for group in re.split(r"[；;]", body):
+            # Keep decimal commas in Spanish quantities.
+            pieces = re.split(r"[，、+＋]|(?<!\d),|,(?!\d)", group)
+            conjunction = r"(?:和|\sy\s)(?=\s*(?:双层\s*|doble\s+)?(?:mcnifica|big ?mac|巨无霸))"
+            parts = [p.strip() for piece in pieces for p in re.split(conjunction, _fold(piece)) if p.strip()]
+            out.extend((part, scope, index == 0) for index, part in enumerate(parts))
     return out
+
+
+# Never trust the model to preserve recipe changes in a menu title.
+_VARIANT = re.compile(
+    r"双层|双份肉|三层|培根|套餐|(?:去|不加|不要|无)(?:芝士|奶酪|酱汁?)|自制|家里做|自己做|在家做|自家做|"
+    r"\b(?:doble|triple|combo|caser[ao]s?|bacon|panceta|sin (?:queso|salsa)|hech[oa] en casa)\b"
+)
+
+
+_HALF = re.compile(r"(?:只)?吃了(?:一半|半个|半份)|(?:solo )?(?:comi )?la mitad|半份|半个")
+
+
+def _menu_scope(segments, market):
+    """Associate modifiers by menu identity, never by model reply order."""
+    mentioned, own, variants = {}, set(), set()
+    previous = None
+    for n, (part, scope, reset) in enumerate(segments):
+        if reset:
+            previous = None
+        text = part
+        if _VARIANT.search(text):
+            names = {code for code, (_, patterns, _, _) in _NAMES.items()
+                     if all(re.search(pattern, text) for pattern in patterns)}
+            # Only a detached modifier can refer back to the preceding food.
+            if not names and previous and re.fullmatch(r"(?:加了?|con )?(?:" + _VARIANT.pattern + r")", text):
+                names.add(previous)
+            variants.update(names or {"*"})
+            previous = None
+            continue
+        if previous is None and _HALF.fullmatch(text):
+            variants.add("*")
+            continue
+        if previous and _HALF.fullmatch(text):
+            if mentioned[previous][-1] in (None, 1, .5):
+                mentioned[previous][-1] = .5
+                own.add(n)
+            else:
+                variants.add(previous)
+            previous = None
+            continue
+        half = _HALF.search(text)
+        hit = product(_HALF.sub(" ", text) if half else text, market, scope)
+        previous = None
+        if hit:
+            code, count = hit
+            if half and count not in (None, 1):
+                variants.add(code)
+                continue
+            mentioned.setdefault(code, []).append(.5 if half else count)
+            previous = code
+            own.add(n)
+    return mentioned, own, variants
 
 
 def _units(item, grams, stated):
@@ -272,12 +329,8 @@ def apply(data, info, lang="zh", zone="", foods=()):
 
     # L1
     segments = _segments(info)
-    mentioned, own = {}, set()
-    for n, (part, scope) in enumerate(segments):
-        if hit := product(part, market, scope):
-            mentioned.setdefault(hit[0], []).append(hit[1])
-            own.add(n)
-    used = {}
+    mentioned, own, variants = _menu_scope(segments, market)
+    used, held, groups = {}, set(), {}
     for item in foods_:
         hit = product(item.get("name"), market)
         if not hit:
@@ -285,34 +338,53 @@ def apply(data, info, lang="zh", zone="", foods=()):
             hit = hit if hit and hit[0] in mentioned else None
         if not hit:
             continue
-        code = hit[0]
+        groups.setdefault(hit[0], []).append((item, hit[1]))
+    for code, matches in groups.items():
         title, grams, values, _, url = menu[code]
+        if "*" in variants or code in variants:
+            held.update(id(item) for item, _ in matches)
+            reasons.append(say(f"请核对「{title}」的做法、套餐或份量，未套用标准单品",
+                               f"Revisá la preparación, el combo o la porción de «{title}». No se usó la unidad estándar"))
+            continue
         counts = mentioned.get(code, [])
         stated = sum(counts) if counts and all(counts) else None
-        units = _units(item, grams, stated or hit[1])
-        if not units:
-            units = 1
-            reasons.append(say(f"「{title}」按 1 份计算，请核对份数", f"«{title}» se calculó como 1 unidad. Revisá la cantidad"))
-        item.update(zip(("kcal", "protein", "carbs", "fat"), (round(v * units, 2) for v in values)))
-        item.update(key="", name=title + ("" if units == 1 else f" × {units:.2g}"),
-                    _official=dict(item=code, url=url, checked_on=chain_menu.checked_on(market, code)))
-        item.pop("ml", None)
-        item["grams"] = round(grams * units, 1) if grams else None
-        used[code] = used.get(code, 0) + units
+        # Never multiply a combined user quantity by the number of model rows.
+        if len(matches) == 1 and len(counts) > 1 and not stated:
+            reasons.append(say(f"「{title}」提到多次，请核对总份量",
+                               f"«{title}» se mencionó varias veces. Revisá la cantidad total"))
+        if len(matches) > 1 and (len(matches) != len(counts) or not stated):
+            reasons.append(say(f"「{title}」出现多次，请核对是否重复及总份量",
+                               f"«{title}» aparece varias veces. Revisá duplicados y cantidad total"))
+        for index, (item, named_units) in enumerate(matches):
+            if len(matches) == 1 and stated and (not float(stated).is_integer() or len(counts) > 1):
+                units = stated
+            elif len(matches) == len(counts) > 1 and stated:
+                units = counts[index]
+            else:
+                units = _units(item, grams, (stated if len(matches) == 1 else None) or named_units)
+            if not units:
+                units = 1
+                reasons.append(say(f"「{title}」按 1 份计算，请核对份数", f"«{title}» se calculó como 1 unidad. Revisá la cantidad"))
+            item.update(zip(("kcal", "protein", "carbs", "fat"), (round(v * units, 2) for v in values)))
+            item.update(key="", name=title + ("" if units == 1 else f" × {units:.2g}"),
+                        _official=dict(item=code, url=url, checked_on=chain_menu.checked_on(market, code)))
+            item.pop("ml", None)
+            item["grams"] = round(grams * units, 1) if grams else None
+            used[code] = used.get(code, 0) + units
     for code, eaten in used.items():
         counts = mentioned.get(code, [])
         if counts and all(counts) and abs(eaten - sum(counts)) > .1 * sum(counts):
             title = menu[code][0]
             reasons.append(say(f"「{title}」按 {eaten:.2g} 份计算，描述里写的是 {sum(counts):g} 份，请核对",
                                f"«{title}» se calculó como {eaten:.2g}, pero el texto dice {sum(counts):g}. Revisalo"))
-    for code in [c for c in mentioned if c not in used]:
+    for code in [c for c in mentioned if c not in used and c not in groups]:
         title, _, values, _, _ = menu[code]
         reasons.append(say(f"「{title}」官网整份为 {values[0]:g} kcal，本次估算没有采用，请核对",
                            f"«{title}»: la web oficial indica {values[0]:g} kcal por unidad y no se usó. Revisalo"))
 
     # L6
     for item in foods_:
-        if item.get("_official"):
+        if item.get("_official") or id(item) in held:
             continue
         status, title = _from_label(item, foods, market)
         if status == "several":
@@ -340,7 +412,7 @@ def apply(data, info, lang="zh", zone="", foods=()):
                            f"«{name(a)}» y «{name(b)}» pueden ser lo mismo. Revisá que no estén duplicados"))
 
     # L3. If a named product was left out, these may be its parts, and the reason above already covers them.
-    others = " ".join(_fold(part) for n, (part, _) in enumerate(segments) if n not in own)
+    others = " ".join(_fold(part) for n, (part, _, _) in enumerate(segments) if n not in own)
     parts = set().union(*(_NAMES[c][3] for c in used)) if used else set()
     repeated = [i["key"] for i in foods_ if isinstance(i.get("key"), str) and i["key"] in parts
                 and not any(n in others for n in _known(i["key"]))]
