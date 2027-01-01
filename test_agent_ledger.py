@@ -42,6 +42,40 @@ class Rules:
     def decide(self, key, accept):
         return self.store.atomic("a", ledger.decide, key, accept)
 
+    def test_handoff_race(self):
+        meal = self.meal(RICE)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            replies = list(pool.map(lambda auth: self.log(meal, auth), [self.a, self.other]))
+        self.assertEqual(sorted(r.status_code for r in replies), [200, 409])
+        self.assertEqual(self.today(), (1, 195, 0))
+        self.assertEqual(len(self.logs()), 1)
+
+    def test_handoff_scope(self):
+        meal = self.meal(RICE)
+        self.assertTrue(self.log(meal).json()["created"])
+        self.assertFalse(self.log(meal).json()["created"])
+        self.assertEqual(self.log(dict(meal, description="different"), self.other).status_code, 409)
+        self.assertEqual(self.revise(meal, 1, None, self.other).status_code, 404)
+        self.assertTrue(self.log(self.meal(RICE), self.other).json()["created"])
+        self.assertEqual(self.today(), (2, 390, 0))
+        if isinstance(self.store, Firestore):
+            self.store.root("b").set(dict(goal="x"))
+        self.assertTrue(self.log(meal, self.token("b")).json()["created"])
+        self.assertEqual(self.today(), (2, 390, 0))
+
+    def test_handoff_cannot_bypass_review_or_undo(self):
+        meal = self.meal(RICE)
+        pending = self.log(meal, self.strict).json()
+        self.assertEqual(pending["status"], "pending")
+        self.assertEqual(self.log(meal).status_code, 409)
+        self.decide(pending["id"], False)
+        self.assertEqual(self.log(meal).status_code, 409)
+        second = self.meal(RICE)
+        self.log(second)
+        self.assertTrue(self.revise(second, 1, None).json()["removed"])
+        self.assertEqual(self.log(second, self.other).status_code, 409)
+        self.assertEqual(self.today(), (0, 0, 0))
+
     def test_clean_entry_is_saved(self):
         r = self.log(self.meal(RICE)).json()
         self.assertEqual((r["status"], r["created"]), ("saved", True))

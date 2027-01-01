@@ -30,3 +30,12 @@ class Gate(unittest.TestCase):
         for second in [row(1),row(3),dict(row(2),revision="1"*40),dict(row(2),reviewer="author")]:
             with self.assertRaises(ValueError):
                 evaluate([row(1),second],"a","1"*40)
+
+
+class Parallel(unittest.TestCase):
+    def test_isolation(self):
+        from offline_gate import offline
+        r = row(1, "PASS", "offline-handoff", "offline-revocation")
+        self.assertEqual(offline([r], r["stage"], r["revision"]), "ADVANCE")
+        self.assertEqual(offline([r], "independent-field-validation", r["revision"]), "BLOCKED")
+        self.assertEqual(offline([dict(r,next_stage="independent-field-validation")], r["stage"], r["revision"]), "BLOCKED")

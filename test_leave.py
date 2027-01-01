@@ -31,7 +31,7 @@ def world():
     for uid, email in (("a", "ana@example.test"), ("b", "beto@example.test")):
         root = db.collection("nutrition_v2").document(uid)
         root.set(dict(goal="减脂"))
-        for name in ("entries", "weights", "checks", "plans", "agent_pending", "agent_log", "entry_guards", "personal_foods", "something_new"):
+        for name in ("entries", "weights", "checks", "plans", "agent_pending", "agent_requests", "agent_log", "entry_guards", "personal_foods", "something_new"):
             root.collection(name).document("x").set(dict(n=1))
         root.collection("usage").document("d").collection("requests").document("r").set(dict(n=1))      # its parent has no data
         kid = root.collection("kids").document("k")
@@ -86,7 +86,7 @@ class Leave(unittest.TestCase):
     def test_backup_has_what_the_person_would_lose(self):
         db = world()
         copied = json.loads(backup.export(db.collection("nutrition_v2").document("a")))["collections"]
-        self.assertLessEqual({"entries", "weights", "checks", "plans", "kids", "agent_log", "personal_foods"}, {k for k, v in copied.items() if v})
+        self.assertLessEqual({"entries", "weights", "checks", "plans", "kids", "agent_requests", "agent_log", "personal_foods"}, {k for k, v in copied.items() if v})
 
 
 PAGE = '''

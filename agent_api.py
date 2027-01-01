@@ -321,7 +321,9 @@ def make_app(store, grants, per_minute=60, max_body=100_000):
         fingerprint=hashlib.sha256(entry.model_dump_json(exclude={"reviewed"}).encode()).hexdigest()
         row.update(date=entry.day.isoformat(),created=ledger.stamp(),origin="agent",agent_id=g["agent"],agent_request=fingerprint)
         key=key_of(g,entry.request_id)
-        return dict(store.atomic(g["uid"],ledger.submit,key,row,reasons),id=key)
+        # Keep the agent-specific edit key, but reserve the operation across assistants.
+        operation=hashlib.sha256(str(entry.request_id).encode()).hexdigest()
+        return dict(store.atomic(g["uid"],ledger.submit_once,operation,key,row,reasons),id=key)
     @app.post("/v1/labels/lookup")
     def lookup(request:LabelQuery, authorization:str=Header(default="")):
         if request.external:

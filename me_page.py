@@ -253,7 +253,7 @@ def s_backup(ctx):
             st.warning(tr("这个文件不是本 App 的备份文件。", "Este archivo no es una copia de esta app."))
             return
         names = {"entries": tr("饮食记录", "comidas"), "weights": tr("体重", "peso"), "checks": tr("打卡", "controles"),
-                 "plans": tr("每周方案", "planes"), "kids": tr("孩子档案", "niños"), "agent_log": tr("Agent 改动", "cambios del Agente"), "personal_foods": tr("我的食品", "mis alimentos")}
+                 "plans": tr("每周方案", "planes"), "kids": tr("孩子档案", "niños"), "agent_requests": tr("防重复标记", "Control de duplicados"), "agent_log": tr("Agent 改动", "cambios del Agente"), "personal_foods": tr("我的食品", "mis alimentos")}
         cnt = backup.summary(bdata)
         if cnt.pop("portion_preferences",0):
             st.info(tr("常用量仅供导出，恢复时跳过，启用状态不变。","Las preferencias se omiten al restaurar. No cambia tu consentimiento."))
