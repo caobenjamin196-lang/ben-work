@@ -1,13 +1,13 @@
 """Exact source lookup and read-only, explicitly chosen reference calculations."""
 import csv
 import meal_questions as mq
-from cooking import Label100, RULES, FRIED, LABELS, ES, label_panel
+from cooking import OilBalance, oil_panel, Label100, RULES, FRIED, LABELS, ES, label_panel
 from typing import Literal
 import hashlib
 import re
 from collections import defaultdict
 from pathlib import Path
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from cn_library import RAW, SOURCES, product
 
 FILE=Path(__file__).with_name("cn_index.psv")
@@ -102,6 +102,7 @@ class Query(BaseModel):
     dish:str=Field(min_length=1,max_length=32)
     variant:str|None=Field(default=None,max_length=12)
     grams:dict[str,float]=Field(default_factory=dict,max_length=30)
+    oil_balance:OilBalance|None=None
     oil_g:float|None=Field(default=None,ge=0,le=300)
     sugar_g:float|None=Field(default=None,ge=0,le=300)
     fraction:float|None=Field(default=None,gt=0,le=1)
@@ -110,6 +111,12 @@ class Query(BaseModel):
     method:Literal["过油","干煸","红烧","勾芡","油炸"]|None=None
     net_oil_confirmed:bool=False
     extra_starch_g:float|None=Field(default=None,ge=0,le=300)
+
+    @model_validator(mode="after")
+    def check_oil(self):
+        if self.oil_balance is not None and self.oil_g is not None:
+            raise ValueError("use either net oil or measured balance")
+        return self
 
 
 TOFU_STATE = ("仅普通豆腐干，填食用前净重。调味、油炸或其他制品请使用对应标签。",
@@ -135,7 +142,14 @@ SPECIAL={
 
 
 def lookup(q):
+    balance=q.oil_balance
+    if balance is not None:
+        q.check_oil()
+        q=q.model_copy(update={"oil_g":balance.net,"oil_balance":None})
     result=_lookup(q)
+    if balance is not None and result["status"]=="estimate":
+        result["oil_balance"]=balance.summary()
+        result["note"]="按新加油减去单独量出的未食用油估算。原料按生净重试算，部位和品种为近似匹配，未计其他调料和损耗。"
     missing=sorted(set(INDEX[q.dish][q.variant]["missing"])-q.labels.keys()) if result["status"]=="unmapped" else []
     result["next_question"]=mq.chinese(q,result,SPECIAL,missing)
     return result
@@ -287,7 +301,13 @@ def panel(st,tr,scope):
         elif use:
             st.info(tr("标签必须配合实际克数。","Ingresá el peso real."))
             return
-    oil=st.number_input(tr("整份用油 g（无油填 0）","Aceite total g (0 si no hay)"),0.,300.,value=None,key=prefix+"oil")
+    oil=balance=None
+    if st.toggle(tr("按步骤计算加油和剩油","Calcular aceite agregado y recuperado"),key=prefix+"balance") is True:
+        balance=oil_panel(st,tr,prefix+"balance_")
+        if balance is None:
+            return
+    else:
+        oil=st.number_input(tr("整份净留油 g（无油填 0）","Aceite retenido g (0 si no hay)"),0.,300.,value=None,key=prefix+"oil")
     sugar=st.number_input(tr("整份加糖 g（无糖填 0）","Azúcar extra g (0 si no hay)"),0.,300.,value=None,key=prefix+"sugar")
     if st.toggle(tr("按成品称重分餐","Calcular por peso cocido"),key=prefix+"weighed") is True:
         st.caption(tr("两项都去掉餐具、骨头等。不要填生料总重。汤和固体比例不同请拆开计算。",
@@ -308,7 +328,7 @@ def panel(st,tr,scope):
     else:
         pct=st.number_input(tr("吃了百分之几？","¿Qué porcentaje comiste?"),0.1,100.,value=None,key=prefix+"pct")
         fraction=pct/100 if pct else None
-    q=Query(dish=dish,variant=ident,grams=amounts,labels=labels,method=method,net_oil_confirmed=net,extra_starch_g=starch,oil_g=oil,sugar_g=sugar,fraction=fraction)
+    q=Query(dish=dish,variant=ident,grams=amounts,labels=labels,method=method,net_oil_confirmed=net,extra_starch_g=starch,oil_g=oil,oil_balance=balance,sugar_g=sugar,fraction=fraction)
     checkkey=prefix+hashlib.sha256(q.model_dump_json().encode()).hexdigest()
     q.checked=st.checkbox(tr("确认配料、部位和干湿重量与上述对应项一致","Confirmo ingredientes, cortes y pesos"),key=checkkey)
     result=lookup(q)

@@ -140,7 +140,7 @@ class WeighedServing(unittest.TestCase):
             st=MagicMock()
             dish="西红柿炒鸡蛋"
             st.selectbox.side_effect=[dish,next(iter(c.INDEX[dish])),None]
-            st.toggle.return_value=True
+            st.toggle.side_effect=lambda *a,key: key.endswith("weighed")
             st.checkbox.side_effect=lambda *a,key: uniform if "uniform-" in key else not key.endswith("use")
             def number(*args,key,**kw):
                 self.assertFalse(key.endswith("pct"))
