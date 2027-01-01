@@ -1,6 +1,7 @@
 """Offline review of one isolated snapshot. Never writes entries or adjusts targets."""
 from collections import defaultdict
 from datetime import timedelta
+from decimal import Decimal
 from statistics import median
 
 from personal_trial import MEALS, positive, unique, weekly
@@ -22,9 +23,10 @@ def review(rows, checks, weights, today, forecast=None, dismissed=()):
     """28 completed local days. Optional forecast predicts final 7-day median."""
     days = [(today-timedelta(days=i)) for i in range(28,0,-1)]
     dates = {str(d) for d in days}
-    clean = unique([r for r in rows if r["date"] in dates])
-    week = weekly(clean, checks, today)
-    sessions, pairs, pending = (defaultdict(set), defaultdict(list), defaultdict(set))
+    window = [r for r in rows if r["date"] in dates]
+    clean = unique(window)
+    week = weekly(window, checks, today)
+    sessions, pairs, pending = (defaultdict(list), defaultdict(list), defaultdict(set))
     meals = set()
     for r in clean:
         if r.get("removed"):
@@ -33,7 +35,10 @@ def review(rows, checks, weights, today, forecast=None, dismissed=()):
         if kind == "exercise":
             sid = r.get("session_key")
             if isinstance(sid,str) and sid.strip() and positive(r.get("burned")):
-                sessions[day,sid].add(r["id"])
+                segment = r.get("segment_key")
+                if type(segment) not in (int,str) or not str(segment).strip():
+                    segment = None
+                sessions[day,sid].append(segment)
             continue
         if kind not in (*MEALS,"snacks") or not positive(r.get("calories")):
             continue
@@ -68,7 +73,9 @@ def review(rows, checks, weights, today, forecast=None, dismissed=()):
         complete += int(len(resolved)==3 and bool(recorded))
     if conflicts:
         evidence["conflict"] = dict(slots=conflicts)
-    repeats = sum(len(ids)>1 for ids in sessions.values())
+    # Distinct explicit source segments are legitimate. Unknown IDs stay reviewable.
+    repeats = sum(len(parts)>1 and (None in parts or len(set(parts))<len(parts))
+                  for parts in sessions.values())
     if repeats:
         evidence["exercise"] = dict(shared_session_keys=repeats)
 
@@ -83,7 +90,7 @@ def review(rows, checks, weights, today, forecast=None, dismissed=()):
     for item, unresolved in pending.items():
         if len(unresolved)>=2:
             evidence[item] = dict(days=len(unresolved))
-    if len(active[0])>=15 and len(active[1])>=4 and known[0]/60-known[1]/24 >= .25:
+    if len(active[0])>=15 and len(active[1])>=4 and 2*known[0]-5*known[1] >= 30:
         evidence["weekend"] = dict(weekday_known=known[0],weekend_known=known[1],
                                    weekday_slots=60,weekend_slots=24)
 
@@ -94,9 +101,9 @@ def review(rows, checks, weights, today, forecast=None, dismissed=()):
         values = [weights[str(d)] for d in days[-7:] if positive(weights.get(str(d)))]
         if len(values)>=5:
             expected = forecast["median_kg"]
-            gap = median(values)-expected
-            if abs(gap) >= expected*.01:
-                evidence["trend"] = dict(measurements=len(values), difference_kg=round(gap,2))
+            gap = median([Decimal(str(v)) for v in values])-Decimal(str(expected))
+            if abs(gap)*100 >= Decimal(str(expected)):
+                evidence["trend"] = dict(measurements=len(values), difference_kg=float(round(gap,2)))
 
     code = next((k for k in PROMPTS if k in evidence and k not in dismissed),None)
     week.pop("next_action")  # One prompt at most, including when dismissed.
