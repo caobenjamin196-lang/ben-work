@@ -47,7 +47,7 @@ else:
     settings = st.secrets
 import nutrition, sys
 # in dependency order
-OUR_MODULES = ("ahead", "warm", "browser", "themes", "nutrition_quality", "core", "budgets", "zones", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "food_benchmark", "label_eval", "food_markets", "usda_catalog", "portion_memory", "cooking", "chain_menu", "lessons", "meal_parse", "market_reference", "flash_eval", "independent_eval", "flash_trial", "plate_trial", "run_cost",
+OUR_MODULES = ("ahead", "warm", "browser", "themes", "nutrition_quality", "core", "budgets", "moves", "zones", "reliability", "hydration", "evidence", "access_review", "auth", "login", "legacy", "backup", "nutrition", "food_benchmark", "label_eval", "food_markets", "usda_catalog", "portion_memory", "cooking", "chain_menu", "lessons", "meal_parse", "market_reference", "flash_eval", "independent_eval", "flash_trial", "plate_trial", "run_cost",
                "meal_questions", "portion_query", "recipe_preview", "cn_library", "cn_index",
                "latam_recipes", "rio", "six_cuisines", "regional_catalog", "home_dish",
                "personal_foods", "barcode_preview", "weekly", "dish_photos", "kids", "companions", "loader", "stage", "ui", "world", "kids_page", "meal_reuse", "habit_input", "quick", "home_page", "record_page", "mobile_trial", "trends_page", "diary_page", "me_page", "plan_page", "ideas_page", "agent_ledger", "agent_inbox", "label_photos", "leave", "legal")

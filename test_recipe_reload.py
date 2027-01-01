@@ -24,7 +24,7 @@ class RecipeReload(unittest.TestCase):
                                          ("regional_catalog", "six_cuisines"), ("regional_catalog", "rio"),
                                          ("regional_catalog", "latam_recipes"), ("regional_catalog", "chain_menu"),
                                          ("lessons", "chain_menu"), ("meal_parse", "lessons"), ("chain_menu", "cooking"),
-                                         ("home_dish", "cn_library"), ("record_page", "home_dish")):
+                                         ("home_dish", "cn_library"), ("record_page", "moves"), ("record_page", "home_dish")):
                 self.assertLess(order.index(dependency), order.index(consumer))
             modules = {name: Mock() for name in order}
             namespace["nutrition"] = modules["nutrition"]

@@ -114,6 +114,52 @@ class Whole(unittest.TestCase):
             food = meal_parse.read(reply, draft["food"], lang, foods=labels)[0]
             self.assertEqual([food[k] for k in ("calories", "protein", "carbs", "fat")], [205, 4, 27, 9])
 
+    def test_exercise_estimate_round_trip(self):
+        import record_page
+        for at, root, day, say, lang in self.sessions():
+            at.secrets.update(DEEPSEEK_API_KEY="k", AI_DAILY_LIMIT=5)
+            replies = [dict(items=[dict(move="run", name="Trote", minutes=45)]),         # a duration nobody wrote
+                       dict(items=[dict(move="split_squat", name="Prueba A", reps=100, kg=5, minutes=70),
+                                   dict(move="bridge", name="Prueba B", reps=100, kg=20, minutes=40)])]
+            asked = []
+
+            def ask(cfg, prompt, *_, **__):
+                asked.append(prompt)
+                return json.dumps(replies[len(asked) - 1])
+
+            def estimate(text):
+                next(w for w in at.text_input if (w.key or "").startswith("desc")).set_value(text)
+                self.ok(at.run())
+                self.click(at, key="estimate_" + day + "exercise")
+
+            at.session_state["nav_next"] = "rec"
+            at.session_state["rec_kind"] = "exercise"
+            self.ok(at.run())
+            self.ok(next(w for w in at.get("button_group") if (w.key or "").startswith("activity_")).set_value("other").run())
+            with patch.object(record_page, "ask", ask):
+                estimate(say("跑步", "Trote"))
+                self.assertNotIn("draft", at.session_state)
+                self.assertTrue(any(say("做了多久", "Cuánto duró") in w.value for w in at.warning), [w.value for w in at.warning])
+                estimate(say("分腿蹲 5 公斤 100 次，臀桥 20 公斤 100 次", "sentadilla búlgara 5 kg 100 reps, puente 20 kg 100 reps"))
+            self.assertEqual(len(asked), 2)
+            kcal = at.session_state["draft"][1]["burned"]
+            self.assertTrue(25 <= kcal <= 60, kcal)         # 60 kg
+            self.assertTrue(any("2024 Compendium" in c.value for c in at.caption))
+            self.click(at, say("确认记下", "Guardar"))
+            record, = root.collection("entries").stream()
+            row = record.to_dict()
+            self.assertEqual((row["origin"], row["kind"], row["burned"], len(row["moves"])), ("moves", "exercise", kcal, 2))
+            self.assertIn("Prueba A 5 kg 100", row["food"])
+            self.click(at, key="edit_row_" + record.id)
+            self.assertTrue(any("5 MET" in c.value for c in at.caption))
+            at.number_input(key="edit" + record.id + "burned").set_value(50.)
+            self.click(at, say("保存修改", "Guardar cambios"))
+            row = root.collection("entries").document(record.id).get().to_dict()
+            self.assertEqual((row["burned"], row["origin"], row["ai_burned"]), (50, "manual", kcal))
+            at.session_state["nav_next"] = "home"
+            self.ok(at.run())
+            self.assertTrue(any("50 kcal" in h.proto.body for h in at.get("html")))
+
     def test_account_switch_isolation(self):
         import personal_foods
         for at, first, day, say, lang in self.sessions():

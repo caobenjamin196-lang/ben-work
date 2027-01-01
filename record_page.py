@@ -132,7 +132,7 @@ def exercise_picker(ctx, d, scope, ai_available):
 def preview_credit(ctx, d, burned, *, manual=False, ai=False):
     tr = ctx["tr"]
     amount = budgets.added_credit(d["burned"], round(burned, 1), ctx["profile"].get("goal"))
-    source = tr("AI 估算", "Estimación IA") if ai else tr("手动输入", "Manual") if manual else ""
+    source = tr("估算", "Estimación") if ai else tr("手动输入", "Manual") if manual else ""
     prefix = f"{source} {burned:g} kcal · " if source else ""
     st.caption(prefix + tr(f"饮食预算 +{amount} kcal · App 按全天运动消耗的 {d['share']:.0%} 计入",
                            f"Presupuesto +{amount} kcal · La app suma el {d['share']:.0%} del ejercicio diario"))
@@ -370,7 +370,7 @@ def render(ctx, d):
                 info = st.text_input(tr("做了什么运动、多久", "Qué ejercicio y cuánto tiempo") if ex else
                                      tr("补充说明（可不填）", "Detalles (opcional)") if mode == "photo" else tr("吃了什么、大概多少", "Qué comiste y cuánto"),
                                      key="desc" + field_key, max_chars=400,
-                                     placeholder="" if ex else tr("例：番茄炒蛋一盘，米饭一碗", "Ej.: milanesa con puré, un plato"))
+                                     placeholder=tr("例：慢走 5 公里 70 分钟；深蹲 100 次", "Ej.: caminata 5 km en 70 min; 100 sentadillas") if ex else tr("例：番茄炒蛋一盘，米饭一碗", "Ej.: milanesa con puré, un plato"))
                 action = st.container()     # the estimate button; filled in below, once every input is known
                 if photos:
                     photo_pick(ctx, field_key)
@@ -430,6 +430,11 @@ def render(ctx, d):
             if draft_key==scope and ex:
                 with result_slot:
                     preview_credit(ctx, d, draft["burned"], ai=True)
+                    notes_scope, worked = st.session_state.get("move_notes", ("", {}))
+                    if notes_scope == scope and worked.get("burned") == draft["burned"]:
+                        import moves
+                        st.caption(tr(f"合理范围约 {worked['low']}–{worked['high']} kcal", f"Rango probable: {worked['low']}–{worked['high']} kcal"))
+                        st.caption("  \n".join(moves.lines(worked["moves"], float(ctx["profile"]["weight"]), tr) + worked["notes"]))
             elif draft_key==scope:
                 parts = note[3] if note and len(note)==4 and note[0]==scope else []
                 with result_slot:
@@ -646,7 +651,7 @@ def estimate(ctx, info, photos, ex, scope):
     try:
         if not (info.strip() or photos) or len(photos) > 3:
             raise ValueError("empty input")
-        steps = [tr("识别运动", "Reconociendo la actividad"), tr("按你的体重估算", "Calculando según tu peso"), tr("整理结果", "Preparando el resultado")] if ex else \
+        steps = [tr("识别运动", "Reconociendo la actividad"), tr("按体重和时长计算", "Calculando según peso y duración"), tr("整理结果", "Preparando el resultado")] if ex else \
             ([tr("看照片", "Mirando la foto")] if photos else []) + [tr("识别食物", "Reconociendo alimentos"), tr("拆分配料和克数", "Separando ingredientes y gramos"),
                                                                tr("查 USDA 标准营养库", "Consultando la base del USDA"), tr("计算热量和营养", "Calculando energía y nutrientes")]
         stage.busy(loader.html(th_key, steps, admin=ctx["me"]["role"]=="admin", profile=profile, lang=st.session_state.get("lang", "zh")))
@@ -656,15 +661,12 @@ def estimate(ctx, info, photos, ex, scope):
         meta = {}
         with ctx["ai_spend"](request):
             if ex:
-                body = f"用户体重 {profile['weight']} kg，{'男' if profile.get('gender') == '男' else '女'}，按此体重估算活动热量，扣除静息部分，不要按饮食目标打折或调整。"
-                prompt = "辨认运动。只返回 JSON 对象，字段：food（运动名称，用" + tr("中文", "西班牙语") + "）, burned（消耗千卡，数字）。无法判断返回 {}。" + body + "用户描述：" + info
-                def read(raw):
-                    data = parse_json(raw)
-                    if "burned" not in data:
-                        raise BadReply("exercise without a number")
-                    return validate(dict(data, burned=num(data["burned"])), ex)
-                result = ask_twice(cfg, prompt, images, read)
-                meta["ai_burned"] = result["burned"]
+                import moves
+                kg = float(profile["weight"])
+                worked = ask_twice(cfg, moves.prompt(info, lang), images, lambda raw: moves.read(parse_json(raw), info, kg, tr))
+                result = validate(worked, ex)
+                meta.update(ai_burned=result["burned"], moves=worked["moves"], met_weight=kg)
+                st.session_state.move_notes = (scope, worked)
                 st.session_state.std_note = None
             else:
                 prompt = food_prompt(info,lang)
@@ -692,7 +694,7 @@ def estimate(ctx, info, photos, ex, scope):
                 meta = {k: result[k] for k in ("groups", "keys") if k in result} if total_items else {}
                 result = validate(result, ex)
                 st.session_state.std_note = (scope, matched, total_items, parts) if total_items else None
-        meta["origin"] = "ai_db" if meta.get("keys") else "ai"
+        meta["origin"] = "moves" if ex else "ai_db" if meta.get("keys") else "ai"
         meta["original_food"] = result["food"]
         if not ex and info.strip():
             result = dict(result, _portion_input=info.strip())
@@ -709,7 +711,9 @@ def estimate(ctx, info, photos, ex, scope):
         stage.idle()
         from urllib.error import HTTPError
         print(f"AI estimate failed: {type(e).__name__}{': ' + str(e) if isinstance(e, BadReply) else ''}", file=sys.stderr, flush=True)
-        if isinstance(e, CookieDetailsNeeded):
+        if hasattr(e, "pair"):      # moves.Unclear, compared by shape because modules are reloaded after a deploy
+            msg = tr(*e.pair)
+        elif isinstance(e, CookieDetailsNeeded):
             msg = tr("巧克力饼干每块多重？请补充总克重和包装营养表，或在手填页填写整份热量。",
                      "¿Cuánto pesa cada galleta de chocolate? Indicá el peso total y la etiqueta o registrá las kcal a mano.")
         elif isinstance(e,reliability.Repeated):
@@ -722,6 +726,9 @@ def estimate(ctx, info, photos, ex, scope):
             msg = tr("连接 AI 超时，请稍后再试，或直接手填。", "La IA tardó demasiado. Prueba más tarde o completa a mano.")
         elif str(e) == "empty input":
             msg = tr("请先写一句描述或选择照片（最多三张）。", "Escribe una descripción o elige fotos (máximo tres).")
+        elif ex:
+            msg = tr("没算出来，没有扣次数。请写清动作，再加上分钟数、距离或次数，例如「深蹲 100 次」。",
+                     "No se pudo calcular y no se descontó ningún uso. Escribí el ejercicio con minutos, distancia o repeticiones.")
         else:
             msg = tr("AI 连续两次没给出能用的结果，没有扣次数。请在说明里写上菜名和大概份量再试，或直接手填。",
                      "La IA no dio un resultado útil en dos intentos. No se descontó ningún uso. Escribí el plato y la porción aproximada, o completá a mano.")
@@ -733,7 +740,7 @@ def one_entry(ctx, doc, r):
     """Where the numbers of one logged entry came from, and the form to change or remove it."""
     tr, entries = ctx["tr"], ctx["entries"]
     origin = r.get("origin") or ("recipe" if str(r.get("source","")).startswith(("plan:","dish:")) else "old")
-    sources = {"personal_label":("个人核对标签","Etiqueta verificada por vos"),"label_uy":("厂商标签换算","Etiqueta del fabricante"),"met":("按体重和时长估算","Estimado por peso y duración"),"manual":("手动录入或修改","Manual o editado"),"copy":("历史复制","Copia del historial"),"quick":("顺手记","Un toque"),
+    sources = {"personal_label":("个人核对标签","Etiqueta verificada por vos"),"label_uy":("厂商标签换算","Etiqueta del fabricante"),"met":("按体重和时长估算","Estimado por peso y duración"),"moves":("按动作、时长和体重计算","Calculado por ejercicio, duración y peso"),"manual":("手动录入或修改","Manual o editado"),"copy":("历史复制","Copia del historial"),"quick":("顺手记","Un toque"),
                "recipe":("食谱库计算","Receta calculada"),"ai":("AI 估算 · 请核对","Estimación IA · Revisar"),
                "ai_db":("AI 估份量，含数据库匹配 · 请核对","Porción estimada con IA y base de datos · Revisar")}
     if origin == "home_dish_estimate" and r.get("recipe_basis"):
@@ -747,9 +754,12 @@ def one_entry(ctx, doc, r):
         st.caption(tr(*sources.get(origin,("历史记录 · 来源未标注","Historial sin fuente"))))
     if origin=="met" and r.get("activity") in evidence.MET and r.get("met_value"):
         evidence.activity_note(tr, r["activity"], r["met_weight"], r["met_value"])
+    if r["kind"] == "exercise" and r.get("moves") and r.get("met_weight"):
+        import moves
+        st.caption("  \n".join(moves.lines(r["moves"], r["met_weight"], tr)))
     if r["kind"] == "exercise" and r.get("ai_burned") is not None and r["ai_burned"] != r["burned"]:
-        st.caption(tr(f"AI 原估算 {r['ai_burned']:g} · 当前记录 {r['burned']:g} kcal",
-                      f"IA inicial {r['ai_burned']:g} · Registro actual {r['burned']:g} kcal"))
+        st.caption(tr(f"原估算 {r['ai_burned']:g} · 当前记录 {r['burned']:g} kcal",
+                      f"Estimación inicial {r['ai_burned']:g} · Registro actual {r['burned']:g} kcal"))
     editor(ctx, "edit" + doc, r, r["kind"], doc)
     if st.checkbox(tr("确认移除这笔记录", "Confirmar eliminación"), key="check" + doc) and st.button(tr("移至回收站", "Mover a la papelera"), key="remove" + doc):
         entries.document(doc).update({"removed": True})
@@ -814,7 +824,7 @@ def editor(ctx, key, r, kind, doc=None, fold=False, require_review=False):
                 previous = ctx["rows_all"].get(doc,{})
                 item["origin"]="manual"
                 if exercise and item["food"] != previous.get("food"):
-                    item.update(activity=None, minutes=None)
+                    item.update(activity=None, minutes=None, moves=[])
                 if item["food"]!=previous.get("food"):
                     item.update(keys=[],groups=[],source="manual")
                 entries.document(doc).update(item)

@@ -36,7 +36,7 @@ def replay(app, root, click):
                            ai_limit=1, ai_spend=lambda _key:nullcontext()), data)
 
     with patch.object(record_page, "render", with_mock), patch.object(
-            record_page, "ask", return_value='{"food":"跑步","burned":260}') as mock:
+            record_page, "ask", return_value='{"items":[{"move":"run","name":"跑步","minutes":30}]}') as mock:
         next(w for w in app.get("button_group") if (w.key or "").startswith("activity_")).set_value("other").run()
         next(t for t in app.text_input if (t.key or "").startswith("desc")).input("跑步30分钟").run()
         click("AI 估算")
