@@ -19,8 +19,8 @@ class Whole(unittest.TestCase):
             action = url.split("accounts:")[1].split("?")[0]
             if action == "delete":
                 self.gone.append(1)
-            user = dict(localId="u1", email=EMAIL, emailVerified=True)
-            return io.BytesIO(json.dumps(dict(localId="u1", idToken="t", users=[user])).encode())
+            user = dict(localId=self.uid, email=self.email, emailVerified=True)
+            return io.BytesIO(json.dumps(dict(localId=self.uid, idToken="token-"+self.uid, users=[user])).encode())
         for p in (patch.object(boot, "database", lambda *_: self.db), patch.object(urllib.request, "urlopen", google)):
             p.start()
             self.addCleanup(p.stop)
@@ -36,6 +36,7 @@ class Whole(unittest.TestCase):
 
     def sessions(self, admin=False):
         for lang, say in (("zh", lambda a, b: a), ("es", lambda a, b: b)):
+            self.uid, self.email = "u1", EMAIL
             self.db.docs.clear()
             self.gone.clear()
             at = AppTest.from_file(str(Path(__file__).parent / "app.py"), default_timeout=90)
@@ -112,6 +113,43 @@ class Whole(unittest.TestCase):
                                                 protein=5, carbs=32, fat=8)]))
             food = meal_parse.read(reply, draft["food"], lang, foods=labels)[0]
             self.assertEqual([food[k] for k in ("calories", "protein", "carbs", "fat")], [205, 4, 27, 9])
+
+    def test_account_switch_isolation(self):
+        import personal_foods
+        for at, first, day, say, lang in self.sessions():
+            name = "QA Sample 50g"
+            meal = dict(food=name, calories=205, protein=4, carbs=27, fat=9)
+            label = personal_foods.from_entry(name, meal)
+            personal_foods.save(first, label)
+            first.collection("entries").document("first-only").set(dict(
+                meal, kind="snacks", date=day, created=day + "T12:00:00+00:00", origin="manual"))
+            at.session_state["nav_next"] = "me"
+            self.ok(at.run())
+            at.session_state["draft"] = (day + "snacks", meal)
+            at.session_state["draft_meta"] = (day + "snacks", dict(original_food=name))
+            self.click(at, key="me_logout")
+            for key in ("draft", "draft_meta"):
+                self.assertNotIn(key, at.session_state)
+            self.uid, self.email = "u2", "second@example.test"
+            second = self.db.collection("nutrition_v2").document(self.uid)
+            second.set(dict(first.get().to_dict(), email=self.email))
+            at.text_input(key="in_email").set_value(self.email)
+            at.text_input(key="in_pw").set_value(PASSWORD)
+            self.click(at, say("登录", "Entrar"))
+            self.assertFalse(any(name in h.proto.body for h in at.get("html")))
+            self.assertFalse(personal_foods.library({"root": second}))
+            at.session_state["nav_next"] = "rec"
+            at.session_state["rec_kind"] = "snacks"
+            at.session_state["rec_mode"] = "manual"
+            self.ok(at.run())
+            field = next(w for w in at.text_input if (w.key or "").startswith("manual_"))
+            self.assertNotEqual(field.value, name)
+            field.set_value("Second sample")
+            next(w for w in at.number_input if (w.key or "").endswith("calories")).set_value(110.)
+            self.click(at, say("确认记下", "Guardar"))
+            self.assertEqual([r.to_dict()["food"] for r in second.collection("entries").stream()], ["Second sample"])
+            self.assertEqual([r.id for r in first.collection("entries").stream()], ["first-only"])
+            self.assertEqual(len(personal_foods.library({"root": first})), 1)
 
     def test_manual_round_trip(self):
         for at, root, day, say, lang in self.sessions():
