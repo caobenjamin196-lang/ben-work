@@ -20,7 +20,7 @@ def unique(rows):
         key = r["id"]
         if not isinstance(key, str) or not key.strip():
             raise ValueError("missing id")
-        if key in seen and seen[key] != r:
+        if key in seen and (seen[key] != r or any(type(v) is not type(seen[key][k]) for k,v in r.items())):
             raise ValueError("resolve conflicting versions")
         seen[key] = r
     return list(seen.values())

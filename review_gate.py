@@ -40,7 +40,7 @@ def evaluate(rows, stage=None, revision=None):
         action={"PASS":"ADVANCE","FAIL":"STOP" if count==3 else "FIX"}.get(row["verdict"])
         if not action:
             raise ValueError("only completed reviews enter ledger")
-    if not current or (stage and current!=stage) or (revision and row["revision"]!=revision):
+    if not current or current!=stage or row["revision"]!=revision:
         return "BLOCKED"
     return action
 
@@ -52,7 +52,12 @@ if __name__=="__main__":
     args=parser.parse_args()
     try:
         lines=Path(__file__).with_name("review_history.jsonl").read_text(encoding="utf8").splitlines()
-        action=evaluate([json.loads(s) for s in lines], args.stage,args.revision)
+        rows=[json.loads(s) for s in lines]
+        if args.stage is None and args.revision is None and rows:
+            last=rows[-1]
+            if isinstance(last,dict):
+                print("STATUS ONLY",last.get("stage"),last.get("round"),last.get("verdict"))
+        action=evaluate(rows,args.stage,args.revision)
     except (OSError,ValueError):
         action="BLOCKED"
     print(action)

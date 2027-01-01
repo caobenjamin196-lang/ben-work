@@ -51,7 +51,7 @@ def review(rows, checks, weights, today, forecast=None, dismissed=()):
         if (all(isinstance(v,str) and v.strip() for v in context)
                 and r.get("unit")=="g" and r.get("weighed_confirmed") is True
                 and positive(r.get("estimate_g")) and positive(r.get("measured_g"))):
-            pairs[context,day].append(r["measured_g"]/r["estimate_g"])
+            pairs[context,day].append(Decimal(str(r["measured_g"]))/Decimal(str(r["estimate_g"])))
 
     evidence = {}
     known = [0,0]
@@ -84,8 +84,8 @@ def review(rows, checks, weights, today, forecast=None, dismissed=()):
         daily[key].append((day,median(values)))
     for values in daily.values():
         recent = sorted(values)[-3:]
-        if len(recent)==3 and all(ratio >= 1.15 for _,ratio in recent):
-            evidence["portion"] = dict(days=3, median_ratio=round(median(v for _,v in recent),3))
+        if len(recent)==3 and all(ratio >= Decimal("1.15") for _,ratio in recent):
+            evidence["portion"] = dict(days=3, median_ratio=float(round(median(v for _,v in recent),3)))
             break
     for item, unresolved in pending.items():
         if len(unresolved)>=2:

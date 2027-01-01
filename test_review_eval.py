@@ -48,3 +48,37 @@ class Eval(TestCase):
             p.write_text('{"id":"a"}\n'*2)
             with self.assertRaises(ValueError):
                 read(p)
+
+    def test_nested_labels_and_duplicate_json(self):
+        cases,_=fixtures()
+        case=cases["regular"]
+        case["rows"][0]["acceptable"]=["oil"]
+        with self.assertRaises(ValueError):
+            predict({"a":case})
+        with self.assertRaises(ValueError):
+            score({"a":{"acceptable":["oil"]}},{"a":{"code":"oil","acceptable":["oil"]}})
+        with TemporaryDirectory() as t:
+            p=Path(t)/"p"
+            p.write_text('{"id":"a","code":null,"code":"oil"}')
+            with self.assertRaises(ValueError):
+                read(p)
+
+    def test_mixed_types_and_decimal_edge(self):
+        a=row(1,oil_status="pending")
+        for x,y in [(True,1),(1,True)]:
+            with self.assertRaises(ValueError):
+                review([dict(a,calories=x),dict(a,calories=y)],{},{},TODAY)
+        cases,_=fixtures()
+        for r in cases["portion"]["rows"]:
+            r.update(estimate_g=65.18,measured_g=74.957)
+        self.assertEqual(predict(cases)["portion"]["code"],"portion")
+
+    def test_cli_redacts(self):
+        import subprocess,sys
+        with TemporaryDirectory() as t:
+            p=Path(t)/"bad"
+            p.write_text('{"id":"a","today":"PRIVATE_BAD_DATE","rows":[],"checks":{},"weights":{}}')
+            r=subprocess.run([sys.executable,str(Path(__file__).with_name("review_eval.py")),
+                              "run",str(p),str(p)+"-out"],capture_output=True)
+            self.assertNotEqual(r.returncode,0)
+            self.assertNotIn(b"PRIVATE_BAD_DATE",r.stderr+r.stdout)
