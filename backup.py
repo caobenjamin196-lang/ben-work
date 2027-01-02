@@ -92,7 +92,11 @@ def restore(root, data):
             stats["profile"] = True
         except AlreadyExists:
             pass
-    for name, docs in data.get("collections", {}).items():
+    # Reserve cross-assistant IDs before exposing any restored entries.
+    # A failed restore can be retried. Never trust input collection ordering.
+    groups = data["collections"]
+    for name in sorted(groups, key=lambda key: key != "agent_requests"):
+        docs = groups[name]
         # Export for portability; a backup cannot grant opt-in or revive deleted preferences.
         if name == "portion_preferences":
             continue

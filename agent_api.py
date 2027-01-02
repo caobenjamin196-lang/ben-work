@@ -223,6 +223,11 @@ class Firestore:
         self.db=db or firestore.Client(project=os.environ["AGENT_PROJECT"],database=os.environ["AGENT_DATABASE"])
     def root(self,uid):
         return self.db.collection("nutrition_v2").document(uid)
+    def require_diary(self, uid):
+        # A partial recursive deletion can leave child documents readable.
+        if not self.root(uid).get().exists:
+            raise ledger.Refused(403, "This diary does not exist")
+
     def personal_label(self, uid, key):
         return self.root(uid).collection("personal_foods").document(key).get().to_dict()
     def atomic(self,uid,action,*args):
@@ -328,6 +333,8 @@ def make_app(store, grants, per_minute=60, max_body=100_000, *, revoked_file=Non
             raise HTTPException(401,"Expired")
         if scope not in grant["scopes"]:
             raise HTTPException(403,"Scope required")
+        if scope in ("summary:read", "labels:read") and isinstance(store, Firestore):
+            store.require_diary(grant["uid"])
         return grant
     def key_of(g,request_id):
         return "agent_"+hashlib.sha256((g["agent"]+":"+str(request_id)).encode()).hexdigest()
